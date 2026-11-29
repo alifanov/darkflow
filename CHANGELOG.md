@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.46.2] — 2026-11-29
+
+### Docs — план реализации автономного цикла
+- **Docs** — `docs/state/spec/autonomous-loop-plan.md`: архитектура v0.21 разложена на фазу 0
+  (проверки П5 и Codex) и 5 фаз-релизов 4.47–4.51 с шагами, файлами и критериями готовности.
+
 ## [4.46.1] — 2026-11-26
 
 ### Installer — убраны мёртвые @-импорты из `.darkflow.d/claude.md`
