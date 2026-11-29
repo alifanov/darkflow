@@ -11,6 +11,23 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.49.0] — 2026-11-29
+
+### Independent review before merge (autonomous loop, phase 3)
+- **New routine `verify-task`** (core, every 15 min, run by the worker like ci-watch): takes
+  the oldest `in-review` task of a `mergeStrategy=pr` project, checks out the PR branch in a
+  throwaway worktree and has Codex (`gpt-6.2-sol`, high; fallback Claude Opus with no write
+  tools) judge the diff against `## Acceptance criteria`. The **worker** acts on the JSON
+  verdict: pass → `gh pr merge` + close (multi-run tasks with steps left → back to approved);
+  pass touching billing/auth/data/legal/rules → needs-human; fail → back to approved on the same
+  branch, the 2nd fail in a row → needs-human. No verdict → nothing is merged.
+- **New task status `in-review`** (webapp, UI card, `df`), **`Issue.verifyFails`** + `df task
+  set-verify-fails`.
+- **`fix-issues`** — under `pr` it no longer merges or closes: it stops at "PR open, CI green",
+  copies the acceptance criteria into the PR and sets `in-review`; after a review fail it fixes
+  the same PR branch. Red lint/test/build get up to 3 fix attempts before needs-human (both
+  strategies).
+
 ## [4.48.1] — 2026-11-29
 
 ### Installer — keep ads.json

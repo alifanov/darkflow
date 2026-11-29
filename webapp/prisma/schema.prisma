@@ -74,12 +74,15 @@ model Issue {
   title           String
   body            String?
   url             String?
-  // proposed | approved | in-progress | needs-human | closed
+  // proposed | approved | in-progress | in-review | needs-human | closed
+  // in-review = PR open + CI green, waiting for /darkflow:verify-task (the worker merges on pass).
   status          String    @default("proposed")
   priority        String?
   source          String?
   action          String?
   comments        Json?
+  // Consecutive verify-task fails; the 2nd sends the task to needs-human (and resets to 0).
+  verifyFails     Int       @default(0)
   // Snooze: fix-issues does not pick the task up before this moment. Null = no delay.
   scheduledFor    DateTime?
   // Lifecycle timestamps. createdAt is set once on POST /api/tasks; closedAt

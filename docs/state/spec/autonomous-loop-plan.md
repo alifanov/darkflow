@@ -59,17 +59,21 @@
 
 ## Фаза 3 — независимая проверка (4.49)
 
-| # | Шаг | Файлы |
-|---|---|---|
-| 3.1 | `fix-issues` в режиме `pr`: останавливается на «PR открыт, CI зелёный», не мержит, не закрывает; статус задачи → `in-review` (новый) или комментарий-маркер | `fix-issues.md` (строки ~161–196) |
-| 3.2 | Локальные lint/test/build: до 3 попыток починки, потом `needs-human` (Л7) | `fix-issues.md` |
-| 3.3 | Миграция `Issue`: `fixAttempts Int @default(0)`, `verifyFails Int @default(0)`, `hypothesis String?` | `schema.prisma` |
-| 3.4 | Новая команда `verify-task`: вход — diff PR + `## Acceptance criteria`; read-only; запускает команды/URL из критериев; выход — JSON `{verdict, reasons, touchesForbidden}` | `templates/.claude/commands/darkflow/verify-task.md` |
-| 3.5 | Рутина в каталоге: engine `codex`, фолбэк Claude Opus при недоступности/лимите | `webapp/src/lib/routines.ts` |
-| 3.6 | Воркер: после `verify-task` pass → merge (`gh pr merge`) и `closed`; fail → комментарий, `approved`, `verifyFails++`; 2 подряд → `needs-human`. Без `check_verifier()` merge не делается | `darkflow-run.sh` |
-| 3.7 | Вторая точка проверки: staging до прода, нет staging → живой сайт после выката, провал → revert; платёжные сценарии — человеку | `verify-task.md`, `darkflow-run.sh` |
+**✅ Сделано 2026-11-29 (4.49.0)**, кроме 3.7 (проверка по живому сайту) — она вынесена отдельным шагом.
 
-**Готово:** задачу закрывает не тот прогон, который её делал (видно в `RoutineLog`: closer ≠ executor).
+| # | Шаг | Как сделано | Файлы |
+|---|---|---|---|
+| 3.1 | ✅ `fix-issues` в `pr` не мержит | Останавливается на «PR открыт, CI зелёный», ставит новый статус `in-review`, критерии приёмки копирует в описание PR | `fix-issues.md`, `task-status.ts`, UI-карточка «In review» |
+| 3.2 | ✅ Красные lint/test/build — до 3 попыток | Чинит сам, не отключая проверки; `needs-human` только после 3-й | `fix-issues.md` |
+| 3.3 | ✅ Миграция `Issue.verifyFails` | `fixAttempts` и `hypothesis` не заводились: попытки живут внутри одного прогона, связь с гипотезой — строка `Based on:` в теле | `schema.prisma`, `df task set-verify-fails` |
+| 3.4 | ✅ `verify-task.md` | Промпт ревьюера: только вердикт JSON, ничего не менять; «запретная зона» = изменение поведения денег/доступа/данных, чтение — нет | `templates/.claude/commands/darkflow/verify-task.md` |
+| 3.5 | ✅ В каталоге | core, `*/15 * * * *`, модель `gpt-6.2-sol` | `routines.ts` |
+| 3.6 | ✅ Воркер ведёт проверку сам | Берёт старейшую `in-review`, PR из `Landed:`, одноразовый worktree ветки PR, Codex (`workspace-write` только внутри worktree, high), фолбэк Claude Opus без Edit/Write/push/gh/df. pass → `gh pr merge` + close (multi-run с оставшимися шагами → `approved`); pass + запретная зона → `needs-human`; fail → `approved` на ту же ветку, 2-й подряд → `needs-human`. Нет вердикта → не мержит | `darkflow-run.sh` (`verify_task`) |
+| 3.7 | ⏭ Проверка по живому сайту | Сейчас: ревьюер проверяет URL-критерии на staging, если он задан; без staging — по коду и складывает их в `post_deploy`, воркер пишет их в закрывающий комментарий. Автопроверка после выката + revert — следующий шаг (нужен сигнал «деплой завершён» от Coolify) | — |
+
+Проверено: тот же вызов Codex, что в воркере, на реальном коммите pageradar `f8e903d` — выполнимые критерии → `pass` (сам запустил `bash -n`, подменил ответы Polar), невыполнимый («в EUR») → `fail` с причиной. Первая версия промпта считала чтение биллинга запретной зоной — уточнено, повторный прогон: `touches_forbidden: false`.
+
+**Готово:** задачу закрывает не тот прогон, который её делал — закрывает воркер по вердикту другого движка.
 
 ## Фаза 4 — политика автоодобрения (4.50)
 

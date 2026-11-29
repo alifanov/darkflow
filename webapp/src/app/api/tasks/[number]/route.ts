@@ -36,6 +36,7 @@ interface PatchTaskBody {
   needsHuman?: boolean;
   action?: string | null;
   scheduledFor?: string | null;
+  verifyFails?: number;
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ number: string }> }) {
@@ -73,6 +74,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ nu
   if (body.needsHuman === true) data.status = "needs-human";
   if (body.action !== undefined) data.action = body.action;
   if (body.scheduledFor !== undefined) data.scheduledFor = body.scheduledFor ? new Date(body.scheduledFor) : null;
+  if (body.verifyFails !== undefined) {
+    if (!Number.isInteger(body.verifyFails) || body.verifyFails < 0) {
+      return NextResponse.json({ error: "verifyFails must be a non-negative integer" }, { status: 400 });
+    }
+    data.verifyFails = body.verifyFails;
+  }
 
   try {
     const task = await prisma.issue.update({

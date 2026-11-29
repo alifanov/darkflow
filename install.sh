@@ -278,7 +278,7 @@ ALL_DF_COMMANDS=(
   architecture-review update-config docs-audit
   build-optimization uptime-check check-design check-ux
   mailbox-check fix-ci-issue web-vitals checklist-review
-  submit-to-directories
+  submit-to-directories verify-task
 )
 
 # Readiness checklist groups, fetched into ~/.darkflow/checklists/. Read by the

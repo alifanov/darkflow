@@ -20,7 +20,12 @@ export interface RoutineDef {
 
 export const ALL_ROUTINES: RoutineDef[] = [
   // Core — always-on, no optional module
-  { name: "fix-issues",          defaultCron: "0 * * * *",   defaultModel: "sonnet", module: null,               label: "Pick up approved issues → fix → merge" },
+  { name: "fix-issues",          defaultCron: "0 * * * *",   defaultModel: "sonnet", module: null,               label: "Pick up approved issues → fix → PR (merge strategy pr) or push (direct)" },
+  // Independent reviewer (phase 3 of the autonomous loop). Run by the worker itself, like
+  // ci-watch: it only acts on `in-review` tasks of `mergeStrategy=pr` projects, checks the PR
+  // diff against the task's acceptance criteria with Codex (another vendor), and the WORKER
+  // merges on pass. Model = the Codex model; fallback is Claude Opus.
+  { name: "verify-task",         defaultCron: "*/15 * * * *", defaultModel: "gpt-6.2-sol", module: null,         label: "Review in-review PRs against acceptance criteria (Codex) → worker merges on pass (every 15 min)" },
   // Absorbed vulnerability-check (C1): the Dependabot / code-scanning pull is now
   // the first step of the weekly review. Cost: an advisory can sit up to 7 days.
   { name: "security-audit",      defaultCron: "0 3 * * 0",   defaultModel: "opus",   module: null,               label: "Full security review + Dependabot / code scanning (weekly)", claudeOnly: true },

@@ -80,7 +80,8 @@ usage:
   df task list [--status S] [--source S] [--action S] [--state open|closed|all] [--needs-human] [--format compact]
   df task view <n>
   df task create --title T [--body B] [--priority critical|high|medium|low] [--source S] [--status S] [--action reply|fix] [--needs-human] [--after ISO-DATE]
-  df task set-status <n> <status>
+  df task set-status <n> <status>     (proposed|approved|in-progress|in-review|needs-human|closed)
+  df task set-verify-fails <n> <k>   (worker-only: consecutive verify-task fails)
   df task set-action <n> reply|fix
   df task needs-human <n>
   df task snooze <n> <ISO-DATE|clear>
@@ -176,6 +177,12 @@ case "$sub" in
   set-status)
     n=$(_task_number "${1:-}"); status="${2:?status required}"
     _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" "$(jq -n --arg s "$status" '{status:$s}')" >/dev/null
+    ;;
+
+  set-verify-fails)
+    n=$(_task_number "${1:-}"); k="${2:?count required}"
+    [[ "$k" =~ ^[0-9]+$ ]] || { echo "df: count must be a non-negative integer" >&2; exit 1; }
+    _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" "$(jq -n --argjson k "$k" '{verifyFails:$k}')" >/dev/null
     ;;
 
   set-action)

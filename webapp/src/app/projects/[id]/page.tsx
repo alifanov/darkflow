@@ -21,6 +21,7 @@ const CARDS: { key: string; label: string; statuses: string[] }[] = [
   { key: "proposed", label: "Needs approval", statuses: ["proposed"] },
   { key: "approved", label: "Approved", statuses: ["approved"] },
   { key: "in-progress", label: "In progress", statuses: ["in-progress"] },
+  { key: "in-review", label: "In review", statuses: ["in-review"] },
   { key: "needs-human", label: "Needs Human", statuses: ["needs-human"] },
 ];
 

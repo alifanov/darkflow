@@ -1,5 +1,5 @@
 ---
-description: Pick up one approved task, implement the fix, and close it.
+description: Pick up one approved task, implement the fix, and land it — push and close (direct) or open a PR for review (pr).
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, Bash(git push:*)
 ---
 
@@ -50,6 +50,11 @@ Fetch the full task content before touching any code:
 ```
 
 Read the title, body, and all comments carefully. If the task references other tasks, read those too.
+
+**Coming back from review.** If the latest `verify-task` comment says **fail**, this run is a
+second attempt on the same pull request: its comment names the PR and the branch and lists what
+is missing. Fix exactly that, on that branch (`git fetch origin <branch> && git checkout <branch>`),
+push to the same PR — do not open a new one.
 
 The body carries a `## Plan` — it is a starting point written when the finding was filed, not a
 contract. Follow it where it still holds; where the code has moved on, rewrite it and say so in
@@ -123,10 +128,14 @@ Detect the project's tech stack and run all available checks. Stop at the first 
 - Move the task out of the queue so the next run does not re-pick it: `~/.darkflow/df task needs-human $n`
 - Stop the run
 
-**If any check fails:**
+**If a check fails — fix it yourself, up to 3 attempts.** Read the error, fix the cause (never by
+disabling the check, skipping a test or loosening a lint rule), and re-run the whole suite from
+the top. A red check is ordinary work, not a reason to call a human.
+
+**After the 3rd failed attempt:**
 - Do NOT merge or push
-- Leave a comment on the task: what failed and the relevant error output (truncated to ~20 lines)
-- Failed checks need a human to look — the agent can't get past them on its own. Move the task out of the queue: `~/.darkflow/df task needs-human $n`
+- Leave a comment on the task: what failed, what the three attempts tried, and the relevant error output (truncated to ~20 lines)
+- Move the task out of the queue: `~/.darkflow/df task needs-human $n`
 - Stop the run
 
 **If all checks pass (or no checks apply), proceed:**
@@ -162,7 +171,13 @@ The base branch is the `branch` value from `.darkflow.d/state/config.json` (it m
 Commit and push directly to the `branch` value from `.darkflow.d/state/config.json`. Every commit message must reference the task — include `Task #N` in the subject or body — so the task is findable from `git log`.
 
 **If `merge_strategy=pr`:**
-From the project root, create a feature branch in place with `git checkout -b` based off the `branch` value from `.darkflow.d/state/config.json`, implement and commit there, then open a pull request targeting `branch` referencing "Task #N" in the description (there is no GitHub issue to auto-close — the task lives in Dark Flow's own queue) and merge it into that branch. Commit messages reference `Task #N` too. No worktree — the branch lives in the same working directory.
+From the project root, create a feature branch in place with `git checkout -b` based off the `branch` value from `.darkflow.d/state/config.json` (or check out the existing PR branch when coming back from review), implement and commit there, then open a pull request targeting `branch` referencing "Task #N" in the description (there is no GitHub issue to auto-close — the task lives in Dark Flow's own queue). Commit messages reference `Task #N` too. No worktree — the branch lives in the same working directory.
+
+**Do NOT merge the pull request and do NOT close the task.** The work is accepted by someone
+else: `/darkflow:verify-task` — another engine, in a fresh context — checks the PR against the
+`## Acceptance criteria`, and the worker merges it on pass. Your run ends at "PR open, CI green".
+The PR description must carry the task's acceptance criteria verbatim, so the reviewer and a
+human reading the PR see the same contract.
 
 **Carry the audits' files with you (A7).** Under the `pr` strategy the audit routines commit
 nothing — their daily-log sections and `docs/state/` edits sit in the working copy waiting for
@@ -193,7 +208,7 @@ Act on the exit code:
 
 `ci-wait.sh` blocks until the run finishes (10 min cap by default; override with `CI_WAIT_TIMEOUT`). It is the synchronous counterpart to the `ci-watch` routine — same signal, but reported while the session that caused it is still open.
 
-After landing, leave a comment on the task with a brief summary of what was done. It **must** link the code: the PR URL (with `merge_strategy=pr`) or the commit SHA(s) (with `direct`) — this is the only place the task → code link is recorded:
+After landing, leave a comment on the task with a brief summary of what was done. It **must** link the code: the PR URL (with `merge_strategy=pr`) or the commit SHA(s) (with `direct`) — this is the only place the task → code link is recorded, and with `pr` it is how `verify-task` finds the pull request (keep the `Landed:` line exactly):
 ```bash
 ~/.darkflow/df task comment $n --body "<summary: what was broken/missing, files changed, docs updated>
 Landed: <PR URL | commit SHA(s)>"
@@ -207,13 +222,12 @@ this run finished, out of the total — and it is what the next run reads:
 Landed: <PR URL | commit SHA(s)>"
 ```
 
-Then close it — **only when no unchecked step is left**:
-```bash
-~/.darkflow/df task close $n
-```
+Then hand it on:
 
-With steps still open, leave the status alone: `approved` is what brings the task back on the
-next tick.
+| Strategy | Next |
+|---|---|
+| `pr` | `~/.darkflow/df task set-status $n in-review`, then `git checkout <branch>` back to the base branch. The reviewer merges; with `Progress: K/N` and steps left it returns the task to `approved` itself |
+| `direct` | `~/.darkflow/df task close $n` — **only when no unchecked step is left**. With steps still open, leave the status alone: `approved` is what brings the task back on the next tick |
 
 Language for task comments and output: the `language` value from `.darkflow.d/state/config.json`. Code and everything shipped inside the product stays in English regardless of this value.
 

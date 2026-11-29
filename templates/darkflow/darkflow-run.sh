@@ -1127,6 +1127,19 @@ run_routine() {
     return 0
   fi
 
+  # verify-task: the worker drives it end to end — picks the task, runs the reviewer
+  # (Codex, Claude Opus fallback) and merges on pass itself. The routine's `model` is
+  # the Codex model; an empty queue costs nothing (no engine is started).
+  if [[ "$name" == "verify-task" ]]; then
+    verify_task "$model"
+    local vt_now; vt_now=$(now_epoch)
+    write_state "$name" "$(( vt_now - vt_now % 60 ))"
+    log "DONE   ${name} — ${_VERIFY_SUMMARY}"
+    local vt_ts; vt_ts=$(date -u +%FT%TZ)
+    PENDING_LOGS+=("$(jq -cn --arg s "${name} — ${_VERIFY_SUMMARY}" --arg t "$vt_ts" '{routine:"verify-task", summary:$s, timestamp:$t}')")
+    return 0
+  fi
+
   # Uptime cheap pre-flight: a curl probe confirms a healthy site without paying
   # for an agent run. Only escalate to the (Sonnet) agent when the site is down/
   # broken or the probe can't decide — that's when its diagnosis + auto-approved
@@ -1283,6 +1296,215 @@ run_routine() {
   PENDING_LOGS+=("{\"routine\":\"${name}\",\"summary\":\"ran ${name} — ${status_str}\",\"output\":${output_json}${_model_json}${_cost_json}${_tokens_json},\"timestamp\":\"${ts}\"}")
 
   return $exit_code
+}
+
+# ── verify-task: independent review + merge (autonomous loop, phase 3) ────────
+# fix-issues under mergeStrategy=pr stops at "PR open, CI green" and sets the task
+# to `in-review`. This picks the oldest such task, has a DIFFERENT engine (Codex)
+# check the PR against the task's ## Acceptance criteria in a throwaway checkout of
+# the PR branch, and then the WORKER — never an agent — acts on the JSON verdict:
+#   pass                     → merge the PR, close the task
+#   pass + touches_forbidden → no merge, needs-human (billing/auth/migrations/…)
+#   fail                     → comment, back to approved; 2nd fail in a row → needs-human
+# No verifier available (no Codex, no Claude) → nothing is merged, the task waits.
+VERIFY_MAX_FAILS=2
+_VERIFY_SUMMARY=""
+
+# Codex is usable as the reviewer: CLI new enough to see the model catalog (≥ 0.172)
+# and, when the catalog cache exists, the model is in it. Cheap: no API call.
+verifier_ready() {
+  local model="$1" ver maj min
+  command -v codex &>/dev/null || return 1
+  ver=$(codex --version 2>/dev/null | awk '{print $NF}')
+  IFS=. read -r maj min _ <<<"$ver"
+  [[ "$maj" =~ ^[0-9]+$ && "$min" =~ ^[0-9]+$ ]] || return 1
+  (( maj > 0 || min >= 172 )) || return 1
+  local cache="${HOME}/.codex/models_cache.json"
+  [[ -f "$cache" ]] || return 0
+  jq -e --arg m "$model" '.models | any(.slug == $m)' "$cache" >/dev/null 2>&1
+}
+
+# Last JSON object carrying "verdict" in a reviewer's free-form output → stdout, or nothing.
+_verify_extract_json() {
+  python3 -c '
+import json, sys
+s, dec, found = sys.stdin.read(), json.JSONDecoder(), None
+i = s.find("{")
+while i != -1:
+    try:
+        obj, _ = dec.raw_decode(s[i:])
+        if isinstance(obj, dict) and obj.get("verdict") in ("pass", "fail"):
+            found = obj
+    except ValueError:
+        pass
+    i = s.find("{", i + 1)
+if found is not None:
+    print(json.dumps(found))
+'
+}
+
+verify_task() {
+  local model="${1:-gpt-6.2-sol}"
+  _VERIFY_SUMMARY=""
+  if [[ "$(darkflow_val merge_strategy pr)" != "pr" ]]; then
+    _VERIFY_SUMMARY="merge strategy is not pr — nothing to review"; return 0
+  fi
+  if [[ ! -x "$DF_BIN" ]] || ! command -v gh &>/dev/null || ! command -v python3 &>/dev/null; then
+    _VERIFY_SUMMARY="df, gh or python3 missing — skipped"; return 0
+  fi
+
+  local task n
+  task=$("$DF_BIN" task list --status in-review --state open 2>/dev/null | jq -c 'sort_by(.number) | .[0] // empty' 2>/dev/null)
+  [[ -n "$task" ]] || { _VERIFY_SUMMARY="no in-review tasks"; return 0; }
+  n=$(jq -r '.number' <<<"$task")
+
+  # The PR is the last pull-request URL fix-issues left in the comments ("Landed: <PR URL>").
+  local pr
+  pr=$(jq -r '[(.comments // [])[] | .body | scan("https://github\\.com/[^ )>\\]]+/pull/[0-9]+")] | last // empty' <<<"$task")
+  if [[ -z "$pr" ]]; then
+    "$DF_BIN" task comment "$n" --body "verify-task: no pull-request link in the comments — cannot review. fix-issues must leave \`Landed: <PR URL>\`." >/dev/null 2>&1
+    "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
+    _VERIFY_SUMMARY="#${n}: no PR link → needs-human"; return 0
+  fi
+
+  local pr_json pr_state head
+  pr_json=$(cd "$PROJECT_ROOT" && gh pr view "$pr" --json state,headRefName 2>/dev/null) || pr_json=""
+  pr_state=$(jq -r '.state // empty' <<<"$pr_json"); head=$(jq -r '.headRefName // empty' <<<"$pr_json")
+  if [[ "$pr_state" == "MERGED" ]]; then
+    "$DF_BIN" task comment "$n" --body "verify-task: ${pr} is already merged (outside the loop) — closing without review." >/dev/null 2>&1
+    "$DF_BIN" task close "$n" >/dev/null 2>&1
+    _VERIFY_SUMMARY="#${n}: PR already merged → closed"; return 0
+  fi
+  if [[ "$pr_state" != "OPEN" || -z "$head" ]]; then
+    "$DF_BIN" task comment "$n" --body "verify-task: ${pr} is ${pr_state:-unreadable} — nothing to review." >/dev/null 2>&1
+    "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
+    _VERIFY_SUMMARY="#${n}: PR ${pr_state:-unreadable} → needs-human"; return 0
+  fi
+
+  if ! semaphore_acquire; then
+    _VERIFY_SUMMARY="#${n}: all global slots busy, retry next cycle"; return 0
+  fi
+
+  # Throwaway checkout of the PR head: the reviewer runs the criteria's commands on
+  # the code under review, and whatever it writes dies with the worktree.
+  local wt prompt out
+  wt=$(mktemp -d "${TMPDIR:-/tmp}/df-verify-XXXXXX"); prompt=$(mktemp); out=$(mktemp)
+  _CLEANUP_FILES+=("$prompt" "$out")
+  if ! { git -C "$PROJECT_ROOT" fetch -q origin "$head" && git -C "$PROJECT_ROOT" worktree add -q --detach "$wt" FETCH_HEAD; } >/dev/null 2>&1; then
+    rm -rf "$wt"; semaphore_release
+    _VERIFY_SUMMARY="#${n}: could not check out ${head} — retry next cycle"; return 0
+  fi
+  _CLEANUP_WORKTREES+=("$wt")
+  link_worktree_inputs "$PROJECT_ROOT" "$wt"
+
+  local staging; staging=$(jq -r '.stagingUrl // empty' "$PROJECT_CFG_JSON" 2>/dev/null)
+  {
+    cat "${USER_CMD_DIR}/verify-task.md"
+    printf '\n\n---\n\n## Task #%s — %s\n\n%s\n\n## Pull request\n\n%s (branch `%s`)\n\n## Staging URL\n\n%s\n\n## Diff\n\n```diff\n' \
+      "$n" "$(jq -r '.title' <<<"$task")" "$(jq -r '.body // ""' <<<"$task")" "$pr" "$head" "${staging:-none}"
+    # ponytail: diff capped at 300 KB — a task bigger than that should have been split (multi-run plan).
+    (cd "$PROJECT_ROOT" && gh pr diff "$pr" 2>/dev/null) | head -c 300000
+    printf '\n```\n'
+  } > "$prompt"
+
+  send_heartbeat "running" "verify-task"
+  local engine="codex" raw="" verdict_json=""
+  if verifier_ready "$model"; then
+    local -a net=()
+    [[ -n "$staging" ]] && net=(-c sandbox_workspace_write.network_access=true)
+    # workspace-write is confined to the throwaway worktree: the real checkout stays untouched.
+    # The prompt goes by file path, not argv or stdin: run_in_pgid backgrounds the engine
+    # (stdin = /dev/null) and a 300 KB diff would not fit one argv string on Linux.
+    run_in_pgid codex exec --skip-git-repo-check --ephemeral -C "$wt" -m "$model" \
+      -c model_reasoning_effort=high --sandbox workspace-write "${net[@]}" -o "$out" \
+      "Read the file ${prompt} in full and follow it exactly. Your final message must end with the JSON verdict it specifies." >/dev/null 2>&1 || true
+    raw=$(cat "$out" 2>/dev/null)
+    verdict_json=$(_verify_extract_json <<<"$raw")
+  fi
+  if [[ -z "$verdict_json" ]] && command -v claude &>/dev/null; then
+    # Fallback (Codex missing, out of weekly limit, or no parseable verdict): Claude Opus in a
+    # fresh session, with every tool that could change anything removed.
+    engine="claude"; model="opus"
+    raw=$( cd "$wt" && run_in_pgid claude -p "Read the file ${prompt} in full and follow it exactly. Your final message must end with the JSON verdict it specifies." \
+             --model opus --output-format json --permission-mode bypassPermissions \
+             --disallowedTools Edit Write NotebookEdit "Bash(git push:*)" "Bash(git commit:*)" "Bash(gh:*)" "Bash(~/.darkflow/df:*)" \
+             2>/dev/null | jq -r '.result // ""' 2>/dev/null )
+    verdict_json=$(_verify_extract_json <<<"$raw")
+  fi
+  send_heartbeat "idle"
+  git -C "$PROJECT_ROOT" worktree remove --force "$wt" 2>/dev/null || rm -rf "$wt"
+  _CLEANUP_WORKTREES=("${_CLEANUP_WORKTREES[@]/$wt}")
+  semaphore_release
+
+  local ts; ts=$(date -u +%FT%TZ)
+  PENDING_LOGS+=("{\"routine\":\"verify-task\",\"summary\":\"reviewed #${n}\",\"output\":$(jq -Rsa '.' <<<"$raw"),\"model\":\"${engine}:${model}\",\"timestamp\":\"${ts}\"}")
+
+  if [[ -z "$verdict_json" ]]; then
+    _VERIFY_SUMMARY="#${n}: no verifier verdict (${engine}) — not merged, will retry"; return 0
+  fi
+
+  local verdict forbidden report fails
+  verdict=$(jq -r '.verdict' <<<"$verdict_json")
+  forbidden=$(jq -r '.touches_forbidden // false' <<<"$verdict_json")
+  report=$(jq -r '"Criteria:\n" + ([.criteria[]? | "- [\(.result)] \(.criterion) — \(.evidence // "")"] | join("\n"))
+                 + (if (.reasons // []) | length > 0 then "\n\nReasons:\n" + ([.reasons[] | "- " + .] | join("\n")) else "" end)
+                 + (if (.post_deploy // []) | length > 0 then "\n\nCheck on the live site after deploy:\n" + ([.post_deploy[] | "- " + .] | join("\n")) else "" end)' <<<"$verdict_json")
+
+  if [[ "$verdict" == "pass" && "$forbidden" == "true" ]]; then
+    "$DF_BIN" task comment "$n" --body "verify-task (${engine}:${model}): **pass, but the diff touches a forbidden zone** — $(jq -r '.forbidden_reason // ""' <<<"$verdict_json"). Not merged: a human decides.
+PR: ${pr}
+
+${report}" >/dev/null 2>&1
+    "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
+    _VERIFY_SUMMARY="#${n}: pass but forbidden zone → needs-human"; return 0
+  fi
+
+  if [[ "$verdict" == "pass" ]]; then
+    local merge_err
+    if merge_err=$(cd "$PROJECT_ROOT" && { gh pr merge "$pr" --squash --delete-branch 2>&1 || gh pr merge "$pr" --merge --delete-branch 2>&1; }); then
+      # A `## Plan (multi-run)` task with steps left ("Progress: K/N", K < N) goes back to
+      # the queue for its next block of steps; only the last block closes it.
+      local progress
+      progress=$(jq -r '[(.comments // [])[] | .body | capture("^Progress: (?<k>[0-9]+)/(?<n>[0-9]+)")] | last | if . then "\(.k) \(.n)" else "" end' <<<"$task" 2>/dev/null)
+      "$DF_BIN" task comment "$n" --body "verify-task (${engine}:${model}): **pass** — merged by the worker.
+PR: ${pr}
+
+${report}" >/dev/null 2>&1
+      "$DF_BIN" task set-verify-fails "$n" 0 >/dev/null 2>&1
+      if [[ -n "$progress" ]] && (( ${progress% *} < ${progress#* } )); then
+        "$DF_BIN" task set-status "$n" approved >/dev/null 2>&1
+        _VERIFY_SUMMARY="#${n}: pass → merged ${pr}, steps ${progress% *}/${progress#* } — back to approved"
+      else
+        "$DF_BIN" task close "$n" >/dev/null 2>&1
+        _VERIFY_SUMMARY="#${n}: pass → merged ${pr}"
+      fi
+    else
+      "$DF_BIN" task comment "$n" --body "verify-task: **pass**, but the merge failed — $(tail -3 <<<"$merge_err"). Resolve the conflict / branch protection and merge by hand.
+PR: ${pr}" >/dev/null 2>&1
+      "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
+      _VERIFY_SUMMARY="#${n}: pass, merge failed → needs-human"
+    fi
+    return 0
+  fi
+
+  fails=$(( $("$DF_BIN" task view "$n" 2>/dev/null | jq -r '.verifyFails // 0' 2>/dev/null || echo 0) + 1 ))
+  if (( fails >= VERIFY_MAX_FAILS )); then
+    "$DF_BIN" task comment "$n" --body "verify-task (${engine}:${model}): **fail** (${fails} in a row) — handing over to a human.
+PR: ${pr}
+
+${report}" >/dev/null 2>&1
+    "$DF_BIN" task set-verify-fails "$n" 0 >/dev/null 2>&1
+    "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
+    _VERIFY_SUMMARY="#${n}: fail ×${fails} → needs-human"
+  else
+    "$DF_BIN" task comment "$n" --body "verify-task (${engine}:${model}): **fail** (${fails}/${VERIFY_MAX_FAILS}) — back to fix-issues. Fix it on the same PR branch \`${head}\`.
+PR: ${pr}
+
+${report}" >/dev/null 2>&1
+    "$DF_BIN" task set-verify-fails "$n" "$fails" >/dev/null 2>&1
+    "$DF_BIN" task set-status "$n" approved >/dev/null 2>&1
+    _VERIFY_SUMMARY="#${n}: fail ${fails}/${VERIFY_MAX_FAILS} → approved"
+  fi
 }
 
 # ── Auto-revive stuck in-progress tasks ───────────────────────────────────────
