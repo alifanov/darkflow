@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.51.3] — 2026-11-29
+
+### Webapp — status cards in one row
+- **Webapp** — the project page's five status cards (with the new «In review») sit in one row on
+  desktop instead of wrapping «Needs Human» onto a second line.
+
 ## [4.51.2] — 2026-11-29
 
 ### Installer — the generated rules no longer tell fix-issues to merge
