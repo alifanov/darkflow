@@ -11,6 +11,13 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.46.5] — 2026-11-29
+
+### Docs — фаза 0 закрыта: П5 подтверждён
+- **Docs** — `autonomous-loop-plan.md`: deny-хук `PreToolUse` срабатывает и под
+  `claude -p --permission-mode bypassPermissions`. Запретные зоны — два слоя: хук + проверка
+  diff воркером перед merge.
+
 ## [4.46.4] — 2026-11-29
 
 ### Docs — фаза 0: пилот автономного цикла — pageradar

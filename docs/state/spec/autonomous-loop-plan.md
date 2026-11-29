@@ -14,7 +14,7 @@
 
 ## Фаза 0 — проверки до старта (1 вечер)
 
-- [ ] **П5:** хук `PreToolUse` с запретом (например, на `git push` в `main`) + `claude -p --permission-mode bypassPermissions` → убедиться, что запрет срабатывает. Не срабатывает → запретные зоны держит только воркер (проверка diff перед merge), хуки — второй слой.
+- [x] **П5** (2026-11-29): подтверждён на машине владельца. Хук `PreToolUse` из проектного `.claude/settings.json` с `permissionDecision: "deny"` блокирует `Bash` даже под `claude -p --permission-mode bypassPermissions` — агент получил отказ с причиной из хука, файл не создан. Значит, запретные зоны держатся двумя слоями: хук (не даёт агенту выполнить действие) + проверка diff воркером перед merge (шаг 4.5). Хук-скрипт печатает `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"…"}}` и выходит с 0.
 - [x] **Codex readiness** (2026-11-29): `codex exec --sandbox read-only -m gpt-6.2-sol -c model_reasoning_effort=high` отвечает и сам запускает команды (П1 подтверждён на деле). Грабли: CLI 0.141 не видел каталог моделей → нужен ≥ 0.172; дефолт `gpt-5.5` в `~/.codex/config.toml` на Plus больше недоступен (`model_not_in_accessible_catalog`). Для фазы 3: `check_verifier()` в воркере = проверка версии CLI + пробный `codex exec` с явным `-m`, модель передавать всегда явно, не полагаться на дефолт конфига.
 - [x] **Пилот — `pageradar`** (pageradar.app, решение владельца 2026-11-29). Покрывает почти все сценарии: модули `analytics`, `gsc`, `ads` (Google Ads MCP уже подключён), `mailbox`, `observability`, `coolify`. Что подготовить по ходу фаз:
   - фаза 1: нет `.darkflow.d/revenue.sh` → написать хук выручки через Polar (`@polar-sh/sdk`, `lib/polar.ts`), печатает `"<amount> <currency>"` за 7 дней;
