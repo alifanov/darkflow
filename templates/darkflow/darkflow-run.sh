@@ -1738,8 +1738,11 @@ $(sed 's/^/- /' <<<"$hits")" >/dev/null 2>&1
   local staging; staging=$(jq -r '.stagingUrl // empty' "$PROJECT_CFG_JSON" 2>/dev/null)
   {
     cat "${USER_CMD_DIR}/verify-task.md"
-    printf '\n\n---\n\n## Task #%s — %s\n\n%s\n\n## Pull request\n\n%s (branch `%s`)\n\n## Staging URL\n\n%s\n\n## Diff\n\n```diff\n' \
-      "$n" "$(jq -r '.title' <<<"$task")" "$(jq -r '.body // ""' <<<"$task")" "$pr" "$head" "${staging:-none}"
+    printf '\n\n---\n\n## Task #%s — %s\n\n%s\n\n## Pull request\n\n%s (branch `%s`)\n\n## Staging URL\n\n%s\n\n## CI on this PR\n\n%s\n\n## Diff\n\n```diff\n' \
+      "$n" "$(jq -r '.title' <<<"$task")" "$(jq -r '.body // ""' <<<"$task")" "$pr" "$head" "${staging:-none}" \
+      "$( (cd "$PROJECT_ROOT" && gh pr checks "$pr" --json name,bucket 2>/dev/null) \
+            | jq -r 'if length == 0 then "no CI checks reported" else map("- \(.name): \(.bucket)") | join("\n") end' 2>/dev/null \
+            || echo "CI status unavailable")"
     # ponytail: diff capped at 300 KB — a task bigger than that should have been split (multi-run plan).
     (cd "$PROJECT_ROOT" && gh pr diff "$pr" 2>/dev/null) | head -c 300000
     printf '\n```\n'

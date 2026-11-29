@@ -11,6 +11,16 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.52.2] — 2026-11-29
+
+### verify-task — CI decides build/test, the sandbox never fails code
+- **Worker** — the reviewer's prompt now carries the PR's CI checks (`gh pr checks`).
+- **verify-task** — lint / test / build criteria are decided by CI; a command that breaks because
+  of the review sandbox (symlinked dependencies, no loopback, no network) is not a code failure
+  (`human` when there is no CI). Audit files riding along under the PR strategy (`docs/logs/`,
+  `docs/state/`) are expected passengers, not "unrelated changes". Found on pageradar #542: a
+  green-CI PR failed review on a Turbopack symlink error and on retro's `tuning.md` edit.
+
 ## [4.52.1] — 2026-11-29
 
 ### Worker — the post-deploy check never reverts on a page it cannot see

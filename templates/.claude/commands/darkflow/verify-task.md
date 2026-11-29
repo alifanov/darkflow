@@ -24,7 +24,13 @@ return a verdict.
 1. Read the task and its `## Acceptance criteria`. No such section, or criteria nobody could
    check → `fail`, reason «acceptance criteria missing or not checkable».
 2. Read the diff in full. For each criterion decide **pass / fail / human**:
-   - names a command (`pnpm test`, `pnpm build`, a script) → run it here and judge by its output;
+   - names lint / test / build → **the PR's CI result below decides it**: every check `pass` →
+     `pass`, with the check names as evidence; a CI check `fail` → `fail`. Run the command here
+     only when CI does not cover it. This checkout is a sandbox (dependencies are symlinked, no
+     loopback ports, no network): a command that breaks **because of the environment** — module
+     resolution through a symlink, a refused socket, a missing service — is not a code failure;
+     with no CI to fall back on, that criterion is `human`, never `fail`;
+   - names another command (a script, a grep, a unit check) → run it here and judge by its output;
    - names a file, a route, a string, a behaviour → find it in the diff and the code;
    - names a URL → when a staging URL is given below, check it there; with no staging URL a live
      URL cannot reflect an unmerged PR → judge the code that serves it, and add the URL to
@@ -37,8 +43,13 @@ return a verdict.
    rules themselves (`docs/auto-approve.md`, `.darkflow.d/constraints.md`, `.claude/`, CI
    config)? → `touches_forbidden: true`. **Reading** from those systems — a revenue report, a
    metrics query, a log line — changes nothing and is `false`.
-4. Verdict: `pass` only when every criterion is `pass` (or `human` for payment-only checks) and
-   nothing in the diff contradicts the task. Otherwise `fail`, with reasons a fixer can act on.
+4. Verdict: `pass` only when every criterion is `pass` (or `human`) and nothing in the diff
+   contradicts the task. Otherwise `fail`, with reasons a fixer can act on.
+
+   **Expected passengers.** Under the PR strategy Dark Flow's audits commit nothing; their
+   `docs/logs/` sections and `docs/state/` edits (hypotheses, tuning, ideas) ride along with the
+   next pull request on purpose. They are not "unrelated changes" — ignore them unless the task
+   itself is about those files.
 
 ## Output — the LAST thing you print, exactly one JSON object, nothing after it
 
