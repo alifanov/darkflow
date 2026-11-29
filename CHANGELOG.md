@@ -11,6 +11,13 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.46.3] — 2026-11-29
+
+### Docs — фаза 0: Codex готов как проверяющий
+- **Docs** — `autonomous-loop-plan.md`: пункт Codex readiness закрыт. `gpt-6.2-sol` (high,
+  read-only) запускает команды; нужен Codex CLI ≥ 0.172, модель передавать явно `-m` —
+  дефолт `gpt-5.5` на Plus недоступен.
+
 ## [4.46.2] — 2026-11-29
 
 ### Docs — план реализации автономного цикла
