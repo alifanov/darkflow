@@ -25,19 +25,21 @@ export async function GET(req: NextRequest) {
   }
 
   const limitRaw = parseInt(sp.get("limit") ?? "10", 10);
-  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 100) : 10;
+  // 500: retro reads a whole week across routines (`df runs all --limit 500`).
+  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 500) : 10;
 
   const logs = await prisma.routineLog.findMany({
-    where: { projectId: project.id, ...(routine ? { routine } : {}) },
+    where: { projectId: project.id, ...(routine && routine !== "all" ? { routine } : {}) },
     orderBy: { timestamp: "desc" },
     take: limit,
-    select: { routine: true, summary: true, timestamp: true },
+    select: { routine: true, summary: true, timestamp: true, costUsd: true },
   });
 
   return NextResponse.json(
     logs.map((l) => ({
       routine: l.routine,
       summary: l.summary,
+      costUsd: l.costUsd,
       timestamp: l.timestamp.toISOString(),
     })),
   );

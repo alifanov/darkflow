@@ -278,7 +278,7 @@ ALL_DF_COMMANDS=(
   architecture-review update-config docs-audit
   build-optimization uptime-check check-design check-ux
   mailbox-check fix-ci-issue web-vitals checklist-review
-  submit-to-directories verify-task
+  submit-to-directories verify-task plan-hypotheses retro
 )
 
 # Readiness checklist groups, fetched into ~/.darkflow/checklists/. Read by the
@@ -1081,6 +1081,13 @@ Before proposing or making **any** change — especially in analysis/optimizatio
 file tasks — honor every constraint in `.darkflow.d/constraints.md`. If a finding would violate
 a constraint, drop it: do not file the task and do not make the change.
 
+### Project overrides
+
+`.darkflow.d/overrides.md` holds this project's deviations from the Dark Flow rules — accepted
+`retro` proposals that apply here only. Updates never overwrite it. Where it contradicts a
+routine's command or `docs/agent-workflow.md`, the override wins. Tuning values (windows, minimum
+data, thresholds) live in `docs/state/tuning.md` and win over the defaults the same way.
+
 HEREDOC
 
   echo "**Communication language:** ${LANGUAGE} — use it ONLY for human-facing text you write *about* the work: tasks, comments, commit messages, PR descriptions, and console/chat output."
@@ -1386,6 +1393,18 @@ docs/auto-approve.md
 FORBIDDEN
     success "Created .darkflow.d/forbidden-paths (generic seed — refine to this project's paths)"
   fi
+
+  # Project content of the autonomous loop: created once, never overwritten afterwards.
+  if [[ ! -f ".darkflow.d/overrides.md" ]]; then
+    printf '# Project overrides\n\n<!-- Accepted /darkflow:retro proposals that apply to this project only. Never overwritten by updates. -->\n' > ".darkflow.d/overrides.md"
+    success "Created .darkflow.d/overrides.md"
+  fi
+  local _seed
+  for _seed in docs/state/tuning.md docs/state/product/ideas.md; do
+    if [[ ! -f "$_seed" ]]; then
+      fetch_file "$_seed" "$_seed" && success "Created $_seed"
+    fi
+  done
 
   if [[ ! -f "CLAUDE.md" ]]; then
     { echo "# CLAUDE.md"; echo ""; echo "@.darkflow.d/claude.md"; } > CLAUDE.md

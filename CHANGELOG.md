@@ -11,6 +11,23 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.51.0] — 2026-11-29
+
+### Planner, summary, pause, retro (autonomous loop, phase 5)
+- **Global pause** — «⏸ Pause all» in the header (`POST /api/settings/pause`, `Settings.paused`);
+  the worker reads it every tick: no agent run, no merge; the uptime probe keeps writing metrics
+  but escalates nothing and files no domain task.
+- **`/summary` page** — built from the DB: pause and subscription-limit banners, critical tasks
+  on top, per project profit 7d, shipped in 24h, the queues, errors, tokens and alerts.
+- **New routine `plan-hypotheses`** (Mon 12:00, module analytics): last week's verdicts against
+  profit, stop-cock after two weeks of falling profit, the bottleneck, up to 3 ranked candidates
+  from four sources (audits, email, the owner's ideas first, retro).
+- **New routine `retro`** (Sun 18:00): loop metrics, repeated failures → up to 3 proposed rule
+  changes, one tuning parameter within its bounds (`docs/state/tuning.md`) with automatic
+  rollback, new candidates in `docs/state/product/ideas.md`.
+- **`df profit [--days N]`**, `df runs all` (with cost); `.darkflow.d/overrides.md`,
+  `docs/state/tuning.md` and `docs/state/product/ideas.md` are created once and never overwritten.
+
 ## [4.50.0] — 2026-11-29
 
 ### Auto-approval policy + post-deploy check (autonomous loop, phase 4 and step 3.7)

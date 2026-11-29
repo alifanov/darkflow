@@ -236,4 +236,9 @@ model Settings {
   workerVersion  String?
   workerLastSeen DateTime?
   workerRoutine  String?
+
+  // Global pause (autonomous loop, «Пауза» level 3): the worker reads it before every
+  // tick — no new agent runs, no merges; probes keep running but file no tasks.
+  paused         Boolean   @default(false)
+  pausedAt       DateTime?
 }

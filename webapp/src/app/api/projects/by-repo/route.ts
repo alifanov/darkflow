@@ -43,6 +43,7 @@ export async function GET(req: NextRequest) {
   if (!project) {
     return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }
+  const settings = await prisma.settings.findUnique({ where: { id: "global" }, select: { paused: true } });
 
   // Merge the canonical catalog (ALL_ROUTINES) with the project's DB overrides.
   // Iterating the catalog — instead of only emitting existing RoutineConfig rows —
@@ -85,6 +86,8 @@ export async function GET(req: NextRequest) {
     obsTool: project.obsTool,
     obsUrl: project.obsUrl,
     settingsUpdatedAt: project.settingsUpdatedAt?.toISOString() ?? null,
+    // Global pause switch — the worker skips every agent run and merge while true.
+    globalPaused: settings?.paused ?? false,
     routines,
   });
 }

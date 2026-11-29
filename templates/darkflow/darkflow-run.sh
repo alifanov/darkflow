@@ -846,6 +846,8 @@ domain_expiry_check() {
   local url="$1" stamp="${STATE_DIR}/domain-expiry-checked" today host domain exp days
   today=$(date +%F)
   [[ "$(cat "$stamp" 2>/dev/null)" == "$today" ]] && return 0
+  # Paused: probes report state but file nothing.
+  [[ "$(jq -r '.globalPaused // false' "$PROJECT_CFG_JSON" 2>/dev/null)" == "true" ]] && return 0
   [[ -x "$DF_BIN" ]] && command -v jq &>/dev/null || return 0
   host=$(printf '%s' "$url" | sed -E 's#^https?://##; s#/.*$##; s#:.*$##')
   # ponytail: last two labels — wrong for multi-part TLDs (example.co.uk); use the PSL if one shows up.
@@ -2289,6 +2291,17 @@ mode_dispatch() {
   proj_active=$(jq -r '.active | select(. != null)' "$PROJECT_CFG_JSON" 2>/dev/null)
   if [[ "$proj_active" == "false" ]]; then
     log "DISPATCH skipped — project routines are switched off (Settings → Routines)"
+    return 0
+  fi
+
+  # Global pause (header button «Pause all»): no new agent run and no merge anywhere.
+  # The uptime probe still runs so the dashboard shows the site's state, but it never
+  # escalates to the agent, so nothing files a task. A run already going finishes.
+  if [[ "$(jq -r '.globalPaused // false' "$PROJECT_CFG_JSON" 2>/dev/null)" == "true" ]]; then
+    if [[ "$dry_run" != true ]] && routine_exists uptime-check; then
+      uptime_preflight >/dev/null 2>&1 || true   # ponytail: every tick while paused, not on its cron — one curl
+    fi
+    log "DISPATCH paused — Dark Flow is globally paused (header → Pause all)"
     return 0
   fi
 

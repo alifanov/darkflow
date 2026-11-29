@@ -88,7 +88,8 @@ usage:
   df task snooze <n> <ISO-DATE|clear>
   df task comment <n> --body B
   df task close <n>
-  df runs <routine> [--limit N]        recent runs of a routine, newest first
+  df runs <routine|all> [--limit N]    recent runs (time, routine, cost, summary), newest first
+  df profit [--days N]                 profit snapshot per day, newest first
 EOF
   exit 1
 }
@@ -105,7 +106,18 @@ if [[ "${1:-}" == "runs" ]]; then
     case "$1" in --limit) limit="$2"; shift 2 ;; *) usage ;; esac
   done
   _api GET "/api/projects/routine-logs?repoUrl=${REPO_Q}&routine=$(_urlencode "$routine")&limit=$(_urlencode "$limit")" \
-    | jq -r '.[] | "\(.timestamp)  \(.summary)"'
+    | jq -r '.[] | "\(.timestamp)  \(.routine)  \(if .costUsd then "$\(.costUsd * 100 | round / 100)" else "-" end)  \(.summary)"'
+  exit 0
+fi
+
+# `df profit [--days N]` — one profit snapshot per day, newest first (planner, retro).
+if [[ "${1:-}" == "profit" ]]; then
+  shift; days="28"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in --days) days="$2"; shift 2 ;; *) usage ;; esac
+  done
+  _api GET "/api/projects/profit?repoUrl=${REPO_Q}&days=$(_urlencode "$days")" \
+    | jq -r '["day","revenue7d","ads","other","fixed","profit7d","tokens$"], (.[] | [.day, .revenue7d, .adsSpend7d, .otherSpend7d, .fixedCosts7d, .profit7d, .costUsd7d] | map(. // "—")) | @tsv'
   exit 0
 fi
 

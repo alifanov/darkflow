@@ -152,7 +152,7 @@ every entry whose date has passed, so a bet cannot sit in `testing`/`measuring` 
 | Source | Audit observation, customer email, owner's ideas file, `retro` |
 | Tasks | `#N` links |
 
-**Measurement** (window values are start values, tuned later per project):
+**Measurement** (start values — `state/tuning.md` overrides them per project, and `/darkflow:retro` tunes them within bounds):
 
 | Where | Method | Window | At once |
 |---|---|---|---|

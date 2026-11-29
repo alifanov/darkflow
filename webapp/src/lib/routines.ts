@@ -25,6 +25,10 @@ export const ALL_ROUTINES: RoutineDef[] = [
   // ci-watch: it only acts on `in-review` tasks of `mergeStrategy=pr` projects, checks the PR
   // diff against the task's acceptance criteria with Codex (another vendor), and the WORKER
   // merges on pass. Model = the Codex model; fallback is Claude Opus.
+  // Phase 5 of the autonomous loop. retro (Sun) runs before the planner (Mon, after the Monday
+  // audits) so its new candidates and tuning land in the same week's plan.
+  { name: "retro",               defaultCron: "0 18 * * 0",   defaultModel: "opus",   module: null,          label: "Weekly retro of the loop: metrics, repeated failures → proposed rule changes, 1 tuning param (Sun)" },
+  { name: "plan-hypotheses",     defaultCron: "0 12 * * 1",   defaultModel: "opus",   module: "analytics",   label: "Weekly planner: last week's verdicts vs profit → bottleneck → ≤3 ranked hypotheses (Mon)" },
   { name: "verify-task",         defaultCron: "*/15 * * * *", defaultModel: "gpt-6.2-sol", module: null,         label: "Review in-review PRs against acceptance criteria (Codex) → worker merges on pass (every 15 min)" },
   // Absorbed vulnerability-check (C1): the Dependabot / code-scanning pull is now
   // the first step of the weekly review. Cost: an advisory can sit up to 7 days.
