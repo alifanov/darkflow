@@ -16,7 +16,11 @@
 
 - [ ] **П5:** хук `PreToolUse` с запретом (например, на `git push` в `main`) + `claude -p --permission-mode bypassPermissions` → убедиться, что запрет срабатывает. Не срабатывает → запретные зоны держит только воркер (проверка diff перед merge), хуки — второй слой.
 - [x] **Codex readiness** (2026-11-29): `codex exec --sandbox read-only -m gpt-6.2-sol -c model_reasoning_effort=high` отвечает и сам запускает команды (П1 подтверждён на деле). Грабли: CLI 0.141 не видел каталог моделей → нужен ≥ 0.172; дефолт `gpt-5.5` в `~/.codex/config.toml` на Plus больше недоступен (`model_not_in_accessible_catalog`). Для фазы 3: `check_verifier()` в воркере = проверка версии CLI + пробный `codex exec` с явным `-m`, модель передавать всегда явно, не полагаться на дефолт конфига.
-- [ ] Выбрать пилотный проект (есть выручка-хук, трафик, желательно staging).
+- [x] **Пилот — `pageradar`** (pageradar.app, решение владельца 2026-11-29). Покрывает почти все сценарии: модули `analytics`, `gsc`, `ads` (Google Ads MCP уже подключён), `mailbox`, `observability`, `coolify`. Что подготовить по ходу фаз:
+  - фаза 1: нет `.darkflow.d/revenue.sh` → написать хук выручки через Polar (`@polar-sh/sdk`, `lib/polar.ts`), печатает `"<amount> <currency>"` за 7 дней;
+  - фаза 3: `mergeStrategy=direct` → переключить на `pr`; ветка `master`;
+  - staging нет → вторая точка проверки идёт по живому сайту после выката, провал = revert;
+  - в `docs/state/hypotheses.md` уже есть записи — мигрировать их на новые поля (фаза 2).
 
 ## Фаза 1 — прибыль как метрика (4.47)
 

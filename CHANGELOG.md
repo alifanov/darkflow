@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.46.4] — 2026-11-29
+
+### Docs — фаза 0: пилот автономного цикла — pageradar
+- **Docs** — `autonomous-loop-plan.md`: пилот `pageradar`; что подготовить под фазы
+  (хук выручки через Polar, `mergeStrategy` direct → pr, проверка без staging).
+
 ## [4.46.3] — 2026-11-29
 
 ### Docs — фаза 0: Codex готов как проверяющий
