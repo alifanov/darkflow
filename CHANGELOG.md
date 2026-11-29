@@ -11,6 +11,14 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.52.1] — 2026-11-29
+
+### Worker — the post-deploy check never reverts on a page it cannot see
+- **Worker** — URLs with a placeholder (`/monitors/[id]`, `{slug}`, `<id>`) are no longer queued
+  for the live check, and the live-check prompt answers "human", never "fail", for a page behind
+  a login. Either case would read a redirect or a 404 as a failure and revert a correct PR.
+  Found on the first real merge (pageradar #541, PR #347).
+
 ## [4.52.0] — 2026-11-29
 
 ### `approved` by default — the owner is called only for the gates
