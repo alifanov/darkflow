@@ -74,7 +74,9 @@ export async function POST(req: NextRequest) {
   // predecessor tracker). Neither is a routine proposing new work, and dropping
   // one silently would lose a decision the owner already made. The floor exists
   // to keep low-value *findings* out, not to filter an import.
-  if (source && source !== "manual" && source !== "deckbook") {
+  // Also exempt: "retro" — its tasks are proposed changes to the loop's own rules, not
+  // product findings; a project floor at `high` would otherwise drop every one of them.
+  if (source && source !== "manual" && source !== "deckbook" && source !== "retro") {
     const thresholdRank = PRIORITY_RANK[project.minPriority] ?? PRIORITY_RANK.medium;
     const rank = PRIORITY_RANK[priority] ?? PRIORITY_RANK.medium;
     if (rank > thresholdRank) {

@@ -11,6 +11,13 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.51.1] — 2026-11-29
+
+### API — retro proposals pass the priority floor
+- **API** — `source=retro` is exempt from the project's `minPriority` floor, like `manual`: its
+  tasks are proposed changes to the loop's rules, not findings. Found by the first retro run on
+  pageradar (`minPriority=high` dropped both of its `medium` proposals).
+
 ## [4.51.0] — 2026-11-29
 
 ### Planner, summary, pause, retro (autonomous loop, phase 5)
