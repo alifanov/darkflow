@@ -82,6 +82,7 @@ usage:
   df task create --title T [--body B] [--priority critical|high|medium|low] [--source S] [--status S] [--action reply|fix] [--needs-human] [--after ISO-DATE]
   df task set-status <n> <status>     (proposed|approved|in-progress|in-review|needs-human|closed)
   df task set-verify-fails <n> <k>   (worker-only: consecutive verify-task fails)
+  df task set-priority <n> <critical|high|medium|low>
   df task set-action <n> reply|fix
   df task needs-human <n>
   df task snooze <n> <ISO-DATE|clear>
@@ -170,6 +171,9 @@ case "$sub" in
     if echo "$resp" | jq -e '.skipped' >/dev/null 2>&1; then
       echo "$resp" | jq -r '.reason'
     else
+      # Over the weekly auto-approve cap the API files the task as proposed — say so on
+      # stderr; stdout stays the bare number callers capture.
+      echo "$resp" | jq -r '.downgraded // empty' | sed 's/^/df: /' >&2
       echo "$resp" | jq -r '.number'
     fi
     ;;
@@ -177,6 +181,12 @@ case "$sub" in
   set-status)
     n=$(_task_number "${1:-}"); status="${2:?status required}"
     _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" "$(jq -n --arg s "$status" '{status:$s}')" >/dev/null
+    ;;
+
+  set-priority)
+    n=$(_task_number "${1:-}"); prio="${2:?priority required}"
+    [[ "$prio" =~ ^(critical|high|medium|low)$ ]] || { echo "df: priority must be critical|high|medium|low" >&2; exit 1; }
+    _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" "$(jq -n --arg p "$prio" '{priority:$p}')" >/dev/null
     ;;
 
   set-verify-fails)

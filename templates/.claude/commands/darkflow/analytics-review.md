@@ -197,6 +197,12 @@ metrics dump with no conclusion. `$DARKFLOW_HEADLESS` is set when the worker run
   ranked list, then one `AskUserQuestion` (`multiSelect: true`, one option per recommendation
   labelled with its priority) and file exactly what is chosen.
 
+**Status — `approved` or `proposed`.** A task that is a step of a hypothesis you are moving to
+`testing` is filed `--status approved` when it passes all six rules of `docs/auto-approve.md`
+(one revert undoes it, no forbidden zone, checkable in one pass, no constraint broken); the API
+enforces the weekly cap and answers on stderr when it files the task as `proposed` instead.
+Everything else — and anything you are unsure about — is `--status proposed`.
+
 **Task format (required):**
 
 - **Title**: action-oriented verb — "Fix drop-off on Y step", "Instrument Z event" — never a
@@ -216,7 +222,7 @@ metrics dump with no conclusion. `$DARKFLOW_HEADLESS` is set when the worker run
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source openpanel \
-  --priority <critical|high|medium|low> --status proposed --body "$(cat <<'EOF'
+  --priority <critical|high|medium|low> --status <approved|proposed> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

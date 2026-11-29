@@ -59,7 +59,7 @@
 
 ## Фаза 3 — независимая проверка (4.49)
 
-**✅ Сделано 2026-11-29 (4.49.0)**, кроме 3.7 (проверка по живому сайту) — она вынесена отдельным шагом.
+**✅ Сделано 2026-11-29 (4.49.0; шаг 3.7 — в 4.50.0).**
 
 | # | Шаг | Как сделано | Файлы |
 |---|---|---|---|
@@ -69,7 +69,7 @@
 | 3.4 | ✅ `verify-task.md` | Промпт ревьюера: только вердикт JSON, ничего не менять; «запретная зона» = изменение поведения денег/доступа/данных, чтение — нет | `templates/.claude/commands/darkflow/verify-task.md` |
 | 3.5 | ✅ В каталоге | core, `*/15 * * * *`, модель `gpt-6.2-sol` | `routines.ts` |
 | 3.6 | ✅ Воркер ведёт проверку сам | Берёт старейшую `in-review`, PR из `Landed:`, одноразовый worktree ветки PR, Codex (`workspace-write` только внутри worktree, high), фолбэк Claude Opus без Edit/Write/push/gh/df. pass → `gh pr merge` + close (multi-run с оставшимися шагами → `approved`); pass + запретная зона → `needs-human`; fail → `approved` на ту же ветку, 2-й подряд → `needs-human`. Нет вердикта → не мержит | `darkflow-run.sh` (`verify_task`) |
-| 3.7 | ⏭ Проверка по живому сайту | Сейчас: ревьюер проверяет URL-критерии на staging, если он задан; без staging — по коду и складывает их в `post_deploy`, воркер пишет их в закрывающий комментарий. Автопроверка после выката + revert — следующий шаг (нужен сигнал «деплой завершён» от Coolify) | — |
+| 3.7 | ✅ Проверка по живому сайту (4.50.0) | С staging — ревьюер проверяет URL-критерии там до merge. Без staging — складывает их в `post_deploy`; воркер после merge ставит их в очередь `.darkflow.d/state/post-deploy.jsonl` и через 20 мин (фиксированная задержка на деплой) Codex проверяет живой сайт. Fail → `gh pr revert` + merge revert-PR, задача обратно в `approved`; revert не прошёл → `needs-human`, critical. Оплату не трогает. Проверено на pageradar.app: выполнимый критерий pass, невыполнимый fail с доказательством | `darkflow-run.sh` (`post_deploy_checks`) |
 
 Проверено: тот же вызов Codex, что в воркере, на реальном коммите pageradar `f8e903d` — выполнимые критерии → `pass` (сам запустил `bash -n`, подменил ответы Polar), невыполнимый («в EUR») → `fail` с причиной. Первая версия промпта считала чтение биллинга запретной зоной — уточнено, повторный прогон: `touches_forbidden: false`.
 
@@ -77,19 +77,23 @@
 
 ## Фаза 4 — политика автоодобрения (4.50)
 
-| # | Шаг | Файлы |
-|---|---|---|
-| 4.1 | Переписать `auto-approve.md`: из allowlist категорий в 6 правил из архитектуры | `templates/docs/auto-approve.md`, `docs/auto-approve.md` |
-| 4.2 | Миграция: `Issue.autoApproved Boolean`, `Project.policy Json` (лимиты, пороги из таблицы «Настройки», разрешения на платежи) | `schema.prisma` |
-| 4.3 | `POST /api/tasks` с `status=approved` и `autoApproved`: недельный лимит (5) исчерпан → понизить до `proposed` и вернуть причину | `webapp/src/app/api/tasks/` |
-| 4.4 | Запретные зоны: при установке агент составляет `.darkflow.d/forbidden-paths` (биллинг, auth, миграции, юр. тексты), владелец просматривает один раз | `install.sh`, `checklist.yml` |
-| 4.5 | Воркер перед merge: `git diff --name-only` ∩ forbidden-paths → не мержить, `needs-human`; плюс `touchesForbidden` из `verify-task` | `darkflow-run.sh` |
-| 4.6 | `ads-review`: шаг применения (остановить/урезать через Google Ads MCP), лимиты $15/день и $100 без конверсий; рост бюджета → `proposed` | `ads-review.md` |
-| 4.7 | `mailbox-check` без прав на код: забор/отправка писем скриптом воркера, агент только `df` (задачи + черновик комментарием); `permissionMode` не `bypassPermissions` | `mailbox-check.md`, `templates/darkflow/mailbox/`, `routines.ts` |
-| 4.8 | `submit-to-directories`: оценка по DR/типу ссылки/трафику, потолок $50, предложение задачей | `submit-to-directories.md` |
-| 4.9 | Продление доменов: `uptime-check` читает срок через RDAP; ≤30 дней → задача `high`, ≤7 → `critical` (идемпотентно, без дублей) | `uptime-check.md` или bash-проба в `darkflow-run.sh` |
+**✅ Сделано 2026-11-29 (4.50.0).**
 
-**Готово:** улучшение по гипотезе доходит до прода без клика человека.
+| # | Шаг | Как сделано | Файлы |
+|---|---|---|---|
+| 4.1 | ✅ `auto-approve.md` — правила вместо категорий | Шесть правил, таблица «где проверяется», allowlist (инцидент, security, deps, индекс, откат, урезание рекламы), раздел «Деньги» с лимитами | `templates/docs/auto-approve.md` |
+| 4.2 | ✅ Миграция | `Issue.autoApproved`, `Project.autoApproveWeekly` (старт 5, поле в настройках). Вместо общего `policy Json` — одна колонка: остальные числа пока константы в командах | `schema.prisma`, `ProjectSettingsForm.tsx` |
+| 4.3 | ✅ Недельный лимит в API | `POST /api/tasks`: сверх лимита → `proposed` + `downgraded`, `df` пишет причину в stderr; `critical` не считается; задачи из почты (`mailbox`, `user-feedback`) никогда не `approved` | `api/tasks/route.ts`, `df` |
+| 4.4 | ✅ Запретные пути | Установщик кладёт общий `.darkflow.d/forbidden-paths` (не перезаписывает); для pageradar составлен по коду: Polar/биллинг, auth, миграции и схема, privacy/terms, Resend, правила системы — 99 из 574 файлов | `install.sh`, pageradar |
+| 4.5 | ✅ Проверка перед merge | `verify-task` до запуска движка сверяет `gh pr diff --name-only` со списком → `needs-human`; второй слой — `touches_forbidden` от ревьюера | `darkflow-run.sh` (`forbidden_hits`) |
+| 4.6 | ✅ `ads-review` применяет сам | Только снижающее расход: пауза кампании $100 без конверсий, пауза ключей/групп, минус-слова, бюджет до $15/день; рост — `proposed`; нет записи → одна `needs-human` со списком | `ads-review.md` |
+| 4.7 | ✅ Почта без прав | Письма забирает и отправляет воркер (`mailbox_ingest` / `mailbox_send_approved`), текст ответа — дословно из `Reply:` / `Reply draft:`. Агент запускается только на нетриажированные письма, без `bypassPermissions`: Read/Grep/Glob + `df task list/view/comment/create/set-action/set-priority/needs-human` | `darkflow-run.sh`, `mailbox-check.md` |
+| 4.8 | ✅ Платные каталоги | ≤ $50, ранжирование DR → тип ссылки → трафик/$, одна `proposed`-задача, оплата → `spend.csv` | `submit-to-directories.md` |
+| 4.9 | ✅ Продление доменов | Проба доступности раз в день читает RDAP; ≤ 30 дней → `needs-human` high, ≤ 7 → critical; одна открытая задача на проект. Пойман до запуска: RDAP отдаёт дробные секунды, без нормализации получилась бы ложная тревога «истёк» | `darkflow-run.sh` (`domain_expiry_check`), `df task set-priority` |
+| + | ✅ Аудиты ставят `approved` | `analytics-review` и `seo-check` подают шаги гипотез `approved`, если проходят правила | команды |
+| + | ✅ Установщик | Глобальный воркер пишется через temp + `mv`: перезапись `darkflow-run.sh` на месте могла сломать работающий воркер посреди тика | `install.sh` (`gb_fetch`) |
+
+**Готово:** улучшение по гипотезе доходит до прода без клика человека — фильтры: недельный лимит, запретные пути, ревьюер, живая проверка с откатом.
 
 ## Фаза 5 — планировщик, сводка, пауза, retro (4.51)
 

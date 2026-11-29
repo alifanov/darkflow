@@ -376,9 +376,15 @@ UI) makes the task uncloseable — either hand it to a human with `--needs-human
 around something measurable.
 
 Create with:
+**Status — `approved` or `proposed`.** A task that is a step of a hypothesis you are moving to
+`testing` is filed `--status approved` when it passes all six rules of `docs/auto-approve.md`
+(one revert undoes it, no forbidden zone, checkable in one pass, no constraint broken); the API
+enforces the weekly cap and answers on stderr when it files the task as `proposed` instead.
+Everything else — and anything you are unsure about — is `--status proposed`.
+
 ```bash
 ~/.darkflow/df task create --title "<title>" --source <gsc|seo> \
-  --priority <critical|high|medium|low> --status proposed --body "$(cat <<'EOF'
+  --priority <critical|high|medium|low> --status <approved|proposed> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

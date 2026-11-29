@@ -38,6 +38,7 @@ interface ProjectSettingsFormProps {
     minPriority: string;
     maxConcurrent: number;
     fixedCostsMonthly: number | null;
+    autoApproveWeekly: number;
     obsTool: string | null;
     obsUrl: string | null;
     settingsUpdatedAt: Date | null;
@@ -99,6 +100,7 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
     PRIORITY_LEVELS.includes(initialValues.minPriority) ? initialValues.minPriority : "medium",
   );
   const [maxConcurrent, setMaxConcurrent] = useState(String(initialValues.maxConcurrent));
+  const [autoApproveWeekly, setAutoApproveWeekly] = useState(String(initialValues.autoApproveWeekly));
   const [fixedCostsMonthly, setFixedCostsMonthly] = useState(
     initialValues.fixedCostsMonthly != null ? String(initialValues.fixedCostsMonthly) : "",
   );
@@ -138,6 +140,7 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
             minPriority,
             maxConcurrent: parseInt(maxConcurrent, 10) || 3,
             fixedCostsMonthly: fixedCostsMonthly.trim() === "" ? null : Number(fixedCostsMonthly),
+            autoApproveWeekly: Math.max(0, parseInt(autoApproveWeekly, 10) || 0),
             obsTool: obsTool || null,
             obsUrl: obsUrl || null,
           }),
@@ -170,6 +173,7 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
     minPriority,
     maxConcurrent,
     fixedCostsMonthly,
+    autoApproveWeekly,
     obsTool,
     obsUrl,
   ]);
@@ -270,6 +274,31 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
               width: 80,
             }}
           />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
+            Auto-approved tasks per week
+          </label>
+          <input
+            type="number"
+            min={0}
+            max={50}
+            value={autoApproveWeekly}
+            onChange={(e) => setAutoApproveWeekly(e.target.value)}
+            className="text-sm px-3 py-1.5 rounded font-mono"
+            style={{
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              color: "var(--text)",
+              outline: "none",
+              width: 80,
+            }}
+          />
+          <span className="text-xs" style={{ color: "var(--muted)" }}>
+            How many tasks routines may file straight into Approved in 7 days (see docs/auto-approve.md).
+            Incidents (critical) are not counted. 0 = every improvement waits for you.
+          </span>
         </div>
 
         <div className="flex flex-col gap-1">

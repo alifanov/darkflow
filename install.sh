@@ -297,13 +297,18 @@ RETIRED_DF_COMMANDS=(
 
 # Fetch a template (local clone or remote) to dest, always overwriting.
 gb_fetch() {
-  local rel="$1" dest="$2"
+  local rel="$1" dest="$2" tmp
   mkdir -p "$(dirname "$dest")"
+  # Write beside, then rename: a running worker is bash reading darkflow-run.sh as it
+  # executes, and overwriting that file in place can make it run a half-old, half-new
+  # script mid-tick. mv gives the new content a new inode; the running process keeps
+  # the old one until `make reload`. A failed download leaves the old file untouched.
+  tmp="${dest}.tmp.$$"
   if [[ "$USE_LOCAL" == true ]]; then
-    cp "$SOURCE_DIR/$rel" "$dest"
+    cp "$SOURCE_DIR/$rel" "$tmp"
   else
-    curl -fsSL "${DARKFLOW_REPO}/templates/${rel}?t=$(date +%s)" -o "$dest"
-  fi
+    curl -fsSL "${DARKFLOW_REPO}/templates/${rel}?t=$(date +%s)" -o "$tmp"
+  fi && mv -f "$tmp" "$dest" || { rm -f "$tmp"; return 1; }
 }
 
 install_global_worker() {
@@ -1338,6 +1343,48 @@ sync_claude_md() {
   if [[ ! -f ".darkflow.d/constraints.md" ]]; then
     printf '# Project constraints\n\n<!-- One constraint per line. Routines that propose changes will honor these. -->\n' > ".darkflow.d/constraints.md"
     success "Created .darkflow.d/constraints.md"
+  fi
+
+  # Forbidden zones for unattended merges (docs/auto-approve.md, rule 3). A generic seed —
+  # the project's agent refines it to this codebase's real paths, the owner reviews it once.
+  # Never clobbered: once it exists it is project content.
+  if [[ ! -f ".darkflow.d/forbidden-paths" ]]; then
+    cat > ".darkflow.d/forbidden-paths" << 'FORBIDDEN'
+# Paths the worker never merges unattended — a PR touching one goes to needs-human.
+# One bash pattern per line; `*` matches across `/`. See docs/auto-approve.md (rule 3).
+# GENERIC SEED: replace with this project's real billing / auth / migration / legal paths.
+
+# billing, payments, prices
+*billing*
+*payment*
+*checkout*
+*stripe*
+*paddle*
+*polar*
+*pricing*
+*subscription*
+# authentication and access
+*auth*
+*session*
+*middleware.*
+*permission*
+# data-changing migrations
+*migrations/*
+*migrate*
+*.sql
+# legal texts
+*terms*
+*privacy*
+*legal*
+# the rules of the system itself
+.darkflow.d/*
+.claude/*
+CLAUDE.md
+AGENTS.md
+docs/auto-approve.md
+.github/workflows/*
+FORBIDDEN
+    success "Created .darkflow.d/forbidden-paths (generic seed — refine to this project's paths)"
   fi
 
   if [[ ! -f "CLAUDE.md" ]]; then

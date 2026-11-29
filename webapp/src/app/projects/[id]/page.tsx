@@ -299,6 +299,7 @@ export default async function ProjectPage({
             minPriority: project.minPriority,
             maxConcurrent: project.maxConcurrent,
             fixedCostsMonthly: project.fixedCostsMonthly ?? null,
+            autoApproveWeekly: project.autoApproveWeekly,
             obsTool: project.obsTool ?? null,
             obsUrl: project.obsUrl ?? null,
             settingsUpdatedAt: project.settingsUpdatedAt ?? null,

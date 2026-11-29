@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
 
   const project = await prisma.project.findUnique({
     where: { repoUrl: body.repoUrl },
-    select: { id: true, minPriority: true },
+    select: { id: true, minPriority: true, autoApproveWeekly: true },
   });
   if (!project) {
     return NextResponse.json({ error: "project not found for repoUrl" }, { status: 404 });
@@ -82,10 +82,42 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Auto-approval policy (docs/auto-approve.md): a routine may create a task straight into
+  // `approved` only within the project's weekly cap. Incidents (priority critical) are never
+  // capped — something is broken right now. Over the cap the task is filed as `proposed` and the
+  // caller is told why. A human typing a task ("manual") is not an auto-approval.
+  let status = body.needsHuman ? "needs-human" : body.status ?? "proposed";
+  let autoApproved = false;
+  let downgraded: string | undefined;
+  // A task born from an email carries untrusted text — it never skips the human, whoever files
+  // it (prompt injection in a customer email must not reach fix-issues on its own).
+  if (status === "approved" && (source === "mailbox" || source === "user-feedback")) {
+    status = "proposed";
+    downgraded = `source ${source} is never auto-approved — filed as proposed`;
+  }
+  if (status === "approved" && source !== "manual") {
+    if (priority !== "critical") {
+      const used = await prisma.issue.count({
+        where: {
+          projectId: project.id,
+          autoApproved: true,
+          priority: { not: "critical" },
+          createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
+        },
+      });
+      if (used >= project.autoApproveWeekly) {
+        status = "proposed";
+        downgraded = `weekly auto-approve limit reached (${used}/${project.autoApproveWeekly}) — filed as proposed`;
+      }
+    }
+    autoApproved = status === "approved";
+  }
+
   const task = await createWithNextNumber(project.id, {
     title: body.title,
     body: body.body ?? null,
-    status: body.needsHuman ? "needs-human" : body.status ?? "proposed",
+    status,
+    autoApproved,
     priority,
     source,
     action: body.action ?? null,
@@ -94,7 +126,7 @@ export async function POST(req: NextRequest) {
     createdAt: body.createdAt ? new Date(body.createdAt) : new Date(),
   });
 
-  return NextResponse.json({ number: task.number, id: task.id });
+  return NextResponse.json({ number: task.number, id: task.id, status: task.status, ...(downgraded && { downgraded }) });
 }
 
 export async function GET(req: NextRequest) {

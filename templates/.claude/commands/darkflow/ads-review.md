@@ -67,6 +67,36 @@ EOF
 
 Language for all tasks and output: the `language` value from `.darkflow.d/state/config.json`.
 
+## Step 2.5 — Apply the allowed actions yourself
+
+Ad tasks have no other executor — `fix-issues` works on code. So this command applies the one
+class of change the owner has permitted without asking (`docs/auto-approve.md` → *Money*):
+**actions that only lower spend.** Everything that raises it stays a `proposed` task.
+
+| Action | Allowed here? | Rule |
+|---|---|---|
+| Pause a campaign that spent **≥ $100** in the window with **0 conversions** | ✅ apply | the automatic stop |
+| Pause a keyword / ad group / placement with spend and 0 conversions three runs in a row | ✅ apply | the hypothesis threshold for wasted spend |
+| Add a negative keyword for a search term with spend and 0 conversions | ✅ apply | lowers spend only |
+| Lower a daily budget so the project's total stays **≤ $15/day** | ✅ apply | the daily cap |
+| Raise a budget, raise a bid, enable a paused campaign, create a campaign / ad group / ad | ❌ `proposed` task | always a human |
+
+How:
+
+1. Use the project's **Google Ads MCP server** (`googleAds_pause_campaign`,
+   `googleAds_pause_ad_group`, `googleAds_add_negative_keyword`, `googleAds_update_campaign` /
+   budget tools). Before each write, re-read the entity — act only if it still matches the rule.
+2. After each write, read it back to confirm it took effect.
+3. Record every applied action in the daily log under `### Applied` (what, why — the numbers,
+   before → after) and as a **closed** task so the owner sees it in the history:
+   `df task create --source ads --priority high --status proposed …` → `df task comment` with the
+   numbers → `df task close` (not `approved`: a record of done work must not use up the weekly
+   auto-approve cap).
+4. No write access (no MCP server, auth error, read-only token) → do not fall back to anything
+   else: file the same actions as **one** `needs-human` task with the exact list of changes.
+5. A paused campaign that was part of a hypothesis (`per campaign` method) → its verdict is
+   due now (Step 1.5 rules).
+
 ## Step 3 — Write docs snapshot
 
 Append a `## Ads` section to today's daily log, `docs/logs/$(date +%F).md` — create the

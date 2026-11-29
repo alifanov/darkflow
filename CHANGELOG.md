@@ -11,6 +11,30 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.50.0] — 2026-11-29
+
+### Auto-approval policy + post-deploy check (autonomous loop, phase 4 and step 3.7)
+- **Docs** — `auto-approve.md` rewritten from a category list into six rules, where each is
+  enforced, the allowlist, and the money rules (ads $15/day, $100 without conversions → pause,
+  paid directories ≤ $50, domain renewal 30/7 days, nothing is paid by an agent).
+- **API** — weekly auto-approve cap (`Project.autoApproveWeekly`, default 5, Settings field):
+  over it a task is filed `proposed` and `df task create` says why on stderr; critical incidents
+  are not counted; `mailbox` / `user-feedback` tasks are never auto-approved. `Issue.autoApproved`.
+- **Worker** — forbidden paths: a PR changing a path in `.darkflow.d/forbidden-paths` is not
+  merged (needs-human), checked before any engine runs; the installer seeds a generic list.
+- **Worker** — post-deploy live check: URL criteria without staging are re-checked on the live
+  site 20 min after merge by Codex; fail → automatic revert PR merged + task back to approved.
+- **Worker** — domain renewal from RDAP inside the uptime probe: ≤ 30 days → needs-human high,
+  ≤ 7 → critical. New `df task set-priority`.
+- **Mailbox** — the worker fetches mail into `source:mailbox` tasks and sends approved replies
+  verbatim; the triage agent runs without bypassPermissions (Read/Grep/Glob + a few `df task`
+  verbs), drafts replies as `Reply draft:` comments, files bug reports as `user-feedback`.
+- **Commands** — `ads-review` applies spend-lowering actions itself; `analytics-review` /
+  `seo-check` file hypothesis steps as approved when the rules hold; `submit-to-directories`
+  proposes paid listings ≤ $50 ranked by SEO value.
+- **Installer** — the global worker and helpers are written via temp file + rename, so an
+  update never rewrites the script a running worker is executing.
+
 ## [4.49.0] — 2026-11-29
 
 ### Independent review before merge (autonomous loop, phase 3)

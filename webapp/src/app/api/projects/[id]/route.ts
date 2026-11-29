@@ -45,6 +45,7 @@ interface SettingsPatchBody {
   modules?: string[];
   maxConcurrent?: number;
   fixedCostsMonthly?: number | null;
+  autoApproveWeekly?: number;
   obsTool?: string | null;
   obsUrl?: string | null;
   routines?: RoutinePatch[];
@@ -85,6 +86,9 @@ export async function PATCH(
         ...(body.minPriority !== undefined && { minPriority: body.minPriority }),
         ...(body.modules !== undefined && { modules: body.modules }),
         ...(body.maxConcurrent !== undefined && { maxConcurrent: body.maxConcurrent }),
+        ...(Number.isInteger(body.autoApproveWeekly) && (body.autoApproveWeekly as number) >= 0 && {
+          autoApproveWeekly: body.autoApproveWeekly,
+        }),
         ...(body.fixedCostsMonthly !== undefined && {
           fixedCostsMonthly:
             typeof body.fixedCostsMonthly === "number" && body.fixedCostsMonthly >= 0 ? body.fixedCostsMonthly : null,

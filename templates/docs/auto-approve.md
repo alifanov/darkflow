@@ -1,44 +1,80 @@
-# Auto-approve — automatic task approval
+# Auto-approve — when a task skips the human
 
-By default, every task an agent creates goes through the human review gate:
-`proposed` → human approves → `approved` → `fix-issues` picks it up.
+A task normally waits for the owner: `proposed` → human approves → `approved` → `fix-issues`.
+A routine may file it **directly as `--status approved`** only when **all six rules** hold. When
+in doubt, it is `proposed` — the owner's triage queue is where a proposal waits.
 
-For categories in the **allowlist below**, the producing command creates the task **directly with `--status approved`**, so `fix-issues` acts without waiting for a human.
+## The six rules
 
----
+1. **It has a reason to exist now:** it is a step of a hypothesis in `testing`
+   (`docs/state/hypotheses.md`), or an **incident** (broken right now), or a category from the
+   allowlist below.
+2. **One revert undoes it.** No migration that changes or deletes data.
+3. **It stays out of the forbidden zones:** prices and billing, authentication and access, legal
+   texts, outgoing emails and publications, the rules of the system itself (this file,
+   `.darkflow.d/constraints.md`, `.claude/`, CI config), and any payment — unless a separate
+   permission in the project settings allows it.
+4. **It can be checked in one pass.** No numeric diff limit — the executor judges, as `fix-issues`
+   always has. A big task is not approved whole: it is filed with a `## Plan (multi-run)` and each
+   run's PR is reviewed on its own.
+5. **It contradicts nothing** in `.darkflow.d/constraints.md` and the `## Decisions` table of
+   `docs/state/arch.md`.
+6. **The weekly cap is not used up:** Settings → *Auto-approved tasks per week* (start: 5).
+   Incidents (`priority critical`) are not counted.
 
-## Safety net
+## Where it is enforced — not only by the routine's judgement
 
-Auto-approve does **not** mean unsafe auto-merge. Before touching any code, `fix-issues`:
+| Rule | Enforced by |
+|---|---|
+| 6 — weekly cap | `POST /api/tasks`: over the cap the task is filed as `proposed`, `df task create` says so on stderr |
+| 3 — forbidden zones, by path | The **worker, before merge**: a PR whose changed files match `.darkflow.d/forbidden-paths` is not merged → `needs-human` |
+| 3 — forbidden zones, by meaning | `verify-task` answers `touches_forbidden` for the whole diff → not merged → `needs-human` |
+| 2, 4, 5 and the result | `verify-task` against `## Acceptance criteria`, then the hypothesis verdict |
 
-1. Runs the full quality-check suite for the stack (lint → test → build). If any step fails, it sets `status:needs-human` and stops — nothing is merged.
-2. Escalates anything that needs a human (secret rotation, infra change, missing env var) to `status:needs-human` and stops.
+`.darkflow.d/forbidden-paths` — one bash pattern per line (`*` matches across `/`), `#` comments.
+The installer seeds a generic list; the project's agent refines it to the real paths of this
+codebase (billing module, auth middleware, migrations folder, legal pages), and the owner reviews
+it once. Editing it is itself rule 3 — never auto-approved.
 
-Auto-approve only removes the *triage* step; the *execution* gate stays intact.
+## Safety net (unchanged)
 
----
+Auto-approve removes the *triage* step, never the *execution* gates: `fix-issues` runs lint → test
+→ build (fixing a red check itself, up to 3 attempts), CI must be green, and under
+`mergeStrategy=pr` a different engine reviews the PR before the worker merges it.
 
-## Allowlist
+## Allowlist — categories that are approved without a hypothesis
 
 | Category | Producing command | Match criteria | Notes |
 |---|---|---|---|
+| Incident | any probe or audit | broken right now: site down, deploy failed, error firing, exploit known | `priority critical`, never capped |
 | Security fix | `/darkflow:security-audit` | `source=security-review`, any priority | Static analysis + live app checks |
 | Dependency version update | `/darkflow:security-audit` | `source=vulnerability-report`, Dependabot alerts only | Version upgrades only |
-| Database index addition | `/darkflow:observability-check` | `source=signoz`, additive index only | The command applies `--status approved` only for a plain index add — query rewrites / N+1 fixes / caching stay proposed |
+| Database index addition | `/darkflow:observability-check` | `source=signoz`, additive index only | Query rewrites / N+1 fixes / caching stay proposed |
+| Rollback of a refuted hypothesis | owner audit (verdict step) | the change costs something to keep | `docs/agent-workflow.md` → verdict rule |
+| Ads: pause or cut | `/darkflow:ads-review` | lowers spend only | Applied by the command itself, see *Money* |
 
-### Explicit exclusions
+### Always `proposed`
 
-These remain `proposed` (human review required):
+- Code-scanning / CodeQL findings (may need architectural decisions)
+- Secret-scanning findings (manual key rotation)
+- Anything about prices, a paid channel or a publication on the owner's behalf
+- Raising an ad budget or starting a campaign
 
-- Code-scanning / CodeQL findings (may require architectural decisions)
-- Secret-scanning findings (always require manual key rotation)
+## Money
 
----
+By default **no routine pays**. It prepares a proposal with the price and the expected effect; the
+human pays. Autonomous payments exist only where a separate permission in the project settings
+says so. Token cost is not money here — the engines run on subscriptions.
+
+| What | Rule |
+|---|---|
+| Ads | Pausing or cutting a campaign with no conversions is the one standing permission (it lowers spend). Daily cap **$15** per project; a campaign that spent **$100** with no conversion is paused. Raising a budget or a new campaign → `proposed` |
+| Paid directories | Ceiling **$50** per directory; rank by domain rating, link type (does it pass weight) and traffic; cheaper wins at equal value. A task with price and rating — the human pays |
+| Domains | Renewal task **30 days** before expiry (`high`), **7 days** before → `critical`. The human pays |
+| Everything else (tools, plans, sponsored posts, paid APIs, refunds) | A proposal, the human decides |
 
 ## How to extend
 
-To add a new category:
-
-1. Add a row to the allowlist table above.
-2. In the producing command file (`templates/.claude/commands/darkflow/<command>.md`), change the status for matching tasks from `--status proposed` to `--status approved` and add a one-line reference: *"Auto-approved — see `docs/auto-approve.md`."*
-3. Update the "What gets created" note in the command file itself (`~/.claude/commands/darkflow/<command>.md`).
+1. Add a row to the allowlist above — that is a rule change (rule 3), so a human does it.
+2. In the producing command (`templates/.claude/commands/darkflow/<command>.md`) file matching
+   tasks with `--status approved` and a one-line reference: *"Auto-approved — see `docs/auto-approve.md`."*

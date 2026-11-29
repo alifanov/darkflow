@@ -75,6 +75,17 @@ Drop from the candidate list:
 Order what is left by `dr` descending. `$ARGUMENTS` overrides: a number sets the batch size, a
 name submits exactly that one directory. Default batch: **5 per run**.
 
+**Paid directories → one proposal task, never a purchase** (`docs/auto-approve.md` → *Money*).
+From the dropped paid rows keep those priced **≤ $50** (a listing above the ceiling is not
+proposed at all), not yet submitted, that the product qualifies for. Rank them by SEO value — `dr`,
+then `link` (`dofollow` passes weight, `nofollow` barely), then `traffic_per_dollar`; at equal
+value the cheaper wins. File the top ones as **one** `proposed` task, `--source directories`,
+`--priority medium`, a table per candidate: name, price, DR, link type, traffic, why it fits.
+Check `df task list --source directories --state open` first — an open proposal is updated with a
+comment, not duplicated. The human pays; after payment the submission runs with the directory's
+name in `$ARGUMENTS`, and the payment goes into `docs/state/spend.csv`
+(`date,directories,<amount>,<name>`) so it lands in `profit7d`.
+
 ## Step 4 — Submit
 
 Use the `ego-browser` skill (fall back to `agent-browser`). For each directory, in order:
