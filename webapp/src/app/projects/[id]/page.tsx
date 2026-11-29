@@ -13,6 +13,7 @@ import { MailboxRow } from "@/components/MailboxRow";
 import { MailboxSyncButton } from "@/components/MailboxSyncButton";
 import { readMailboxEnv, isMailboxConfigured } from "@/lib/mailbox-config";
 import { STATUS_COLORS, STATUS_TEXT } from "@/lib/status-colors";
+import { formatUsd } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -89,10 +90,12 @@ export default async function ProjectPage({
       workerStatus: true,
       routineLogs: { where: { timestamp: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } }, orderBy: { timestamp: "desc" }, select: { id: true, routine: true, summary: true, output: true, costUsd: true, totalTokens: true, timestamp: true } },
       routineConfigs: { orderBy: { name: "asc" } },
+      analyticsSnapshots: { orderBy: { capturedAt: "desc" }, take: 1 },
     },
   });
 
   if (!project) notFound();
+  const snap = project.analyticsSnapshots[0] ?? null;
 
   // Cross-project spend rollups (by day / project / model / routine) live on the
   // dedicated /analytics page now.
@@ -186,6 +189,23 @@ export default async function ProjectPage({
                 Last synced <LocalTime date={project.lastSyncedAt} />
               </div>
             )}
+            {snap && (
+              <div className="text-sm mt-1" style={{ color: "var(--muted)" }}>
+                Profit 7d:{" "}
+                <span
+                  className="font-mono font-semibold"
+                  style={{ color: snap.profit7d == null ? "var(--muted)" : snap.profit7d < 0 ? "var(--red)" : "var(--green)" }}
+                >
+                  {formatUsd(snap.profit7d)}
+                </span>
+                <span className="text-xs">
+                  {" "}= revenue {formatUsd(snap.revenue7d)} − ads {formatUsd(snap.adsSpend7d ?? 0)} − one-off{" "}
+                  {formatUsd(snap.otherSpend7d ?? 0)} − fixed {formatUsd(snap.fixedCosts7d ?? 0)}
+                  {snap.costUsd7d != null && <> · tokens {formatUsd(snap.costUsd7d)} (not counted)</>}
+                  {snap.revenue7d == null && <> · no revenue hook (.darkflow.d/revenue.sh)</>}
+                </span>
+              </div>
+            )}
             {workerAlive && ws.status === "running" && (
               <div className="flex items-center gap-1.5 text-sm mt-1" style={{ color: "var(--green)" }}>
                 <span
@@ -277,6 +297,7 @@ export default async function ProjectPage({
             mergeStrategy: project.mergeStrategy,
             minPriority: project.minPriority,
             maxConcurrent: project.maxConcurrent,
+            fixedCostsMonthly: project.fixedCostsMonthly ?? null,
             obsTool: project.obsTool ?? null,
             obsUrl: project.obsUrl ?? null,
             settingsUpdatedAt: project.settingsUpdatedAt ?? null,

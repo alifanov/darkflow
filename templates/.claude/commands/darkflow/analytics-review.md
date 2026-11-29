@@ -229,18 +229,29 @@ belongs in Step 2 with every other step and is measured there. Only the **amount
 it lives in that event's `amount` property, and the export endpoint returns no properties at all.
 Never estimate money from event counts.
 
-`revenue7d` therefore comes from the billing provider, through one optional project-local hook:
+`revenue7d` therefore comes from the billing provider, through the project-local **revenue hook**:
 
 ```bash
 [ -x .darkflow.d/revenue.sh ] && .darkflow.d/revenue.sh 7    # prints one line: "<amount> <currency>", e.g. "412.00 USD"
 ```
-No hook, or a non-zero exit, or unparseable output → `revenue7d` stays `null`, the run says so in
-one line, and that is a perfectly normal run: the funnel still ends at the payment event and still
-shows where sales are lost. Writing the hook is per-project work (Stripe, Paddle, the app's own
-database) — a few lines of `curl`, deliberately not shipped in this template. It answers the
-narrower question the counts cannot: whether the sales that *do* happen are getting smaller. `usersTotal` is a lifetime number, not a 7-day one: fill it only if the metrics
+Use **net** revenue (after provider fees and taxes) when the provider reports it — this number
+feeds `profit7d`. The hook is **required** for the autonomous loop: profit is the project's
+metric, and the worker raises a `revenue-hook-missing` alert in the Web UI while it is absent.
+Writing it is per-project work (Stripe, Paddle, Polar, the app's own database) — a few lines of
+`curl`, deliberately not shipped in this template. No hook, a non-zero exit, or unparseable output
+→ `revenue7d` stays `null` (and so does `profit7d`), the run says so in one line, and the funnel
+analysis still runs: it still ends at the payment event and still shows where sales are lost.
+Never put a guessed number in `revenue7d`. `usersTotal` is a lifetime number, not a 7-day one: fill it only if the metrics
 doc names an event or source that carries it, otherwise `null`. `adsSpend7d` stays `null` here —
-ad spend is owned by `/darkflow:ads-review`.
+ad spend is owned by `/darkflow:ads-review` (its `ads.json` `spend7d`), and the worker merges it in.
+
+**Profit is computed, never written by hand.** On sync the worker adds `adsSpend7d` (from
+`ads.json`) and `otherSpend7d` (rows of `docs/state/spend.csv` dated within the last 7 days:
+paid directories, domains, sponsored posts — `date,category,amount_usd,note`), and the webapp
+stores `profit7d = revenue7d − adsSpend7d − otherSpend7d − fixedCosts7d`, where `fixedCosts7d`
+is 7/30 of the project's **Fixed costs, $ / month** setting. Token cost (`costUsd`) is shown
+beside it for reference and is not subtracted — the engines run on subscriptions, which belong in
+the fixed costs.
 
 Then append a `## Analytics` section to `docs/logs/$(date +%F).md`, reusing the exact heading
 previous runs used so the streak stays greppable. It carries: the funnel table, the headline drop,

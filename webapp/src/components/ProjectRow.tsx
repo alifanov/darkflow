@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { LocalTime } from "@/components/LocalTime";
+import { formatUsd } from "@/lib/money";
 
 const LANG_EMOJI: Record<string, string> = {
   russian: "🇷🇺",
@@ -52,6 +53,7 @@ interface ProjectRowProps {
   needsHumanCount: number;
   totalIssues: number;
   errorCount: number;
+  profit7d: number | null;
   lastRoutine: { routine: string; timestamp: string } | null;
 }
 
@@ -69,6 +71,7 @@ export function ProjectRow({
   needsHumanCount,
   totalIssues,
   errorCount,
+  profit7d,
   lastRoutine,
 }: ProjectRowProps) {
   const router = useRouter();
@@ -193,6 +196,15 @@ export function ProjectRow({
         title={errorCount > 0 ? `${errorCount} failed routine run(s) in the last 24h` : "No routine errors in the last 24h"}
       >
         {errorCount > 0 ? errorCount : "—"}
+      </td>
+
+      {/* Profit, last 7 days (latest AnalyticsSnapshot) */}
+      <td
+        className="py-3 px-4 text-right text-sm font-mono"
+        style={{ color: profit7d == null ? "var(--muted)" : profit7d < 0 ? "var(--red)" : "var(--green)" }}
+        title={profit7d == null ? "No revenue hook (.darkflow.d/revenue.sh) or no snapshot yet" : "Revenue − ads − one-off − fixed costs, last 7 days"}
+      >
+        {formatUsd(profit7d)}
       </td>
 
       {/* Last routine */}

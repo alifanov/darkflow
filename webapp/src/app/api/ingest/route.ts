@@ -7,8 +7,18 @@ interface IngestAnalytics {
   visitors7d?: number;
   revenue7d?: number;
   adsSpend7d?: number;
+  otherSpend7d?: number;
   currency?: string;
 }
+
+// Accept only finite numbers — the snapshot comes from agent-written JSON, so a
+// stray string or NaN must become null rather than crash the insert.
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const round2 = (v: number) => Math.round(v * 100) / 100;
+const int = (v: unknown): number | null => {
+  const n = num(v);
+  return n == null ? null : Math.round(n);
+};
 
 interface IngestSecurity {
   openIssues: number;
@@ -130,14 +140,36 @@ export async function POST(req: NextRequest) {
   }
 
   if (body.analytics) {
+    const a = body.analytics;
+    const revenue7d = num(a.revenue7d);
+    const adsSpend7d = num(a.adsSpend7d);
+    const otherSpend7d = num(a.otherSpend7d);
+    const fixedCosts7d =
+      project.fixedCostsMonthly != null ? round2((project.fixedCostsMonthly * 7) / 30) : null;
+    const cost = await prisma.routineLog.aggregate({
+      where: { projectId: project.id, timestamp: { gte: new Date(Date.now() - 7 * 86_400_000) } },
+      _sum: { costUsd: true },
+    });
+    const costUsd7d = cost._sum.costUsd != null ? round2(cost._sum.costUsd) : null;
+    // ponytail: assumes every amount is USD; per-currency conversion when a non-USD project shows up.
+    // A missing cost line is 0 (no ads, no one-off spend); missing revenue means profit is unknown.
+    const profit7d =
+      revenue7d != null
+        ? round2(revenue7d - (adsSpend7d ?? 0) - (otherSpend7d ?? 0) - (fixedCosts7d ?? 0))
+        : null;
+
     await prisma.analyticsSnapshot.create({
       data: {
         projectId: project.id,
-        usersTotal: body.analytics.usersTotal ?? null,
-        visitors7d: body.analytics.visitors7d ?? null,
-        revenue7d: body.analytics.revenue7d ?? null,
-        adsSpend7d: body.analytics.adsSpend7d ?? null,
-        currency: body.analytics.currency ?? "USD",
+        usersTotal: int(a.usersTotal),
+        visitors7d: int(a.visitors7d),
+        revenue7d,
+        adsSpend7d,
+        otherSpend7d,
+        fixedCosts7d,
+        costUsd7d,
+        profit7d,
+        currency: a.currency ?? "USD",
       },
     });
   }

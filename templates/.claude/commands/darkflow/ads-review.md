@@ -110,6 +110,10 @@ Run `~/.darkflow/df task list --source ads --state open`, then:
 - Count → `openIssues`
 - Count those with priority `critical` or `high` → `criticalOpen`
 - Derive `status`: `"warning"` if criticalOpen > 0, `"ok"` otherwise
+- Total ad spend across **all** campaigns for the last 7 days, in USD, as reported by the ad
+  platform (the same window as the `Spend` row in Key Metrics) → `spend7d`. No access to the
+  spend number this run → `null`, never an estimate. It is subtracted from the project's
+  `profit7d`.
 
 Write `.darkflow.d/state/metrics/ads.json` (create parent directories if needed):
 
@@ -117,7 +121,8 @@ Write `.darkflow.d/state/metrics/ads.json` (create parent directories if needed)
 {
   "openIssues":   <integer>,
   "criticalOpen": <integer>,
-  "status":       "ok" | "warning"
+  "status":       "ok" | "warning",
+  "spend7d":      <float or null>
 }
 ```
 

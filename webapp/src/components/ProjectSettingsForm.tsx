@@ -37,6 +37,7 @@ interface ProjectSettingsFormProps {
     mergeStrategy: string;
     minPriority: string;
     maxConcurrent: number;
+    fixedCostsMonthly: number | null;
     obsTool: string | null;
     obsUrl: string | null;
     settingsUpdatedAt: Date | null;
@@ -98,6 +99,9 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
     PRIORITY_LEVELS.includes(initialValues.minPriority) ? initialValues.minPriority : "medium",
   );
   const [maxConcurrent, setMaxConcurrent] = useState(String(initialValues.maxConcurrent));
+  const [fixedCostsMonthly, setFixedCostsMonthly] = useState(
+    initialValues.fixedCostsMonthly != null ? String(initialValues.fixedCostsMonthly) : "",
+  );
   const [obsTool, setObsTool] = useState(initialValues.obsTool ?? "");
   const [obsUrl, setObsUrl] = useState(initialValues.obsUrl ?? "");
 
@@ -133,6 +137,7 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
             mergeStrategy,
             minPriority,
             maxConcurrent: parseInt(maxConcurrent, 10) || 3,
+            fixedCostsMonthly: fixedCostsMonthly.trim() === "" ? null : Number(fixedCostsMonthly),
             obsTool: obsTool || null,
             obsUrl: obsUrl || null,
           }),
@@ -164,6 +169,7 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
     mergeStrategy,
     minPriority,
     maxConcurrent,
+    fixedCostsMonthly,
     obsTool,
     obsUrl,
   ]);
@@ -264,6 +270,32 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
               width: 80,
             }}
           />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
+            Fixed costs, $ / month
+          </label>
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            value={fixedCostsMonthly}
+            onChange={(e) => setFixedCostsMonthly(e.target.value)}
+            placeholder="0"
+            className="text-sm px-3 py-1.5 rounded font-mono"
+            style={{
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              color: "var(--text)",
+              outline: "none",
+              width: 120,
+            }}
+          />
+          <span className="text-xs" style={{ color: "var(--muted)" }}>
+            Hosting, paid tools, subscriptions. Profit 7d subtracts 7/30 of this. One-off spend
+            (paid directories, domains, sponsored posts) goes in <code>docs/state/spend.csv</code>.
+          </span>
         </div>
 
         <div className="flex flex-col gap-1">

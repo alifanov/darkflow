@@ -11,6 +11,23 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.47.0] — 2026-11-29
+
+### Profit as the project metric (autonomous loop, phase 1)
+- **Webapp** — `AnalyticsSnapshot` gains `otherSpend7d`, `fixedCosts7d`, `costUsd7d`, `profit7d`;
+  `Project` gains `fixedCostsMonthly` (migration `20261129120000_add_profit_snapshot`, additive).
+  `/api/ingest` computes `profit7d = revenue7d − adsSpend7d − otherSpend7d − fixedCosts7d`
+  (null without revenue) and `costUsd7d` from `RoutineLog` (reference only); non-numeric snapshot
+  values become null instead of failing the insert.
+- **Webapp** — «Profit 7d» column on the projects list, profit breakdown in the project header,
+  «Fixed costs, $ / month» in project settings.
+- **Worker** — merges `adsSpend7d` from `ads.json` `spend7d` and `otherSpend7d` from
+  `docs/state/spend.csv` (last 7 days) into the analytics snapshot; raises a
+  `revenue-hook-missing` alert for analytics projects without `.darkflow.d/revenue.sh`.
+- **Commands** — `analytics-review`: the revenue hook is required, net revenue, profit is computed
+  not written; `ads-review`: writes `spend7d`.
+- **Templates** — `metrics.md` gets «Profit» and «Guard metrics»; new `docs/state/spend.csv`.
+
 ## [4.46.5] — 2026-11-29
 
 ### Docs — фаза 0 закрыта: П5 подтверждён

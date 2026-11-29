@@ -44,6 +44,7 @@ interface SettingsPatchBody {
   minPriority?: string;
   modules?: string[];
   maxConcurrent?: number;
+  fixedCostsMonthly?: number | null;
   obsTool?: string | null;
   obsUrl?: string | null;
   routines?: RoutinePatch[];
@@ -84,6 +85,10 @@ export async function PATCH(
         ...(body.minPriority !== undefined && { minPriority: body.minPriority }),
         ...(body.modules !== undefined && { modules: body.modules }),
         ...(body.maxConcurrent !== undefined && { maxConcurrent: body.maxConcurrent }),
+        ...(body.fixedCostsMonthly !== undefined && {
+          fixedCostsMonthly:
+            typeof body.fixedCostsMonthly === "number" && body.fixedCostsMonthly >= 0 ? body.fixedCostsMonthly : null,
+        }),
         ...(body.obsTool !== undefined && { obsTool: body.obsTool }),
         ...(body.obsUrl !== undefined && { obsUrl: body.obsUrl }),
         settingsUpdatedAt: new Date(),

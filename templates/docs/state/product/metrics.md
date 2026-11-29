@@ -14,6 +14,35 @@ Agents must read this file before writing analytics queries or instrumentation c
 
 ---
 
+## Profit (the autonomous loop's project metric)
+
+Computed by Dark Flow, never by hand: `profit7d = revenue7d − adsSpend7d − otherSpend7d − fixedCosts7d`.
+It is a project-level number read by the planner, `retro` and the success check — **not** the
+verdict metric of a single hypothesis.
+
+| Input | Source |
+|---|---|
+| `revenue7d` | `.darkflow.d/revenue.sh 7` — net revenue from the billing provider (required) |
+| `adsSpend7d` | `/darkflow:ads-review` → `.darkflow.d/state/metrics/ads.json` `spend7d` |
+| `otherSpend7d` | `docs/state/spend.csv` — one-off payments (directories, domains, sponsored posts) |
+| `fixedCosts7d` | Web UI → Settings → Fixed costs, $ / month (hosting, tools, subscriptions) × 7/30 |
+
+---
+
+## Guard metrics
+
+Watched after every deploy. A guard metric that worsens after a release is an **incident**:
+revert first, analyse later. These are not optimised — they only must not get worse.
+
+| Metric | Source | Worse means |
+|---|---|---|
+| Uptime | `/darkflow:uptime-check` | any `down` |
+| Server errors | `/darkflow:observability-check` | error rate up vs the 7 days before the deploy |
+| Payments | payment event count (`analytics-review` funnel) | fewer than the minimum in the window |
+| Refunds | billing provider | *fill in if the provider exposes them* |
+
+---
+
 ## Acquisition
 
 | Metric | Definition | Analytics event / property | Goal |

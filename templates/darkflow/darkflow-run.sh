@@ -1508,10 +1508,34 @@ sync_webapp() {
   [[ -f "${METRICS_DIR}/security.json" ]]      && security_json=$(cat "${METRICS_DIR}/security.json")
   [[ -f "${METRICS_DIR}/architecture.json" ]]  && architecture_json=$(cat "${METRICS_DIR}/architecture.json")
 
+  # Profit inputs the agents don't own, merged deterministically (the webapp
+  # computes profit7d from them):
+  #   adsSpend7d   ← ads.json .spend7d  (written by /darkflow:ads-review)
+  #   otherSpend7d ← docs/state/spend.csv, rows dated within the last 7 days
+  if [[ "$analytics_json" != "null" ]]; then
+    local ads_spend="null" other_spend="null" spend_csv="${PROJECT_ROOT}/docs/state/spend.csv" since
+    [[ -f "${METRICS_DIR}/ads.json" ]] && ads_spend=$(jq -c '.spend7d // null' "${METRICS_DIR}/ads.json" 2>/dev/null || echo null)
+    if [[ -f "$spend_csv" ]]; then
+      since=$(date -v-6d +%F 2>/dev/null || date -d '6 days ago' +%F)
+      # date,category,amount_usd,note — header and malformed rows are skipped by the date/amount checks.
+      other_spend=$(awk -F, -v since="$since" \
+        '$1 ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/ && $1 >= since && $3 ~ /^[0-9]+(\.[0-9]+)?$/ { s += $3 } END { printf "%.2f", s }' "$spend_csv")
+    fi
+    analytics_json=$(jq -c --argjson ads "$ads_spend" --argjson other "$other_spend" \
+      '. + {adsSpend7d: $ads, otherSpend7d: $other}' <<<"$analytics_json" 2>/dev/null || echo "$analytics_json")
+  fi
+
   # Read attention items from .darkflow.d/attention.json (written by routines/scripts)
   local alerts_json="[]"
   if [[ -f "${DARKFLOW_D}/attention.json" ]]; then
     alerts_json=$(jq -c '.' "${DARKFLOW_D}/attention.json" 2>/dev/null || echo "[]")
+  fi
+  # Profit is the loop's metric: an analytics project without a revenue hook is a setup gap, not a quiet run.
+  if [[ ",${proj_modules}," == *",analytics,"* && ! -x "${DARKFLOW_D}/revenue.sh" ]]; then
+    alerts_json=$(jq -c '. + [{key: "revenue-hook-missing", severity: "warning",
+      title: "No revenue hook — profit 7d is unknown",
+      details: "Add an executable .darkflow.d/revenue.sh that prints \"<amount> <currency>\" for the last N days (see /darkflow:analytics-review, Step 6)."}]' \
+      <<<"$alerts_json" 2>/dev/null || echo "$alerts_json")
   fi
 
   # Build logs JSON array from accumulated PENDING_LOGS

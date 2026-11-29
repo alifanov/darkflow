@@ -28,6 +28,9 @@ model Project {
   minPriority   String    @default("medium")
   modules            String[]
   maxConcurrent      Int       @default(3)
+  // Fixed monthly costs (hosting, paid tools, subscriptions) in USD. Feeds
+  // AnalyticsSnapshot.fixedCosts7d = fixedCostsMonthly × 7 / 30. Null = 0.
+  fixedCostsMonthly  Float?
   obsTool            String?
   obsUrl             String?
   darkflowVersion    String?
@@ -102,6 +105,16 @@ model AnalyticsSnapshot {
   visitors7d  Int?
   revenue7d   Float?
   adsSpend7d  Float?
+  // One-off spend from the project's docs/state/spend.csv (paid directories,
+  // sponsored posts, domains…), summed by the worker for the last 7 days.
+  otherSpend7d  Float?
+  // Project.fixedCostsMonthly × 7 / 30, frozen at capture time.
+  fixedCosts7d  Float?
+  // Sum of RoutineLog.costUsd over 7 days — reference only, not in profit
+  // (Claude/Codex run on subscriptions, which belong in fixedCostsMonthly).
+  costUsd7d     Float?
+  // revenue7d − adsSpend7d − otherSpend7d − fixedCosts7d; null when revenue7d is null.
+  profit7d      Float?
   currency    String   @default("USD")
   capturedAt  DateTime @default(now())
 

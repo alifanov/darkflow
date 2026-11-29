@@ -94,6 +94,11 @@ export default async function ProjectsPage({
           take: 1,
           select: { routine: true, timestamp: true },
         },
+        analyticsSnapshots: {
+          orderBy: { capturedAt: "desc" },
+          take: 1,
+          select: { profit7d: true },
+        },
       },
     }),
     prisma.settings.findUnique({ where: { id: "global" } }),
@@ -147,10 +152,10 @@ export default async function ProjectsPage({
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)" }}>
-                {["#", "Name", "Domain", "Branch", "Lang", "Open Issues", "Needs approval", "Approved", "Needs Human", "Errors", "Last routine"].map((col, i) => (
+                {["#", "Name", "Domain", "Branch", "Lang", "Open Issues", "Needs approval", "Approved", "Needs Human", "Errors", "Profit 7d", "Last routine"].map((col, i) => (
                   <th
                     key={col}
-                    className={`py-2 px-4 text-xs font-medium uppercase tracking-wider text-left${[5, 6, 7, 8, 9].includes(i) ? " text-right" : ""}`}
+                    className={`py-2 px-4 text-xs font-medium uppercase tracking-wider text-left${[5, 6, 7, 8, 9, 10].includes(i) ? " text-right" : ""}`}
                     style={{ color: "var(--muted)" }}
                   >
                     {col}
@@ -186,6 +191,7 @@ export default async function ProjectsPage({
                     needsHumanCount={p.issues.filter((i) => i.status === "needs-human").length}
                     totalIssues={p._count.issues}
                     errorCount={routineErrors.get(p.id) ?? 0}
+                    profit7d={p.analyticsSnapshots[0]?.profit7d ?? null}
                     lastRoutine={lastLog ? { routine: lastLog.routine, timestamp: lastLog.timestamp.toISOString() } : null}
                   />
                 );

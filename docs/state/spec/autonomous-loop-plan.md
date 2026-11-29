@@ -24,15 +24,20 @@
 
 ## Фаза 1 — прибыль как метрика (4.47)
 
+**✅ Сделано 2026-11-29 (4.47.0).** Что вышло на деле (отличается от первой редакции шагов):
+
 | # | Шаг | Файлы |
 |---|---|---|
-| 1.1 | Миграция `AnalyticsSnapshot`: `directoriesSpend7d`, `subscriptionsCost7d`, `costUsd7d` (справочно), `profit7d`, `guard Json?` (ошибки, uptime, возвраты) | `webapp/prisma/schema.prisma` + migration |
-| 1.2 | Хук выручки обязательный: нет хука → `ProjectAlert` «нет выручки», снапшот без `profit7d` | `analytics-review.md` |
-| 1.3 | Расчёт `profit7d = revenue7d − adsSpend7d − directoriesSpend7d − subscriptionsCost7d` в API ingest (не в агенте) | `webapp/src/app/api/ingest/…` |
-| 1.4 | Колонка «Прибыль 7д» в списке проектов и на странице аналитики | `webapp/src/app/page.tsx`, `analytics/` |
-| 1.5 | `state/product/metrics.md` в шаблоне: список сторожевых метрик проекта | `templates/docs/state/product/` |
+| 1.1 | ✅ Миграция `20261129120000_add_profit_snapshot` (только `ADD COLUMN`): `AnalyticsSnapshot.otherSpend7d / fixedCosts7d / costUsd7d / profit7d`, `Project.fixedCostsMonthly`. Вместо отдельных «каталоги» и «подписки» — две корзины: разовые траты (`otherSpend7d`, из `docs/state/spend.csv`) и постоянные (`fixedCostsMonthly` в настройках). `guard Json?` не заводился — сторожевые метрики уже живут в `uptime.json` / `observability.json` | `schema.prisma` |
+| 1.2 | ✅ Хук выручки обязательный: воркер поднимает алерт `revenue-hook-missing` для проекта с модулем `analytics` без `.darkflow.d/revenue.sh` | `darkflow-run.sh`, `analytics-review.md` |
+| 1.3 | ✅ `profit7d = revenue7d − adsSpend7d − otherSpend7d − fixedCosts7d` считает `/api/ingest`; `costUsd7d` — сумма `RoutineLog` за 7 дней, справочно, в прибыль не входит. Воркер подмешивает `adsSpend7d` (из `ads.json` `spend7d`) и `otherSpend7d` (`spend.csv`) | `api/ingest/route.ts`, `darkflow-run.sh`, `ads-review.md` |
+| 1.4 | ✅ Колонка «Profit 7d» в списке проектов + строка с разбивкой в шапке проекта; поле «Fixed costs, $ / month» в настройках | `page.tsx`, `ProjectRow.tsx`, `projects/[id]/page.tsx`, `ProjectSettingsForm.tsx` |
+| 1.5 | ✅ В `metrics.md` секции «Profit» и «Guard metrics»; шаблон `docs/state/spend.csv` | `templates/docs/state/` |
+| пилот | ✅ `pageradar/.darkflow.d/revenue.sh` — net revenue из Polar metrics API (`0 USD` за 7 дней, `115.34 USD` за 90) | pageradar |
 
-**Готово:** прибыль за 7 дней видна в Web UI по каждому проекту.
+Известные ограничения: все суммы считаются в USD; `ads-review` идёт раз в неделю, поэтому `adsSpend7d` между прогонами — значение последнего прогона.
+
+**Готово:** прибыль за 7 дней видна в Web UI по каждому проекту — проверено на временном инстансе (pageradar: profit 0, tokens $10.96; формула на тестовых числах 100 − 7.25 − 61.5 − 7 = 24.25).
 
 ## Фаза 2 — замыкание гипотезы (4.48)
 
