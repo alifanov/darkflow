@@ -11,6 +11,15 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.51.2] — 2026-11-29
+
+### Installer — the generated rules no longer tell fix-issues to merge
+- **Installer** — `.darkflow.d/claude.md` still said «open a pull request … then merge» under
+  `mergeStrategy=pr`, contradicting `fix-issues` since 4.49.0 (stop at "PR open, CI green",
+  `in-review`, the worker merges after `verify-task`). An agent could follow either and merge
+  past the reviewer. Found by the first `retro` on secscanner. Re-run the installer in each
+  `pr` project to regenerate the file.
+
 ## [4.51.1] — 2026-11-29
 
 ### API — retro proposals pass the priority floor

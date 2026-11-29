@@ -785,7 +785,7 @@ if [[ -z "$MERGE_STRATEGY" ]]; then
     echo -e "${BOLD}Fix Issues merge strategy${RESET}"
     echo ""
     echo "  1) Direct commit — agent commits and pushes directly to ${MAIN_BRANCH} (default, faster)"
-    echo "  2) Pull request — agent opens a PR, then merges it (safer, auditable)"
+    echo "  2) Pull request — agent opens a PR, an independent reviewer checks it, the worker merges (safer, auditable)"
     echo ""
     read -rp "  Choice [1]: " _merge_choice
     case "${_merge_choice:-1}" in
@@ -1096,7 +1096,7 @@ HEREDOC
   if [[ "$MERGE_STRATEGY" == "direct" ]]; then
     echo "**Fix Issues strategy:** commit and push directly to \`${MAIN_BRANCH}\` — no pull requests."
   else
-    echo "**Fix Issues strategy:** open a pull request referencing \"Task #N\", then merge into \`${MAIN_BRANCH}\`."
+    echo "**Fix Issues strategy:** open a pull request against \`${MAIN_BRANCH}\` referencing \"Task #N\" and **do not merge it**: stop at \"PR open, CI green\", set the task to \`in-review\`. \`/darkflow:verify-task\` reviews it against the acceptance criteria and the worker merges on pass."
   fi
   echo "**Workspace rule:** never create a git worktree (\`git worktree add\`) — always work in the project root on \`${MAIN_BRANCH}\`. If the PR strategy needs a feature branch, create it in place with \`git checkout -b\` based off \`${MAIN_BRANCH}\`."
   echo ""
