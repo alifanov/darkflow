@@ -73,7 +73,7 @@ Read **every** task in the project, not just this routine's own:
 problem twice. Skip anything already tracked **or** already dismissed (closed without a merged
 fix — rejected). Re-file only when a previously-fixed problem has demonstrably regressed.
 
-- `--source ux`, `--status proposed`
+- `--source ux`, `--status` by the rule below
 - Priority:
   - `high` — a flow that cannot be completed at one of the viewports, a dead end with no way back, a missing error state on a critical path
   - `medium` — friction that costs a step or a guess, an unclear empty state, an inconsistent pattern between two flows
@@ -97,9 +97,11 @@ step 3 unreachable on mobile (390px)", "Add error state to signup form on invali
 - [ ] <verifiable outcome — the flow completes at 390px, the error message appears, …>
 ```
 
+**Status** — by `docs/auto-approve.md` → *How to pick the status*: a defect (the product or pipeline misbehaves, the fix is reversible, outside the forbidden zones) → `--status approved`; an improvement with an uncertain effect → a hypothesis, not a task; a gate (money, words on the owner's behalf, data loss, legal, the system's rules, direction) → `--status proposed`. The API enforces the weekly cap.
+
 ```bash
 ~/.darkflow/df task create --title "<title>" --source ux \
-  --priority <high|medium> --status proposed --body "$(cat <<'EOF'
+  --priority <high|medium> --status <approved|proposed> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

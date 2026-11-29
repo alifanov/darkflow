@@ -380,7 +380,7 @@ Create with:
 `testing` is filed `--status approved` when it passes all six rules of `docs/auto-approve.md`
 (one revert undoes it, no forbidden zone, checkable in one pass, no constraint broken); the API
 enforces the weekly cap and answers on stderr when it files the task as `proposed` instead.
-Everything else — and anything you are unsure about — is `--status proposed`.
+A **defect** (a broken step, an error, a regression — reversible, outside the forbidden zones) is `--status approved` too. `--status proposed` is only for the gates in `docs/auto-approve.md` (money, words on the owner's behalf, data loss, legal, the system's rules, direction).
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source <gsc|seo> \

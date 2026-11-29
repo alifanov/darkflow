@@ -24,7 +24,7 @@ For each finding:
 
 Create a task for each significant finding. Use `--source signoz` (or the relevant observability tool) and a priority.
 
-**Auto-approve — additive index only.** When the finding is purely *adding a database index* (no schema/data change, no query rewrite), create the task directly with `--status approved` instead of `--status proposed`, and add the line *"Auto-approved — see `docs/auto-approve.md`."* to the task body. This applies **only** to plain index additions — query rewrites, N+1 fixes, caching, denormalization, and any change that alters behavior or data stay `--status proposed` for human review.
+**Status** — by `docs/auto-approve.md` → *How to pick the status*. Errors, 5xx, slow endpoints and slow queries are **defects** → `--status approved` (a plain additive index included). A fix that needs a data-changing migration, touches a forbidden zone, or changes behaviour beyond the fix (caching strategy, denormalisation) → `--status proposed`.
 
 Priority vocabulary: `critical` / `high` / `medium` / `low`. **Only create tasks for `critical` / `high` / `medium`** — `low`-priority findings are skipped (record them under Hypotheses in the snapshot instead).
 

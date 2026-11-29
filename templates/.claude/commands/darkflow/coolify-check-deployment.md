@@ -30,7 +30,7 @@ coolify app deployments list APP_UUID
 ```
 
 - If the latest deployment is in a **failed or error state**: create a critical-priority task:
-  - `--source infra --priority critical --status proposed`
+  - `--source infra --priority critical --status approved` — a failed deploy is an incident (`docs/auto-approve.md`)
   - Title: "Fix failed deployment: <error summary>"
   - Body: the deployment metadata + identified error. For details of the failed deploy:
     ```bash
@@ -39,7 +39,7 @@ coolify app deployments list APP_UUID
   - Create with:
     ```bash
     ~/.darkflow/df task create --title "Fix failed deployment: <error summary>" \
-      --source infra --priority critical --status proposed --body "<deployment metadata + error>"
+      --source infra --priority critical --status approved --body "<deployment metadata + error>"
     ```
 
 If the latest deployment succeeded, output: `Coolify deployment OK — latest deploy succeeded.`

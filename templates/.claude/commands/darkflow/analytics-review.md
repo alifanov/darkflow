@@ -159,6 +159,11 @@ nothing to create in OpenPanel from here.
 ~/.darkflow/df runs analytics-review --limit 5     # how many times this routine actually ran
 rg -l '^## Analytics' docs/logs/                   # which days carried the observation
 ```
+**Windows must not overlap.** This routine runs **weekly**, so each run reads its own 7 days and
+three runs in a row are three separate weeks. A streak counted on overlapping windows (daily runs
+each re-reading the same 7 days) counts one observation several times — never do that; if runs
+were closer than 7 days apart, count only those whose windows do not overlap.
+
 A finding below the threshold goes to `docs/state/hypotheses.md` and the daily log, not into a
 recommendation. Read that ledger first — a refuted bet does not come back without new data.
 A **cheap, reversible** change (copy, a title, a CTA label — one revert undoes it, no money) needs
@@ -201,7 +206,7 @@ metrics dump with no conclusion. `$DARKFLOW_HEADLESS` is set when the worker run
 `testing` is filed `--status approved` when it passes all six rules of `docs/auto-approve.md`
 (one revert undoes it, no forbidden zone, checkable in one pass, no constraint broken); the API
 enforces the weekly cap and answers on stderr when it files the task as `proposed` instead.
-Everything else — and anything you are unsure about — is `--status proposed`.
+A **defect** (a broken step, an error, a regression — reversible, outside the forbidden zones) is `--status approved` too. `--status proposed` is only for the gates in `docs/auto-approve.md` (money, words on the owner's behalf, data loss, legal, the system's rules, direction).
 
 **Task format (required):**
 

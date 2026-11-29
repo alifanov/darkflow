@@ -67,7 +67,7 @@ If an open task already covers the same poor metric, add a comment with the new 
 
 Otherwise create a task (priority `high` if LCP/CLS/TBT — the Core Web Vitals and their proxy — are poor, else `medium`):
 
-- `--source web-vitals --priority <high|medium>` (no `--status approved` — human triages it)
+- `--source web-vitals --priority <high|medium> --status approved` — a metric in the «poor» band is a defect (`docs/auto-approve.md`); a fix touching a forbidden zone is `--status proposed`
 - Title: e.g. "Web Vitals: LCP 5.2s on / (poor, target ≤2.5s)"
 - Body:
   ```

@@ -956,6 +956,84 @@ uptime_preflight() {
   return $rc
 }
 
+# ── Cheap pre-flights for coolify-check-deployment and observability-check ──────
+# Proposed by the first /darkflow:retro (pageradar, secscanner, 29.11): both agents ran
+# daily and found nothing 28 times in 2 weeks. Same shape as uptime/mailbox: a bash probe
+# answers the common "all fine" case; the agent runs only on a signal, or when it has not
+# run for a week (it also looks at what the probe cannot: slow DB queries, trace gaps).
+# Return 0 = healthy, skip the agent; 1 = escalate. Set _PRE_SUMMARY / _PRE_REASON.
+_PRE_SUMMARY=""
+_PRE_REASON=""
+PREFLIGHT_FULL_RUN_DAYS=7
+
+# The agent of $1 has not run for a week → escalate anyway (weekly deep look).
+_preflight_weekly_due() {
+  local stamp="${STATE_DIR}/${1}-agent-ran"
+  local last; last=$(cat "$stamp" 2>/dev/null || echo 0)
+  (( $(now_epoch) - last > PREFLIGHT_FULL_RUN_DAYS * 86400 ))
+}
+_preflight_mark_agent_ran() { mkdir -p "$STATE_DIR"; now_epoch > "${STATE_DIR}/${1}-agent-ran"; }
+
+coolify_preflight() {
+  _PRE_SUMMARY=""; _PRE_REASON=""
+  command -v coolify &>/dev/null || { _PRE_REASON="coolify CLI missing"; return 1; }
+  _preflight_weekly_due coolify-check-deployment && { _PRE_REASON="weekly full check"; return 1; }
+  local repo apps app uuid deps last status
+  repo=$(git -C "$PROJECT_ROOT" remote get-url origin 2>/dev/null | sed -E 's#^(git@|https://)github\.com[:/]##; s#\.git$##')
+  apps=$(coolify app list --format json 2>/dev/null | sed -n '/^\[/,$p')
+  app=$(jq -c --arg r "$repo" --arg u "$(darkflow_val coolify_app "")" \
+          '[.[] | select(.uuid == $u or .git_repository == $r)][0] // empty' <<<"$apps" 2>/dev/null)
+  [[ -n "$app" ]] || { _PRE_REASON="app for ${repo} not found in Coolify"; return 1; }
+  uuid=$(jq -r '.uuid' <<<"$app")
+  if [[ "$(jq -r '.status // ""' <<<"$app")" =~ (unhealthy|exited|degraded) ]]; then
+    _PRE_REASON="app status $(jq -r '.status' <<<"$app")"; return 1
+  fi
+  deps=$(coolify app deployments list "$uuid" --format json 2>/dev/null | sed -n '/^[\[{]/,$p')
+  last=$(jq -c '(if type == "array" then . else (.data // .deployments // []) end)[0] // empty' <<<"$deps" 2>/dev/null)
+  [[ -n "$last" ]] || { _PRE_REASON="no deployment history"; return 1; }
+  status=$(jq -r '.status // ""' <<<"$last")
+  case "$status" in
+    finished|success|queued|in_progress)
+      _PRE_SUMMARY="deploy ${status} ($(jq -r '(.commit // .commit_sha // "")[0:8]' <<<"$last")), app $(jq -r '.status' <<<"$app")"; return 0 ;;
+    *) _PRE_REASON="latest deployment ${status:-unknown}"; return 1 ;;
+  esac
+}
+
+observability_preflight() {
+  _PRE_SUMMARY=""; _PRE_REASON=""
+  [[ "$(darkflow_val obs_tool "")" == "SigNoz" ]] || { _PRE_REASON="observability tool is not SigNoz — no cheap probe"; return 1; }
+  _preflight_weekly_due observability-check && { _PRE_REASON="weekly full check"; return 1; }
+  local probe
+  probe=$(
+    set +e
+    _env() { grep -E "^$1=" "${PROJECT_ROOT}/.env" 2>/dev/null | tail -1 | cut -d= -f2- | sed -E 's/^["'"'"']|["'"'"']$//g'; }
+    base=$(_env SIGNOZ_BASE_URL); key=$(_env SIGNOZ_API_KEY); svc=$(_env SIGNOZ_SERVICE_NAME)
+    [[ -n "$base" && -n "$key" && -n "$svc" ]] || { echo "NOCFG"; exit 0; }
+    end=$(( $(date +%s) * 1000000000 )); day=$(( 86400 * 1000000000 ))
+    q() { curl -s --max-time 20 -X POST "${base}/api/v1/services" -H "SIGNOZ-API-KEY: ${key}" \
+            -H 'Content-Type: application/json' -d "{\"start\":\"$1\",\"end\":\"$2\",\"tags\":[]}"; }
+    now=$(q $(( end - day )) "$end"); prev=$(q $(( end - 2 * day )) $(( end - day )))
+    # Every service of this project: "<svc>" and "<svc>-…" (worker, cron…).
+    jq -rn --argjson now "$now" --argjson prev "$prev" --arg svc "$svc" '
+      def mine: [.[]? | select(.serviceName == $svc or (.serviceName | startswith($svc + "-")))];
+      ($prev | mine | map({(.serviceName): .}) | add // {}) as $p
+      | ($now | mine) as $n
+      | if ($n | length) == 0 then "SIGNAL no spans from \($svc) in 24h"
+        else [ $n[] | . as $c | ($p[$c.serviceName] // {numErrors: 0, p99: 0}) as $o
+               | (if $c.numErrors > ([5, ($o.numErrors * 1.5)] | max) then "\($c.serviceName) errors \($o.numErrors)→\($c.numErrors)" else empty end),
+                 (if ($c.p99 / 1e6) > 1000 and $c.p99 > ($o.p99 * 1.5) then "\($c.serviceName) p99 \($o.p99/1e6|floor)→\($c.p99/1e6|floor)ms" else empty end) ]
+             | if length > 0 then "SIGNAL " + join("; ")
+               else "OK " + ([$n[] | "\(.serviceName) \(.numErrors) err, p99 \(.p99/1e6|floor)ms"] | join("; ")) end
+        end' 2>/dev/null || echo "ERR"
+  )
+  case "$probe" in
+    OK*)     _PRE_SUMMARY="${probe#OK }"; return 0 ;;
+    SIGNAL*) _PRE_REASON="${probe#SIGNAL }"; return 1 ;;
+    NOCFG)   _PRE_REASON="SIGNOZ_BASE_URL / SIGNOZ_API_KEY / SIGNOZ_SERVICE_NAME not in .env"; return 1 ;;
+    *)       _PRE_REASON="SigNoz probe failed"; return 1 ;;
+  esac
+}
+
 # ── Mailbox cheap pre-flight ──────────────────────────────────────────────────
 # The mailbox-check agent only has work when there is incoming mail to triage OR
 # approved reply tasks to send. Both are cheap to count without an LLM: a
@@ -1245,6 +1323,19 @@ run_routine() {
     return 0
   fi
 
+  if [[ "$name" == "coolify-check-deployment" || "$name" == "observability-check" ]]; then
+    local _pre_ok=1
+    if [[ "$name" == "coolify-check-deployment" ]]; then coolify_preflight && _pre_ok=0; else observability_preflight && _pre_ok=0; fi
+    if (( _pre_ok == 0 )); then
+      local pf_now; pf_now=$(now_epoch); write_state "$name" "$(( pf_now - pf_now % 60 ))"
+      PENDING_LOGS+=("$(jq -cn --arg s "skipped ${name} — ${_PRE_SUMMARY} (cheap probe, no agent run)" --arg t "$(date -u +%FT%TZ)" --arg r "$name" '{routine:$r, summary:$s, timestamp:$t}')")
+      log "SKIP   ${name} — ${_PRE_SUMMARY} (cheap probe, no agent run)"
+      return 0
+    fi
+    log "ESCALATE ${name} — ${_PRE_REASON}; launching agent"
+    _preflight_mark_agent_ran "$name"
+  fi
+
   # Uptime cheap pre-flight: a curl probe confirms a healthy site without paying
   # for an agent run. Only escalate to the (Sonnet) agent when the site is down/
   # broken or the probe can't decide — that's when its diagnosis + auto-approved
@@ -1448,6 +1539,23 @@ forbidden_hits() {
   done
 }
 
+# A schema change that only ADDS (new nullable column, new table, new index) cannot lose data,
+# so rule 2 of docs/auto-approve.md does not stop it. True when every forbidden hit is a schema
+# or migration file and the SQL the PR adds has nothing destructive in it. Diff on stdin, hits in $1.
+additive_migration_only() {
+  local hits="$1" diff sql
+  diff=$(cat)
+  # Every hit must be a schema / migration file — any other forbidden path still blocks.
+  grep -qvE '(^|/)(schema\.prisma|migrations/[^ ]+\.sql)  \(' <<<"$hits" && return 1
+  sql=$(awk '/^diff --git/ {f = $3} f ~ /migrations\/.*\.sql$/ && /^\+[^+]/ {print substr($0, 2)}' <<<"$diff" \
+          | sed -E 's/--.*$//' | grep -v '^[[:space:]]*$')
+  [[ -n "$sql" ]] || return 1        # schema edited without a migration: let a human look
+  # Destructive or rewriting statements, and NOT NULL without a default (fails on existing rows).
+  grep -qiE '\b(DROP|DELETE|UPDATE|TRUNCATE|RENAME|INSERT)\b|ALTER[[:space:]]+COLUMN|\bTYPE\b|USING\b' <<<"$sql" && return 1
+  grep -iE 'NOT[[:space:]]+NULL' <<<"$sql" | grep -qviE '\bDEFAULT\b' && return 1
+  return 0
+}
+
 # Last JSON object carrying "verdict" in a reviewer's free-form output → stdout, or nothing.
 _verify_extract_json() {
   python3 -c '
@@ -1596,6 +1704,10 @@ verify_task() {
   local hits
   hits=$(forbidden_hits "$PROJECT_ROOT/.darkflow.d/forbidden-paths" \
            < <(cd "$PROJECT_ROOT" && gh pr diff "$pr" --name-only 2>/dev/null))
+  if [[ -n "$hits" ]] && additive_migration_only "$hits" < <(cd "$PROJECT_ROOT" && gh pr diff "$pr" 2>/dev/null); then
+    log "VERIFY #${n}: forbidden-path hits are an additive-only migration — reviewing as usual"
+    hits=""
+  fi
   if [[ -n "$hits" ]]; then
     "$DF_BIN" task comment "$n" --body "verify-task: the PR changes paths in a forbidden zone (\`.darkflow.d/forbidden-paths\`) — not merged, a human decides.
 PR: ${pr}
@@ -1959,6 +2071,25 @@ sync_webapp() {
   [[ -f "${METRICS_DIR}/analytics.json" ]]     && analytics_json=$(cat "${METRICS_DIR}/analytics.json")
   [[ -f "${METRICS_DIR}/security.json" ]]      && security_json=$(cat "${METRICS_DIR}/security.json")
   [[ -f "${METRICS_DIR}/architecture.json" ]]  && architecture_json=$(cat "${METRICS_DIR}/architecture.json")
+
+  # Revenue straight from the project's hook, once a day, by the worker — so profit7d stays
+  # daily even though analytics-review runs weekly (retro proposal #925). It overrides the
+  # value the agent last wrote: same hook, fresher number.
+  if [[ -x "${DARKFLOW_D}/revenue.sh" ]]; then
+    local rev_cache="${STATE_DIR}/revenue7d" rev_line rev_amt rev_cur
+    if [[ "$(head -1 "$rev_cache" 2>/dev/null)" != "$(date +%F)" ]]; then
+      rev_line=$(cd "$PROJECT_ROOT" && "${DARKFLOW_D}/revenue.sh" 7 2>/dev/null | tail -1)
+      if [[ "$rev_line" =~ ^(-?[0-9]+(\.[0-9]+)?)[[:space:]]+([A-Z]{3})$ ]]; then
+        mkdir -p "$STATE_DIR"; printf '%s\n%s\n' "$(date +%F)" "$rev_line" > "$rev_cache"
+      fi
+    fi
+    rev_line=$(sed -n 2p "$rev_cache" 2>/dev/null)
+    if [[ "$rev_line" =~ ^(-?[0-9]+(\.[0-9]+)?)[[:space:]]+([A-Z]{3})$ ]]; then
+      rev_amt="${BASH_REMATCH[1]}"; rev_cur="${BASH_REMATCH[3]}"
+      [[ "$analytics_json" == "null" ]] && analytics_json='{}'
+      analytics_json=$(jq -c --argjson r "$rev_amt" --arg c "$rev_cur" '. + {revenue7d: $r, currency: $c}' <<<"$analytics_json" 2>/dev/null || echo "$analytics_json")
+    fi
+  fi
 
   # Profit inputs the agents don't own, merged deterministically (the webapp
   # computes profit7d from them):

@@ -47,7 +47,7 @@ already dismissed (closed without a merged fix — rejected). Re-file only when 
 problem has demonstrably regressed. A performance finding already covered by `build-optimization`
 is theirs, not yours.
 
-- `--source design`, `--status proposed`
+- `--source design`, `--status` by the rule below
 - Priority:
   - `high` — broken layout, inaccessible element, missing state on a critical screen, LCP > 2.5s, CLS > 0.1
   - `medium` — visual inconsistency, unclear hierarchy, spacing, measurable slowdown, large unoptimized asset
@@ -70,9 +70,11 @@ is theirs, not yours.
 - [ ] <verifiable outcome — e.g. "LCP below 2.5s on Lighthouse mobile">
 ```
 
+**Status** — by `docs/auto-approve.md` → *How to pick the status*: a defect (the product or pipeline misbehaves, the fix is reversible, outside the forbidden zones) → `--status approved`; an improvement with an uncertain effect → a hypothesis, not a task; a gate (money, words on the owner's behalf, data loss, legal, the system's rules, direction) → `--status proposed`. The API enforces the weekly cap.
+
 ```bash
 ~/.darkflow/df task create --title "<title>" --source design \
-  --priority <high|medium> --status proposed --body "$(cat <<'EOF'
+  --priority <high|medium> --status <approved|proposed> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

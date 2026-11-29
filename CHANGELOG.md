@@ -11,6 +11,26 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.52.0] — 2026-11-29
+
+### `approved` by default — the owner is called only for the gates
+- **Docs** — `auto-approve.md`: the default status is now `approved`; `proposed` is only for the
+  six gates (money, words on the owner's behalf, irreversible data, legal, the system's rules,
+  direction). New category **defect** (the product misbehaves, reversible fix, outside the
+  forbidden zones) → `approved` without a hypothesis; uncertain improvements → hypotheses.
+- **Commands** — `check-ux`, `check-design`, `web-vitals`, `observability-check`, `docs-audit`,
+  `architecture-review`, `build-optimization` pick the status by that table instead of a
+  hard-coded `proposed`; a failed deploy (`coolify-check-deployment`) is an incident → `approved`.
+- **Worker** — additive-only migrations (new nullable column / `NOT NULL DEFAULT`, table, index)
+  no longer trip the forbidden-path check; anything destructive still does.
+- **Worker** — cheap pre-flights for `coolify-check-deployment` (Coolify CLI: latest deploy +
+  app health) and `observability-check` (SigNoz services API: errors / p99 vs the previous day,
+  missing spans); the agent runs only on a signal or once a week. Retro proposal #924.
+- **analytics-review weekly** (Mon 08:00) with non-overlapping streak windows; the worker now
+  runs `.darkflow.d/revenue.sh` itself once a day, so `profit7d` stays daily. Retro proposal #925.
+- **Installer** — the generated status rule says the same: `approved` by default, `proposed`
+  only for the gates.
+
 ## [4.51.3] — 2026-11-29
 
 ### Webapp — status cards in one row

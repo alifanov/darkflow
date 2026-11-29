@@ -1,14 +1,35 @@
 # Auto-approve — when a task skips the human
 
-A task normally waits for the owner: `proposed` → human approves → `approved` → `fix-issues`.
-A routine may file it **directly as `--status approved`** only when **all six rules** hold. When
-in doubt, it is `proposed` — the owner's triage queue is where a proposal waits.
+**The default is `approved`.** The loop runs itself; the owner is called only for the gates
+below. A routine files a task **directly as `--status approved`** when **all six rules** hold,
+and as `proposed` only when one of them fails — that is, when the task falls into a gate:
+
+| Gate (→ `proposed`) | What |
+|---|---|
+| Money | any payment, ad budget up, paid placement, domain purchase, price change |
+| Words on the owner's behalf | posts, cold emails, non-template replies, directory submissions, public comments |
+| Irreversible data | deleting user data, data-changing migrations, mass mailing |
+| Legal and identity | terms, privacy, contracts, account registration, KYC, cards |
+| The system's rules | this file, `.darkflow.d/constraints.md`, prompts of routines, budgets (`retro` proposals) |
+| Direction | positioning, pricing model, audience, a whole new product area |
+
+The owner's triage queue («Needs approval») should hold **only** these. Anything else found
+there is a routine filing wrongly — `retro` counts it.
+
+**How to pick the status — one question per finding:**
+
+| The finding is… | Status |
+|---|---|
+| an **incident** — broken right now | `approved`, `priority critical` |
+| a **defect** — the product misbehaves: an error shown wrongly or not at all, a broken flow, a regression, a bad response, a failing check, a security fix, slow where it was fast | `approved` |
+| an **improvement with an uncertain effect** — a new page, copy, a layout, a feature | a hypothesis (`docs/agent-workflow.md`): its steps are `approved` once it reaches `testing` |
+| in one of the **gates** above | `proposed` |
 
 ## The six rules
 
-1. **It has a reason to exist now:** it is a step of a hypothesis in `testing`
-   (`docs/state/hypotheses.md`), or an **incident** (broken right now), or a category from the
-   allowlist below.
+1. **It has a reason to exist now:** it is an **incident** (broken right now), a **defect** (the
+   product misbehaves — see the table above), a step of a hypothesis in `testing`
+   (`docs/state/hypotheses.md`), or a category from the allowlist below.
 2. **One revert undoes it.** No migration that changes or deletes data.
 3. **It stays out of the forbidden zones:** prices and billing, authentication and access, legal
    texts, outgoing emails and publications, the rules of the system itself (this file,
@@ -27,7 +48,7 @@ in doubt, it is `proposed` — the owner's triage queue is where a proposal wait
 | Rule | Enforced by |
 |---|---|
 | 6 — weekly cap | `POST /api/tasks`: over the cap the task is filed as `proposed`, `df task create` says so on stderr |
-| 3 — forbidden zones, by path | The **worker, before merge**: a PR whose changed files match `.darkflow.d/forbidden-paths` is not merged → `needs-human` |
+| 3 — forbidden zones, by path | The **worker, before merge**: a PR whose changed files match `.darkflow.d/forbidden-paths` is not merged → `needs-human`. One exception, from rule 2: when the only hits are the schema and migration files and the migration SQL only **adds** (a nullable column, a column `NOT NULL DEFAULT …`, a table, an index — no `DROP`, `UPDATE`, `DELETE`, `RENAME`, type change), the PR is reviewed as usual |
 | 3 — forbidden zones, by meaning | `verify-task` answers `touches_forbidden` for the whole diff → not merged → `needs-human` |
 | 2, 4, 5 and the result | `verify-task` against `## Acceptance criteria`, then the hypothesis verdict |
 
@@ -47,6 +68,7 @@ Auto-approve removes the *triage* step, never the *execution* gates: `fix-issues
 | Category | Producing command | Match criteria | Notes |
 |---|---|---|---|
 | Incident | any probe or audit | broken right now: site down, deploy failed, error firing, exploit known | `priority critical`, never capped |
+| Defect | any audit (`check-ux`, `check-design`, `web-vitals`, `observability-check`, `docs-audit`, `architecture-review`, `build-optimization`, …) | the product or the pipeline misbehaves, the fix is reversible and outside the forbidden zones | counted in the weekly cap |
 | Security fix | `/darkflow:security-audit` | `source=security-review`, any priority | Static analysis + live app checks |
 | Dependency version update | `/darkflow:security-audit` | `source=vulnerability-report`, Dependabot alerts only | Version upgrades only |
 | Database index addition | `/darkflow:observability-check` | `source=signoz`, additive index only | Query rewrites / N+1 fixes / caching stay proposed |

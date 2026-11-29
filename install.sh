@@ -1182,9 +1182,12 @@ rg -l '^## <Section>' docs/logs/          # which days carried the observation
 A run that left no section **breaks the streak** — it is evidence the thing was not there, not a
 gap in the record.
 
-**Improvements are `proposed`, never `needs-human`.** In Dark Flow `needs-human` is the status
-meaning "the agent is stuck: no access, no config, the checks failed" — one status value, so a
-task is never both. The triage queue in the Web UI is already where a proposal waits for the owner.
+**Status: `approved` by default, `proposed` only for the gates.** An incident or a defect (the
+product misbehaves, the fix is reversible, outside `.darkflow.d/forbidden-paths`) is filed
+`approved`; an improvement with an uncertain effect becomes a hypothesis; only money, words on the
+owner's behalf, data loss, legal, the system's rules and direction wait in the triage queue as
+`proposed` (`docs/auto-approve.md` → *How to pick the status*). Never `needs-human` for a finding:
+in Dark Flow `needs-human` means "the agent is stuck: no access, no config, the checks failed".
 
 HEREDOC
 

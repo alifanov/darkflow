@@ -74,7 +74,7 @@ previously-fixed problem has demonstrably regressed.
 One task per significant, independent, high-confidence finding. Group trivially related items
 ("Remove 4 unused exports in `src/lib/`" → one task).
 
-- `--source arch-review`, `--status proposed`
+- `--source arch-review`, `--status` by the rule below
 - Priority by impact:
   - `high` — large, safe wins (delete an unused module and its transitive deps; break a cycle that blocks tree-shaking; split a module two layers depend on in opposite directions)
   - `medium` — meaningful cleanup (a cluster of unused exports, a sizable duplicate worth extracting)
@@ -101,9 +101,11 @@ One task per significant, independent, high-confidence finding. Group trivially 
 <why this is safe — checked for dynamic refs, public API, framework entry points>
 ```
 
+**Status** — by `docs/auto-approve.md` → *How to pick the status*: a defect (the product or pipeline misbehaves, the fix is reversible, outside the forbidden zones) → `--status approved`; an improvement with an uncertain effect → a hypothesis, not a task; a gate (money, words on the owner's behalf, data loss, legal, the system's rules, direction) → `--status proposed`. The API enforces the weekly cap.
+
 ```bash
 ~/.darkflow/df task create --title "<title>" --source arch-review \
-  --priority <high|medium> --status proposed --body "$(cat <<'EOF'
+  --priority <high|medium> --status <approved|proposed> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

@@ -104,9 +104,11 @@ Create a task for each significant, independent optimization. Group trivially re
   ```
 
 Create with:
+**Status** — by `docs/auto-approve.md` → *How to pick the status*: a defect (the product or pipeline misbehaves, the fix is reversible, outside the forbidden zones) → `--status approved`; an improvement with an uncertain effect → a hypothesis, not a task; a gate (money, words on the owner's behalf, data loss, legal, the system's rules, direction) → `--status proposed`. The API enforces the weekly cap.
+
 ```bash
 ~/.darkflow/df task create --title "<title>" --source build \
-  --priority <high|medium> --status proposed --body "$(cat <<'EOF'
+  --priority <high|medium> --status <approved|proposed> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"
