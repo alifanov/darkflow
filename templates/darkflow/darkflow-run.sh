@@ -1831,10 +1831,23 @@ ${report}" >/dev/null 2>&1
         _VERIFY_SUMMARY="#${n}: pass → merged ${pr}"
       fi
     else
-      "$DF_BIN" task comment "$n" --body "verify-task: **pass**, but the merge failed — $(tail -3 <<<"$merge_err"). Resolve the conflict / branch protection and merge by hand.
+      # A conflict is ordinary work, not a human gate: two PRs often share the audits' passenger
+      # files (docs/logs, docs/state). Send it back to fix-issues to merge the base branch in; a
+      # second conflict in a row goes to a human. Anything else (branch protection, auth) → human.
+      local cfails
+      cfails=$(( $("$DF_BIN" task view "$n" 2>/dev/null | jq -r '.verifyFails // 0' 2>/dev/null || echo 0) + 1 ))
+      if grep -qiE 'conflict|not mergeable|dirty' <<<"$merge_err" && (( cfails < VERIFY_MAX_FAILS )); then
+        "$DF_BIN" task comment "$n" --body "verify-task: **pass**, merge blocked by a **conflict** with \`$(darkflow_val branch main)\` — back to fix-issues: merge the base branch into \`${head}\`, resolve, push; the review is kept.
 PR: ${pr}" >/dev/null 2>&1
-      "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
-      _VERIFY_SUMMARY="#${n}: pass, merge failed → needs-human"
+        "$DF_BIN" task set-verify-fails "$n" "$cfails" >/dev/null 2>&1
+        "$DF_BIN" task set-status "$n" approved >/dev/null 2>&1
+        _VERIFY_SUMMARY="#${n}: pass, merge conflict → approved (update branch)"
+      else
+        "$DF_BIN" task comment "$n" --body "verify-task: **pass**, but the merge failed — $(tail -3 <<<"$merge_err"). Resolve the conflict / branch protection and merge by hand.
+PR: ${pr}" >/dev/null 2>&1
+        "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
+        _VERIFY_SUMMARY="#${n}: pass, merge failed → needs-human"
+      fi
     fi
     return 0
   fi

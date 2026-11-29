@@ -11,6 +11,16 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.52.3] — 2026-11-29
+
+### A merge conflict goes back to fix-issues, not to a human
+- **Worker** — when an approved PR cannot merge because of a conflict, the task returns to
+  `approved` ("merge the base branch in, resolve, push"); a second conflict in a row goes to
+  `needs-human`. Other merge failures (branch protection, auth) still go to a human.
+- **fix-issues** — handles that comment: merge the base branch into the PR branch, keep both sides
+  in `docs/logs/` and `docs/state/`, push, back to `in-review`. Found on pageradar #542: two PRs
+  carried the same audit passenger files and the second one conflicted after the first merged.
+
 ## [4.52.2] — 2026-11-29
 
 ### verify-task — CI decides build/test, the sandbox never fails code

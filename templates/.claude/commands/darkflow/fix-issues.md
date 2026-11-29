@@ -56,6 +56,13 @@ second attempt on the same pull request: its comment names the PR and the branch
 is missing. Fix exactly that, on that branch (`git fetch origin <branch> && git checkout <branch>`),
 push to the same PR — do not open a new one.
 
+**Coming back with a merge conflict.** If the latest `verify-task` comment says **pass** but the
+merge was blocked by a **conflict**, the code is already accepted — only the branch is stale.
+Check out the PR branch, `git fetch origin <base> && git merge origin/<base>`, resolve the
+conflicts (in `docs/logs/` and `docs/state/` keep **both** sides — they are append-only audit
+records), run the checks, push to the same PR, wait for CI, and set the task back to
+`in-review`. Change nothing else.
+
 The body carries a `## Plan` — it is a starting point written when the finding was filed, not a
 contract. Follow it where it still holds; where the code has moved on, rewrite it and say so in
 the closing comment. The `## Acceptance criteria` are the contract: each one names the command,
