@@ -11,6 +11,23 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.48.0] — 2026-11-29
+
+### Closing the hypothesis loop (autonomous loop, phase 2)
+- **Docs** — `agent-workflow.md` gets *Hypotheses: fields, measurement, verdict*: lifecycle with
+  the new `measuring` status, machine-read `testing until` / `measuring until YYYY-MM-DD`,
+  required fields (Metric, Baseline, Method, Surface, Owner audit, Minimum data, Rollback, Money
+  spent, Source), measurement methods and windows, minimum data per funnel step, and the verdict
+  step. Cheap reversible changes no longer wait for the 3-run threshold.
+- **Templates** — `state/hypotheses.md` uses the new statuses and a wider Closed table; new
+  `docs/ab-test.md` (cookie split, variant as a global analytics property, cleanup), installed
+  and kept current with the `analytics` module.
+- **Commands** — `analytics-review`, `seo-check`, `ads-review` run *Step 1.5 — Verdicts* on
+  their own due hypotheses before anything new; SEO early signal at 7–10 days from indexing and
+  clicks; one `measuring` bet per funnel surface.
+- **Worker** — `hypotheses-overdue` alert for entries past their `until` date.
+- **Installer** — *Observation → task* exempts cheap, reversible changes from the threshold.
+
 ## [4.47.0] — 2026-11-29
 
 ### Profit as the project metric (autonomous loop, phase 1)

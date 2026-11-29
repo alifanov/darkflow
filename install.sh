@@ -1154,6 +1154,12 @@ slower, a pattern that looks wrong. File it only once it has shown up in **3 con
 or in **2 independent sources** on the same run. Anything less is noise; a one-off number is a
 one-off number.
 
+**Except the cheap and reversible** — a title, a text, a meta tag, a CTA label: one revert undoes
+it and it costs no money. Act on it from the **first** observation as a hypothesis with a metric
+and a due date (`docs/agent-workflow.md` → *Hypotheses: fields, measurement, verdict*); its
+verdict filters out the noise. The 3-run threshold is for changes that are expensive to make or
+to undo.
+
 Counting is over *runs*, not over log files. A clean run writes no section, so:
 
 ```bash
@@ -1771,6 +1777,8 @@ smart_update_template "docs/agent-workflow.md"     "docs/agent-workflow.md" "" "
 smart_update_template "docs/tasks.md"              "docs/tasks.md"          "" "true"
 smart_update_template "docs/auto-approve.md"       "docs/auto-approve.md"   "" "true"
 [[ "$MOD_CI_GATE" == true ]] && smart_update_template "docs/ci-runner.md" "docs/ci-runner.md"
+# A/B mechanism for top-of-funnel hypotheses — mechanism, not project content, so it tracks upstream.
+[[ "$MOD_ANALYTICS" == true ]] && smart_update_template "docs/ab-test.md" "docs/ab-test.md" "" "true"
 
 [[ "$DRY_RUN" == false && -f "docs/README.md" ]] && inject_name "docs/README.md"
 

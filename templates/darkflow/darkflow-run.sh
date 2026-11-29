@@ -1537,6 +1537,22 @@ sync_webapp() {
       details: "Add an executable .darkflow.d/revenue.sh that prints \"<amount> <currency>\" for the last N days (see /darkflow:analytics-review, Step 6)."}]' \
       <<<"$alerts_json" 2>/dev/null || echo "$alerts_json")
   fi
+  # A hypothesis past its `testing until` / `measuring until` date has missed its verdict.
+  # The ID is the last H-… seen at or above the status (same table row, or the ### heading).
+  local hyp_file="${PROJECT_ROOT}/docs/state/hypotheses.md" overdue
+  if [[ -f "$hyp_file" ]]; then
+    overdue=$(awk -v today="$(date +%F)" '
+      match($0, /H-[A-Za-z0-9-]+/) { id = substr($0, RSTART, RLENGTH) }
+      match($0, /(testing|measuring) until [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) {
+        st = substr($0, RSTART, RLENGTH); n = split(st, w, " ")
+        if (w[n] < today) printf "%s%s (%s, due %s)", (c++ ? ", " : ""), id, w[1], w[n]
+      }' "$hyp_file")
+    if [[ -n "$overdue" ]]; then
+      alerts_json=$(jq -c --arg d "Past their verdict date: ${overdue}. The owner audit gives the verdict on its next run (docs/agent-workflow.md → Hypotheses: fields, measurement, verdict)." \
+        '. + [{key: "hypotheses-overdue", severity: "warning", title: "Hypotheses past their verdict date", details: $d}]' \
+        <<<"$alerts_json" 2>/dev/null || echo "$alerts_json")
+    fi
+  fi
 
   # Build logs JSON array from accumulated PENDING_LOGS
   local logs_json="[]"

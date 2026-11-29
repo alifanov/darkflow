@@ -7,6 +7,16 @@ allowed-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 
 Load the project config (contract in `.darkflow.d/claude.md` → *Project config*). Uses: `language`, `minPriority`.
 
+## Step 1.5 — Verdicts on your own hypotheses (before anything new)
+
+Run the **verdict step** from `docs/agent-workflow.md` → *Hypotheses: fields, measurement, verdict*
+for every entry in `docs/state/hypotheses.md` whose *Owner audit* is `ads-review` and whose
+`testing until` / `measuring until` date is today or earlier. Judge **per campaign** on conversions and cost per conversion against the baseline window. A campaign under test is stopped by the spend threshold (spend with no conversions), not by a run count.
+
+Nothing due → skip this step silently. Every verdict → one line in Closed and one pointer line in
+today's log section. A `refuted` bet whose change costs something to keep → rollback task,
+`--status approved`.
+
 ## Step 2 — Do the work
 
 Check the paid ads account configured for this project for the last 7 days. Specifically:

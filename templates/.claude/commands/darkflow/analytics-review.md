@@ -42,6 +42,16 @@ What the CLI does and does not do:
 - Every number is counted client-side from raw rows, so cost is real: ~10 requests per 1000 rows
   per event per window. Stay inside **one 7-day window** and drop a cut rather than widen the run.
 
+## Step 1.5 — Verdicts on your own hypotheses (before anything new)
+
+Run the **verdict step** from `docs/agent-workflow.md` → *Hypotheses: fields, measurement, verdict*
+for every entry in `docs/state/hypotheses.md` whose *Owner audit* is `analytics-review` and whose
+`testing until` / `measuring until` date is today or earlier. Measure the **Metric** with the same `~/.darkflow/openpanel` queries as Step 2, over a window of the same length as the baseline; A/B bets compare the `variant` property (`docs/ab-test.md`).
+
+Nothing due → skip this step silently. Every verdict → one line in Closed and one pointer line in
+today's log section. A `refuted` bet whose change costs something to keep → rollback task,
+`--status approved`.
+
 ## Step 2 — The funnel, and how it moved
 
 The core of the routine — two commands over the same event list, in the order the metrics doc
@@ -129,7 +139,7 @@ lead, however good the timing looks.
 
 **The hypothesis ledger** — `docs/state/hypotheses.md`, read before anything is proposed:
 
-- **Open bets** (`tracking`, `testing`) on a step that moved this window → update the entry's
+- **Open bets** (`tracking`, `testing until …`, `measuring until …`) on a step that moved this window → update the entry's
   evidence counter and state which way the data went. That is what the ledger is for.
 - **Closed bets** (`confirmed`, `refuted`, `abandoned`) → a refuted bet does not return as a
   finding without *new* data. And when the funnel now contradicts a `confirmed` one, that
@@ -151,9 +161,14 @@ rg -l '^## Analytics' docs/logs/                   # which days carried the obse
 ```
 A finding below the threshold goes to `docs/state/hypotheses.md` and the daily log, not into a
 recommendation. Read that ledger first — a refuted bet does not come back without new data.
+A **cheap, reversible** change (copy, a title, a CTA label — one revert undoes it, no money) needs
+no streak: propose it from the first observation as a hypothesis with Metric, Baseline and an
+`until` date. The streak is for expensive changes.
 
-**Blocked by an experiment.** If a pre-registered experiment is open on the same surface, acting
-now destroys the measurement: say so, name the date the window closes, and hold.
+**Blocked by an experiment.** If a hypothesis is `measuring` on the same funnel surface (or a
+pre-registered experiment is open there), acting now destroys the measurement: say so, name its
+`until` date, and hold. One `measuring` bet per funnel surface; on the top of the funnel an A/B
+test per page is the exception (`docs/ab-test.md`), since its variants run side by side.
 
 **Duplicates.** A funnel finding is often already filed by another routine on the same page or
 flow, so check wider than your own source:

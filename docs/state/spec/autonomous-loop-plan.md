@@ -41,17 +41,21 @@
 
 ## Фаза 2 — замыкание гипотезы (4.48)
 
-| # | Шаг | Файлы |
-|---|---|---|
-| 2.1 | Шаблон гипотезы: поля `Metric`, `Baseline`, `Verdict due`, `Rollback`, `Money spent`, `Owner audit`, `Source`; статус `measuring` | `templates/docs/state/hypotheses.md` |
-| 2.2 | Описать жизненный цикл и правило «вердикт в день срока; минимум данных не набран → продление 1 раз → `abandoned`; `refuted` → задача на revert» | `templates/docs/agent-workflow.md` |
-| 2.3 | Общий шаг «Вердикты» в начале прогона: прочитать свои гипотезы с истёкшим `Verdict due`, сравнить с `Baseline`, перенести в Closed | `analytics-review.md`, `seo-check.md`, `ads-review.md` |
-| 2.4 | Ранний сигнал SEO 7–10 дней по индексации и кликам | `seo-check.md` |
-| 2.5 | A/B для верха воронки: флаг с разбивкой по `visitorId` + свойство `variant` в событиях; шаблон-сниппет и инструкция, как агент его ставит и удаляет | `templates/docs/` (новый `ab-test.md`), `analytics-review.md` |
-| 2.6 | Порог «3 прогона / 2 источника» только для дорогих действий, дешёвое — с первого наблюдения | все аудиты, где порог упомянут |
-| 2.7 | Правило «один `measuring` на поверхность воронки» | `analytics-review.md` |
+**✅ Сделано 2026-11-29 (4.48.0).**
 
-**Готово:** ни одна гипотеза не висит в `testing`/`measuring` дольше срока (проверка — `housekeeping` считает просроченные и пишет в сводку).
+| # | Шаг | Как сделано | Файлы |
+|---|---|---|---|
+| 2.1 | ✅ Поля и статус `measuring` | Статус машиночитаемый: `testing until YYYY-MM-DD` / `measuring until YYYY-MM-DD` — работает и в ячейке таблицы, и в строке списка, на любом языке записи. Обязательные поля: Metric, Baseline, Method, Surface, Owner audit, Minimum data, Rollback, Money spent, Source, Tasks. Closed получил колонки «метрика до → после» и «деньги» | `templates/docs/state/hypotheses.md` |
+| 2.2 | ✅ Жизненный цикл, окна, минимум данных, правило вердикта | Всё в `agent-workflow.md` — он обновляется из upstream при self-update, а реестр проекта нет | `templates/docs/agent-workflow.md` |
+| 2.3 | ✅ Шаг «Вердикты» первым делом | `Step 1.5` в трёх аудитах-владельцах; `testing` с прошедшей датой → проверить, выкачено ли, и перевести в `measuring` | `analytics-review.md`, `seo-check.md`, `ads-review.md` |
+| 2.4 | ✅ Ранний сигнал SEO | 7–10 дней: индексация + первые клики; итог по кликам в конце окна 28 дней | `seo-check.md` |
+| 2.5 | ✅ A/B | Флаг `ab_<id>` в cookie 50/50, лучше на сервере; `variant` глобальным свойством в событиях; вердикт только в срок; проигравший вариант и флаг удаляются в той же задаче. Ставится с модулем `analytics` | `templates/docs/ab-test.md`, `install.sh` |
+| 2.6 | ✅ Порог только для дорогого | Дешёвое и обратимое — с первого наблюдения | `agent-workflow.md`, `install.sh` (Observation → task), `analytics-review.md` |
+| 2.7 | ✅ Один `measuring` на поверхность | Правило «Blocked by an experiment» расширено на `measuring` | `analytics-review.md` |
+| готово | ✅ Просроченные видны | Воркер поднимает алерт `hypotheses-overdue` со списком ID и сроков (не `housekeeping`: тот на bash без доступа к webapp-алертам, а алерты собирает синк воркера) | `darkflow-run.sh` |
+| пилот | ✅ pageradar | H-044 (выкачена 14.10, замер 29.10 не набрал минимум) записана как `measuring until 2026-10-28` → сразу просрочена, вердикт за `analytics-review` | pageradar `docs/state/hypotheses.md` |
+
+**Готово:** ни одна гипотеза не висит в `testing`/`measuring` дольше срока незаметно — просроченные видны алертом в Web UI, а аудит-владелец выносит вердикт первым шагом прогона.
 
 ## Фаза 3 — независимая проверка (4.49)
 

@@ -16,6 +16,16 @@ already found things" inverts the routine.
 
 Load the project config (contract in `.darkflow.d/claude.md` → *Project config*). Uses: `language`, `domain`. If `domain` is absent, try to auto-discover the production URL (Coolify FQDN, `vercel.json`/`.vercel/project.json`, `netlify.toml`, `CNAME`); if none is found, skip the live-page checks and audit the codebase only.
 
+## Step 1.5 — Verdicts on your own hypotheses (before anything new)
+
+Run the **verdict step** from `docs/agent-workflow.md` → *Hypotheses: fields, measurement, verdict*
+for every entry in `docs/state/hypotheses.md` whose *Owner audit* is `seo-check` and whose
+`testing until` / `measuring until` date is today or earlier. Measure with `searchConsole_query_analytics` filtered to the bet's page or query group. **Early signal at 7–10 days** after deploy: is the page indexed (it has impressions) and does it get its first clicks — a page with zero impressions at day 10 is a discovery problem, not a content verdict. Impressions and position are weak signals; the **final verdict is on clicks** at the end of the 28-day window.
+
+Nothing due → skip this step silently. Every verdict → one line in Closed and one pointer line in
+today's log section. A `refuted` bet whose change costs something to keep → rollback task,
+`--status approved`.
+
 ## Step 2 — GSC data analysis
 
 **IMPORTANT: Never use the browser to access Google Search Console. All GSC data must be fetched exclusively via the Google Search Console MCP tools. If the GSC MCP is not connected or its tools are unavailable, skip this step (do NOT abort the whole routine — Step 3 still runs) and note in the snapshot:**
