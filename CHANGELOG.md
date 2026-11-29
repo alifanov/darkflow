@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.48.1] — 2026-11-29
+
+### Installer — keep ads.json
+- **Installer** — the orphaned-metrics cleanup no longer deletes `.darkflow.d/state/metrics/ads.json`:
+  since 4.47.0 the worker reads its `spend7d` for the profit snapshot.
+
 ## [4.48.0] — 2026-11-29
 
 ### Closing the hypothesis loop (autonomous loop, phase 2)

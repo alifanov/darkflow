@@ -1718,11 +1718,12 @@ reconcile_docs() {
 
   # ── A11: metrics files no routine writes any more ───────────────────────────
   # Derived data, gitignored, and the ONLY deletion this function performs. The
-  # worker forwards exactly three of these; a file left behind by a merged or
-  # dropped routine would keep a widget frozen on its last value.
+  # worker forwards exactly three of these, and reads ads.json for adsSpend7d (the
+  # profit snapshot); a file left behind by a merged or dropped routine would keep
+  # a widget frozen on its last value.
   local _metrics=".darkflow.d/state/metrics"
   if [[ -d "$_metrics" ]]; then
-    local _keep=" analytics.json security.json architecture.json "
+    local _keep=" analytics.json security.json architecture.json ads.json "
     local -a _orphans=()
     local _m
     for _m in "$_metrics"/*.json; do
