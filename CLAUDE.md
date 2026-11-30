@@ -5,13 +5,14 @@ Dark Flow is a workflow installer for AI-assisted development projects.
 > **Never start, restart, or relaunch the global worker yourself — always ask the user to do it from their own terminal.** The worker's `claude`/`codex` engine authenticates from the user's interactive/login session (keychain / env credentials that a Claude Code session does **not** have). A worker you launch inherits your credential-less environment, so every routine fails with `Not logged in · Please run /login` until the user relaunches it themselves. This holds even for `launchctl bootstrap`/`kickstart` — loading a launchd agent still needs to happen from the user's own session for keychain access to work. A running worker also holds the old script in memory, so after a self-update tell the user to restart it:
 > ```bash
 > # the USER runs this in their own terminal:
-> make reload           # (re)starts the worker under launchd; the webapp does NOT run under launchd
-> make web              # runs the webapp interactively (required for the cmux launch buttons)
+> make reload           # restarts the worker under launchd (+ rebuilds/restarts the launchd webapp if set up)
+> make web-launchd      # webapp under launchd: survives reboot, but the cmux buttons don't work
+> make web              # webapp interactively instead (cmux buttons work; gone after a reboot)
 > # or, if the worker is still a bare background process (pre-launchd):
 > pkill -f ~/.darkflow/darkflow-run.sh
 > nohup /usr/local/bin/bash ~/.darkflow/darkflow-run.sh >/dev/null 2>> ~/.darkflow/worker.err.log &
 > ```
-> The **webapp must run in the user's interactive session** (`make web`), not launchd: cmux's control socket rejects launchd-detached processes ("Broken pipe"), so the "Open in cmux" buttons would silently create no workspace. Same keychain/session reason as the worker.
+> The webapp runs under launchd by the owner's choice (2026-11-30, `make web-launchd`) so it comes back after a reboot. The price: cmux's control socket rejects launchd-detached processes ("Broken pipe"), so the "Open in cmux" buttons create no workspace — `make web` runs it interactively when they are needed. Loading it is the user's action too (same keychain/session reason as the worker). Never stop a process by pattern (`pkill -f`): kill the exact PID from `/usr/sbin/lsof -ti tcp:PORT -sTCP:LISTEN`.
 > Stopping/killing the worker on request is fine (no credentials needed). Starting or restarting it is always the user's action — do not run it for them, not even in the background, not even when explicitly asked to "restart it"; instead, print the command above and ask them to run it.
 >
 > **A restart is only needed when the worker's own script changes.** Config edits — routine cron, model, enabled — take effect on the next tick without one: each tick `set_project()` re-fetches `/api/projects/by-repo` into `.darkflow.d/state/config.json`, so schedules are never cached in memory. Don't ask the user to reload after a schedule change.

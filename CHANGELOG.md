@@ -11,6 +11,22 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.53.0] — 2026-11-30
+
+### Audit records land on the base branch, the webapp can run under launchd, Auto 7d column
+- **Worker** — under `mergeStrategy=pr`, after every routine except fix-issues / fix-ci-issue the
+  worker commits that run's `docs/logs/` + `docs/state/` changes (nothing else) straight to the
+  base branch as `docs: <routine> records [skip ci]` — no review, no deploy. Only from a clean
+  base-branch HEAD; a failed pull/push undoes the local commit and leaves the files in the working
+  copy (the old ride-along). Records no longer travel in task PRs, so no more #542-style conflicts.
+- **Installer** — the generated "What a routine commits" section says so; it no longer deletes
+  `com.darkflow.web.plist`.
+- **Ops** — `make web-launchd` (`scripts/web-launchd.sh`): builds and loads the webapp under
+  launchd (RunAtLoad + KeepAlive), stopping the screen/orphaned restart loops first. `make reload`
+  rebuilds and restarts it when that plist exists. Trade-off: cmux buttons need `make web`.
+- **Webapp** — `/summary` gets an *Auto 7d* column: auto-approved tasks in 7 days / weekly cap
+  (red at the cap — new findings then go to Proposed).
+
 ## [4.52.3] — 2026-11-29
 
 ### A merge conflict goes back to fix-issues, not to a human

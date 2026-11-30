@@ -46,10 +46,10 @@ return a verdict.
 4. Verdict: `pass` only when every criterion is `pass` (or `human`) and nothing in the diff
    contradicts the task. Otherwise `fail`, with reasons a fixer can act on.
 
-   **Expected passengers.** Under the PR strategy Dark Flow's audits commit nothing; their
-   `docs/logs/` sections and `docs/state/` edits (hypotheses, tuning, ideas) ride along with the
-   next pull request on purpose. They are not "unrelated changes" — ignore them unless the task
-   itself is about those files.
+   **Expected passengers.** The worker lands Dark Flow's audit records on the base branch itself,
+   but one it could not push rides along with the next pull request: `docs/logs/` sections and
+   `docs/state/` edits (hypotheses, tuning, ideas). They are not "unrelated changes" — ignore
+   them unless the task itself is about those files.
 
 ## Output — the LAST thing you print, exactly one JSON object, nothing after it
 

@@ -14,7 +14,7 @@ const LIMIT_PATTERNS = ["%usage limit%", "%rate limit%", "%hit your limit%", "%q
 
 export default async function SummaryPage() {
   const since = new Date(Date.now() - DAY);
-  const [settings, projects, urgent, limitHits] = await Promise.all([
+  const [settings, projects, urgent, limitHits, autoUsed] = await Promise.all([
     prisma.settings.findUnique({ where: { id: "global" }, select: { paused: true, pausedAt: true } }),
     prisma.project.findMany({
       where: { active: true },
@@ -38,7 +38,14 @@ export default async function SummaryPage() {
       SELECT "projectId", COUNT(*)::bigint AS n FROM "RoutineLog"
       WHERE "timestamp" >= now() - interval '24 hours' AND "output" ILIKE ANY (${LIMIT_PATTERNS})
       GROUP BY "projectId"`,
+    // Same count as the weekly cap in POST /api/tasks.
+    prisma.issue.groupBy({
+      by: ["projectId"],
+      where: { autoApproved: true, priority: { not: "critical" }, createdAt: { gte: new Date(Date.now() - 7 * DAY) } },
+      _count: true,
+    }),
   ]);
+  const autoByProject = new Map(autoUsed.map((r) => [r.projectId, r._count]));
   const limited = new Map(limitHits.map((r) => [r.projectId, Number(r.n)]));
 
   const rows = projects.map((p) => {
@@ -58,6 +65,8 @@ export default async function SummaryPage() {
       tokens: p.routineLogs.reduce((sum, l) => sum + (l.costUsd ?? 0), 0),
       alerts: p.alerts.sort((a, b) => (a.severity === "critical" ? -1 : 0) - (b.severity === "critical" ? -1 : 0)),
       limited: limited.get(p.id) ?? 0,
+      autoUsed: autoByProject.get(p.id) ?? 0,
+      autoCap: p.autoApproveWeekly,
     };
   });
   const totalNeedsHuman = rows.reduce((s, r) => s + r.needsHuman, 0);
@@ -109,8 +118,8 @@ export default async function SummaryPage() {
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)" }}>
-              {["Project", "Profit 7d", "Shipped", "In review", "Approved", "Proposed", "Needs human", "Errors", "Tokens", "Alerts"].map((c, i) => (
-                <th key={c} className={`py-2 px-3 text-xs font-medium uppercase tracking-wider ${i === 0 || i === 9 ? "text-left" : "text-right"}`} style={muted}>
+              {["Project", "Profit 7d", "Shipped", "In review", "Approved", "Proposed", "Needs human", "Auto 7d", "Errors", "Tokens", "Alerts"].map((c, i) => (
+                <th key={c} className={`py-2 px-3 text-xs font-medium uppercase tracking-wider ${i === 0 || i === 10 ? "text-left" : "text-right"}`} style={muted}>
                   {c}
                 </th>
               ))}
@@ -134,6 +143,10 @@ export default async function SummaryPage() {
                 <td className={cell} style={r.approved ? undefined : muted}>{r.approved || "—"}</td>
                 <td className={cell} style={r.proposed ? { color: "var(--accent)" } : muted}>{r.proposed || "—"}</td>
                 <td className={cell} style={r.needsHuman ? { color: "#c084fc" } : muted}>{r.needsHuman ? `${r.needsHuman} 👤` : "—"}</td>
+                <td className={cell} title="auto-approved this week / weekly cap (critical not counted)"
+                    style={r.autoUsed >= r.autoCap ? { color: "var(--red)" } : r.autoUsed ? undefined : muted}>
+                  {r.autoUsed}/{r.autoCap}
+                </td>
                 <td className={cell} style={r.errors ? { color: "var(--red)" } : muted}>{r.errors || "—"}</td>
                 <td className={cell} style={muted}>{r.tokens ? formatUsd(Math.round(r.tokens * 100) / 100) : "—"}</td>
                 <td className="py-2 px-3 text-xs">
@@ -149,7 +162,7 @@ export default async function SummaryPage() {
 
       <p className="text-xs" style={muted}>
         {totalNeedsHuman} task(s) need you across active projects. Shipped = tasks closed in 24h. Tokens = routine cost
-        estimate in 24h (subscription — not money, not in profit).
+        estimate in 24h (subscription — not money, not in profit). Auto 7d = auto-approved tasks in 7 days / weekly cap — at the cap new findings go to Proposed.
       </p>
     </div>
   );

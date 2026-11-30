@@ -508,17 +508,9 @@ EOF
     dim  "    mv ${wplist}.new ${wplist} && launchctl kickstart -k gui/\$(id -u)/com.darkflow.worker"
   fi
 
-  # NOTE: no launchd agent for the webapp. cmux's control socket rejects
-  # launchd-detached processes ("Broken pipe, errno 32"), so the dashboard's cmux
-  # launch buttons would silently create no workspace. The webapp must run in the
-  # operator's interactive session — `make web` (or `cd webapp && PORT=5555 pnpm start`).
-  # Remove any stale web plist from an older install so nothing re-supervises it.
-  local webplist="$la/com.darkflow.web.plist"
-  if [[ -f "$webplist" ]]; then
-    launchctl bootout "gui/$(id -u)/com.darkflow.web" 2>/dev/null || true
-    rm -f "$webplist"
-    success "Removed obsolete launchd agent ${webplist} (webapp now runs interactively — see \`make web\`)"
-  fi
+  # The webapp's launchd agent (com.darkflow.web) is opt-in and owned by
+  # `make web-launchd` in the Dark Flow repo — never written or removed here.
+  # Under launchd the cmux buttons don't work; `make web` runs it interactively.
 }
 
 # Dark Flow never auto-starts the worker — the operator starts it themselves so
@@ -1220,15 +1212,13 @@ git push origin ${MAIN_BRANCH}
 HEREDOC
   else
     cat << HEREDOC
-This project is on the **pr** strategy, so a routine **commits nothing and pushes nothing**. It
-leaves the file in the working copy; the next pull request carries it along. Pushing straight to
-\`${MAIN_BRANCH}\` would bypass the review the strategy exists for.
+This project is on the **pr** strategy, so an audit **commits nothing and pushes nothing** itself.
+It leaves its \`docs/logs/\` and \`docs/state/\` records in the working copy; right after the run
+the **worker** lands exactly those two paths on \`${MAIN_BRANCH}\` (\`docs: <routine> records [skip ci]\`
+— no deploy). Records are not code, so they skip review; everything else goes through a PR.
 
-\`fix-issues\` is what closes that loop: alongside the files of the task it is fixing, it also
-stages \`docs/logs/\` and \`docs/state/\` when they changed. Still an explicit list — just a longer one.
-
-An audit's own daily-log section therefore sits uncommitted until the next PR. That is expected,
-and \`housekeeping\` knows it: its "uncommitted changes" check ignores those two paths.
+\`fix-issues\` still stages \`docs/logs/\` and \`docs/state/\` when they changed — the files of its own
+task, plus any record the worker could not push. Still an explicit list.
 HEREDOC
   fi
 

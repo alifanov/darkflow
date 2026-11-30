@@ -1481,6 +1481,13 @@ run_routine() {
   [[ "$exit_code" != "0" ]] && status_str="exit:${exit_code}"
   log "DONE   ${name} (${status_str})"
 
+  # Under `pr` an audit leaves its docs/logs + docs/state records in the working
+  # copy; the worker lands them on the base branch itself so they never ride along
+  # in a task's PR (the conflicts of #542). fix-issues owns its own branch.
+  if [[ "$name" != fix-issues && "$name" != fix-ci-issue && "$(darkflow_val merge_strategy pr)" == "pr" ]]; then
+    commit_audit_records "$name"
+  fi
+
   # A crashed fix-issues run leaves its issue stuck in status:in-progress with no
   # PR. Recover it now instead of waiting the full 1h auto-revive window.
   if [[ "$name" == "fix-issues" && "$exit_code" != "0" ]]; then
@@ -1940,11 +1947,10 @@ recover_crashed_fix_issues() {
 #   worktrees     prune stale ones, delete merged branches
 #
 # The "is the checkout dirty?" test deliberately IGNORES docs/logs/ and
-# docs/state/. Under the `pr` strategy audits commit nothing (A7) — their files
-# sit there waiting for the next PR. Without the exemption the whole pass would be
-# dead on arrival: a project with no open tasks opens no PR for weeks, so the log
-# stays uncommitted, so the checkout always looks dirty, so nothing is ever
-# recovered — exactly when recovery is needed.
+# docs/state/. Under the `pr` strategy audits commit nothing (A7) — the worker
+# lands their records itself (commit_audit_records), and one it could not push
+# waits in the working copy for the next PR. Without the exemption such a leftover
+# would make the checkout look dirty and block every repair below.
 
 HOUSEKEEPING_STUCK_THRESHOLD=14400   # 4h
 
@@ -1957,6 +1963,34 @@ _hk_unexpected_changes() {
   git status --porcelain --untracked-files=all 2>/dev/null \
     | sed 's/^...//; s/^.* -> //; s/^"//; s/"$//' \
     | grep -v -E '^docs/(logs|state)/' || true
+}
+
+# Lands an audit's records (docs/logs/, docs/state/ — nothing else) straight on the
+# base branch, `[skip ci]` so a log line never triggers a deploy. Only from a clean
+# base-branch HEAD; any failure undoes the local commit and leaves the files in the
+# working copy, i.e. the old ride-along behaviour.
+commit_audit_records() {
+  local name="$1" base cur
+  local -a paths=()
+  base=$(darkflow_val "branch" "main")
+  cur=$(git -C "$PROJECT_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+  [[ "$cur" == "$base" ]] || return 0
+  while IFS= read -r p; do [[ -n "$p" ]] && paths+=("$p"); done < <(
+    git -C "$PROJECT_ROOT" status --porcelain --untracked-files=all -- docs/logs docs/state 2>/dev/null \
+      | sed 's/^...//; s/^.* -> //; s/^"//; s/"$//')
+  (( ${#paths[@]} )) || return 0
+  local g=(git -C "$PROJECT_ROOT")
+  "${g[@]}" add -A -- "${paths[@]}" >/dev/null 2>&1 \
+    && "${g[@]}" commit -q -m "docs: ${name} records [skip ci]" -- "${paths[@]}" >/dev/null 2>&1 \
+    || { "${g[@]}" reset -q -- "${paths[@]}" 2>/dev/null; log "WARN   records — commit failed, left in working copy"; return 0; }
+  if "${g[@]}" pull -q --rebase --autostash origin "$base" >/dev/null 2>&1 \
+     && "${g[@]}" push -q origin "HEAD:${base}" >/dev/null 2>&1; then
+    log "RECORDS ${name} — ${#paths[@]} file(s) → ${base}"
+  else
+    "${g[@]}" rebase --abort >/dev/null 2>&1 || true
+    "${g[@]}" reset -q HEAD~1 2>/dev/null || true
+    log "WARN   records — push to ${base} failed, left in working copy"
+  fi
 }
 
 housekeeping() {
