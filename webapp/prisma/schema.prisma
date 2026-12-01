@@ -88,6 +88,9 @@ model Issue {
   verifyFails     Int       @default(0)
   // Created straight into `approved` by a routine (POST /api/tasks), not approved by a human.
   autoApproved    Boolean   @default(false)
+  // Why a routine's `approved` task was filed as `proposed` instead: "weekly-cap" (the project's
+  // autoApproveWeekly is used up) or "untrusted-source" (born from an email). Null = not held.
+  heldReason      String?
   // Snooze: fix-issues does not pick the task up before this moment. Null = no delay.
   scheduledFor    DateTime?
   // Lifecycle timestamps. createdAt is set once on POST /api/tasks; closedAt

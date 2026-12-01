@@ -13,7 +13,7 @@ export function ProjectFilterLinks({ activeFilter }: { activeFilter: string }) {
     <div className="flex items-center gap-1 ml-2">
       {ACTIVE_FILTERS.map((f) => {
         const isSelected = f.key === activeFilter;
-        const href = f.key === "all" ? "/" : `/?active=${f.key}`;
+        const href = `/?active=${f.key}`;
         return (
           <Link
             key={f.key}

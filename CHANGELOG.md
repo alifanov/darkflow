@@ -11,6 +11,19 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.54.0] — 2026-12-02
+
+### Web UI: less triage noise for an autonomous loop
+- **Task store** — `Issue.heldReason` (additive migration): `POST /api/tasks` records why a
+  routine's `approved` task was filed as `proposed` — `weekly-cap` or `untrusted-source` (email).
+  The queue row shows it as a "held: weekly cap" / "held: from email" chip, so a cap overflow no
+  longer looks like a gate decision.
+- **Needs approval** — proposals from paused projects fold into a collapsed section; the heading
+  counts active projects only. The favicon / header counter skips paused projects too.
+- **Projects** — the list opens on Active by default (the All chip still shows everything).
+- **Global logs** — idle runs (no agent cost, no `exit:`) are hidden by default with a
+  "N idle checks hidden · show" line; the chart still counts every run.
+
 ## [4.53.0] — 2026-11-30
 
 ### Audit records land on the base branch, the webapp can run under launchd, Auto 7d column

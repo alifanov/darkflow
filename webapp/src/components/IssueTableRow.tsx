@@ -28,6 +28,7 @@ interface IssueTableRowProps {
     url: string | null;
     scheduledFor?: Date | string | null;
     comments?: IssueComment[] | null;
+    heldReason?: string | null;
   };
   showApprove?: boolean;
   showClose?: boolean;
@@ -124,6 +125,19 @@ export function IssueTableRow({ issue, showApprove, showClose, showTaskLink, sho
             >
               {issue.status}
             </span>
+            {issue.status === "proposed" && issue.heldReason && (
+              <span
+                className="rounded-full px-2.5 py-0.5 text-xs font-medium"
+                style={{ background: "var(--surface)", color: "var(--muted)", border: "1px solid var(--border)" }}
+                title={
+                  issue.heldReason === "weekly-cap"
+                    ? "Would have started on its own, but the project's weekly auto-approve cap was used up"
+                    : "Born from an email — never starts without you"
+                }
+              >
+                {issue.heldReason === "weekly-cap" ? "held: weekly cap" : "held: from email"}
+              </span>
+            )}
             {snoozed && (
               <span
                 className="rounded-full px-2.5 py-0.5 text-xs font-medium"

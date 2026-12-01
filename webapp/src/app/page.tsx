@@ -79,7 +79,7 @@ export default async function ProjectsPage({
     ? active
     : isActiveFilterKey(cookieFilter)
       ? cookieFilter
-      : "all";
+      : "active"; // paused projects are noise by default; the "All" chip still shows them
 
   const [rawProjects, settings, issueActivity, routineErrors] = await Promise.all([
     prisma.project.findMany({

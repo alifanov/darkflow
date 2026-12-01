@@ -1,10 +1,16 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { RoutineLogsTable } from "@/components/RoutineLogsTable";
 import { GlobalLogsChart, type MinutePoint } from "@/components/GlobalLogsChart";
 
 export const dynamic = "force-dynamic";
 
-export default async function GlobalLogsPage() {
+// An idle run: no agent spent anything and nothing failed (cheap probes, "skipped — no
+// approved tasks"). ~98% of a day's runs; hidden by default so real work and errors show.
+const isIdle = (l: { costUsd: number | null; summary: string }) => !l.costUsd && !l.summary.includes("exit:");
+
+export default async function GlobalLogsPage({ searchParams }: { searchParams: Promise<{ idle?: string }> }) {
+  const showIdle = (await searchParams).idle === "1";
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
   const [logs, projects, minuteRaw] = await Promise.all([
@@ -36,7 +42,8 @@ export default async function GlobalLogsPage() {
   ]);
 
   const projectName = new Map(projects.map((p) => [p.id, p.name]));
-  const rows = logs.map((l) => ({
+  const idleCount = logs.filter(isIdle).length;
+  const rows = (showIdle ? logs : logs.filter((l) => !isIdle(l))).map((l) => ({
     id: l.id,
     routine: l.routine,
     summary: l.summary,
@@ -61,8 +68,21 @@ export default async function GlobalLogsPage() {
 
       <GlobalLogsChart data={chartData} />
 
+      {idleCount > 0 && (
+        <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+          {showIdle ? (
+            <Link href="/logs" style={{ color: "var(--accent)" }}>Hide {idleCount} idle checks</Link>
+          ) : (
+            <>
+              {idleCount} idle checks hidden (no agent ran, nothing failed) ·{" "}
+              <Link href="/logs?idle=1" style={{ color: "var(--accent)" }}>show</Link>
+            </>
+          )}
+        </p>
+      )}
+
       {rows.length === 0 ? (
-        <p style={{ color: "var(--muted)" }}>No logs in the last 24 hours.</p>
+        <p style={{ color: "var(--muted)" }}>No agent runs or errors in the last 24 hours.</p>
       ) : (
         <RoutineLogsTable logs={rows} />
       )}

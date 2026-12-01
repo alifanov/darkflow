@@ -91,10 +91,12 @@ export async function POST(req: NextRequest) {
   let status = body.needsHuman ? "needs-human" : body.status ?? "proposed";
   let autoApproved = false;
   let downgraded: string | undefined;
+  let heldReason: string | null = null;
   // A task born from an email carries untrusted text — it never skips the human, whoever files
   // it (prompt injection in a customer email must not reach fix-issues on its own).
   if (status === "approved" && (source === "mailbox" || source === "user-feedback")) {
     status = "proposed";
+    heldReason = "untrusted-source";
     downgraded = `source ${source} is never auto-approved — filed as proposed`;
   }
   if (status === "approved" && source !== "manual") {
@@ -109,6 +111,7 @@ export async function POST(req: NextRequest) {
       });
       if (used >= project.autoApproveWeekly) {
         status = "proposed";
+        heldReason = "weekly-cap";
         downgraded = `weekly auto-approve limit reached (${used}/${project.autoApproveWeekly}) — filed as proposed`;
       }
     }
@@ -120,6 +123,7 @@ export async function POST(req: NextRequest) {
     body: body.body ?? null,
     status,
     autoApproved,
+    heldReason,
     priority,
     source,
     action: body.action ?? null,
