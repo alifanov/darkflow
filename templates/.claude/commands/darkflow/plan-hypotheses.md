@@ -65,6 +65,10 @@ Surface, Owner audit, Minimum data, Rollback, Money spent ($0), Source, and the 
 Every task carries `## Problem`, `## Plan`, `## Acceptance criteria` (checkable by a reviewer
 without you), and `Based on: H-NNN`.
 
+Then rewrite `docs/state/hypotheses.json` from the ledger — every entry, active and closed
+(format: `docs/agent-workflow.md` → *Snapshots for the Web UI*). Do it even when you picked
+nothing: the Web UI's «Неделя» screen shows the bets from this file only.
+
 ## Step 5 — Output
 
 Append `## Plan` to today's `docs/logs/$(date +%F).md`: last week's table, the bottleneck, the

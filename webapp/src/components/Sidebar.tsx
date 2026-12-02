@@ -43,6 +43,8 @@ export async function Sidebar() {
         items={[
           { href: "/", label: "Сегодня", count: waiting, amber: true },
           { href: "/projects", label: "Проекты" },
+          { href: "/week", label: "Неделя" },
+          { href: "/retro", label: "Разбор цикла" },
           { href: "/summary", label: "Сводка" },
           { href: "/activity", label: "Активность" },
         ]}

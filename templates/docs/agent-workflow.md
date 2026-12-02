@@ -111,7 +111,7 @@ A run that left no section **breaks the streak**.
 
 **How to record a pre-threshold hypothesis:**
 
-1. Add or refresh its entry in `state/hypotheses.md` — append today's log link to Evidence, update the counter.
+1. Add or refresh its entry in `state/hypotheses.md` — append today's log link to Evidence, update the counter — and rewrite `state/hypotheses.json` (*Snapshots for the Web UI* below).
 2. In your section of the daily log, keep hypotheses to one pointer line per bet:
 
 ```markdown
@@ -183,6 +183,35 @@ either method only catches large effects — make bets large changes, not a word
      flag either way.
 4. Move each verdict to Closed — one line, metric before → after, money spent — and write one
    pointer line per verdict in your section of the daily log.
+
+### Snapshots for the Web UI
+
+The Dark Flow Web UI does not parse the markdown ledgers — it reads a JSON snapshot next to
+each one. **Whoever edits `state/hypotheses.md` or `state/tuning.md` rewrites its snapshot in
+the same run** (whole file, valid JSON, written last). The markdown stays the source of truth;
+the snapshot is a projection of it.
+
+`state/hypotheses.json` — every entry, active and closed:
+
+```json
+{ "updatedAt": "2026-12-07T12:00:00Z",
+  "items": [ { "id": "H-047", "bet": "one line, ≤ 120 chars", "stage": "tracking",
+               "evidence": "1/3", "metric": "checkout → payment", "until": null, "closedAt": null } ] }
+```
+
+`stage` is one of `tracking`, `testing`, `measuring`, `confirmed`, `refuted`, `abandoned` — the
+status word from the ledger, nothing else. `until` = the `testing until` / `measuring until` date,
+`closedAt` = the verdict date (both `YYYY-MM-DD` or `null`). `bet` is the ledger's wording,
+shortened, in the project's communication language.
+
+`state/tuning.json` — the table and its history:
+
+```json
+{ "updatedAt": "2026-12-07T18:00:00Z",
+  "params": [ { "name": "Funnel measurement window, days", "value": "28", "bounds": "7–28" } ],
+  "history": [ { "date": "2026-11-29", "param": "Funnel measurement window, days", "from": "14",
+                 "to": "28", "why": "…", "watch": "…" } ] }
+```
 
 ### What to update in other layers
 

@@ -57,7 +57,9 @@ worse → propose reverting it (a `proposed` task, same format).
 one** value per run, **only inside its bounds**, when this week's data argues for it (e.g. verdicts
 keep ending `abandoned` for lack of data → a longer window). Write the change into the file's
 history table with the reason and the metric you expect to move. If last run's change made that
-metric worse → put the old value back (this counts as your one change). Guard parameters (caps,
+metric worse → put the old value back (this counts as your one change). Then rewrite
+`docs/state/tuning.json` from the file (format: `docs/agent-workflow.md` → *Snapshots for the Web
+UI*) — every run, changed or not; the owner reverts a change from the Web UI, not from this file. Guard parameters (caps,
 limits, money) are not in that file and are never yours to change — propose instead.
 
 ## Step 6 — New candidates

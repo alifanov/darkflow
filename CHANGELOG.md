@@ -11,6 +11,24 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.61.0] — 2026-12-02
+
+### Web UI redesign, phase 5: «Неделя» and «Разбор цикла» — run `/darkflow:self-update`
+- **Templates** — `docs/agent-workflow.md` gains *Snapshots for the Web UI*: whoever edits
+  `docs/state/hypotheses.md` / `tuning.md` rewrites `hypotheses.json` / `tuning.json` in the same
+  run. `plan-hypotheses` writes the hypotheses snapshot every run, `retro` the tuning one.
+- **«Неделя»** (`/week`) — profit 7d, tasks shipped, bets in work, waiting on you; per project
+  the bets as a pipeline (наблюдаем → тестируем → замеряем → решено за неделю) and this week's
+  retro tuning changes with «Откатить».
+- **«Откатить»** — `POST /api/projects/[id]/tuning-revert` files an `approved` task
+  (`gate=system-rules`, owner's click is the decision) to put the old value back in `tuning.md`.
+- **«Разбор цикла»** (`/retro`) — the retro steps as a strip, loop numbers vs the week before
+  (agent runs = runs with cost, errors, shipped, agent $ per shipped task, waiting on a human),
+  retro's rule proposals with Да / Нет, and every task closed this week → its `Based on: H-NNN`
+  hypothesis and stage.
+- `lib/project-docs.ts` reads the snapshots from the project's `localPath`; `lib/tasks.ts` now
+  holds `createWithNextNumber`. Sidebar: Неделя, Разбор цикла.
+
 ## [4.60.0] — 2026-12-02
 
 ### Web UI redesign, phase 4c: email page, money & language settings, Russian tables
