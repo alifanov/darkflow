@@ -44,8 +44,7 @@ export async function Sidebar() {
           { href: "/", label: "Сегодня", count: waiting, amber: true },
           { href: "/projects", label: "Проекты" },
           { href: "/summary", label: "Сводка" },
-          { href: "/logs", label: "Активность" },
-          { href: "/analytics", label: "Расходы" },
+          { href: "/activity", label: "Активность" },
         ]}
         projects={projects.map((p) => ({ href: `/projects/${p.id}`, label: p.name, count: p._count.issues }))}
         pausedCount={pausedCount}

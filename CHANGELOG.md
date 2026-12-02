@@ -11,6 +11,17 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.57.0] — 2026-12-02
+
+### Web UI redesign, phase 3: Activity
+- **Web UI** — new `/activity` («Активность»), replacing Global logs and Analytics in the sidebar:
+  period switch (24 ч / 7 дн / 30 дн), tiles (agent runs, errors, tasks closed, waiting on you), a
+  donut of agent runs by routine (top 5 + the rest), and one feed that interleaves agent runs with
+  «Выкачено #N» from closed tasks, filterable (Все / Ошибки / Выкачено). Agent spend is one line
+  at the bottom (subscription, not in profit). No migration and no worker change: errors are
+  `exit:` in the summary, work is a run with a cost. `/logs` and `/analytics` stay reachable from
+  the page footer.
+
 ## [4.56.0] — 2026-12-02
 
 ### Web UI redesign, phase 2: Today
