@@ -15,3 +15,10 @@ export const STATUS_LABEL_RU: Record<string, string> = {
   closed: "закрыта",
 };
 export const PRIORITY_LABEL_RU: Record<string, string> = { critical: "критично", high: "высокий", medium: "средний", low: "низкий" };
+
+// One entry of Issue.comments (JSON column).
+export interface IssueComment {
+  author?: string;
+  body?: string;
+  createdAt?: string;
+}

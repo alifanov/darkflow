@@ -2,91 +2,163 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Markdown } from "@/components/Markdown";
-import { LocalTime } from "@/components/LocalTime";
-import type { IssueComment } from "@/components/IssueTableRow";
-import { STATUS_COLORS, STATUS_TEXT } from "@/lib/status-colors";
+import type { IssueComment } from "@/lib/task-status";
+import { GATES, isGate } from "@/lib/gates";
+import { STATUS_LABEL_RU, PRIORITY_LABEL_RU } from "@/lib/task-status";
+import { ROUTINE_LABEL_RU } from "@/lib/routines";
+import { NeedsYou, TaskMenu, CommentBox } from "@/components/TaskActions";
 
 export const dynamic = "force-dynamic";
 
-function Meta({ label, children }: { label: string; children: React.ReactNode }) {
+const CHIP: Record<string, { bg: string; fg: string }> = {
+  amber: { bg: "#544523", fg: "#f2cf8a" },
+  red: { bg: "#572c27", fg: "#f6a49b" },
+  green: { bg: "#264034", fg: "#9be3b9" },
+  cyan: { bg: "#1f3a3e", fg: "#9be6ef" },
+  grey: { bg: "var(--surface-2)", fg: "var(--muted)" },
+};
+const STATUS_TONE: Record<string, keyof typeof CHIP> = {
+  approved: "cyan",
+  "in-progress": "cyan",
+  "in-review": "cyan",
+  closed: "green",
+};
+const when = (d: Date | string) =>
+  new Date(d).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const firstLine = (s?: string) =>
+  (s ?? "")
+    .split("\n")
+    .map((l) => l.replace(/[*`#>]/g, "").trim())
+    .find(Boolean) ?? "—";
+
+function H2({ children }: { children: React.ReactNode }) {
   return (
-    <div>
-      <div className="text-[10px] font-semibold uppercase tracking-wide mb-0.5" style={{ color: "var(--muted)" }}>
-        {label}
-      </div>
-      <div className="text-sm">{children}</div>
-    </div>
+    <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "#bcc3ce" }}>
+      <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--accent)" }} />
+      {children}
+    </h2>
   );
 }
 
+function Chip({ tone, children }: { tone: keyof typeof CHIP; children: React.ReactNode }) {
+  return (
+    <span className="rounded-full px-2.5 py-[3px] text-[13px] font-semibold" style={{ background: CHIP[tone].bg, color: CHIP[tone].fg }}>
+      {children}
+    </span>
+  );
+}
+
+// Agents comment under their routine name; the owner writes as "owner".
+const isOwner = (a?: string) => !a || a === "owner" || a === "human";
+
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const issue = await prisma.issue.findUnique({ where: { id }, include: { project: true } });
+  const issue = await prisma.issue.findUnique({
+    where: { id },
+    include: { project: { select: { name: true, repoUrl: true } } },
+  });
   if (!issue) notFound();
 
-  const bg = STATUS_COLORS[issue.status] ?? "#1a1a1a";
-  const color = STATUS_TEXT[issue.status] ?? "var(--muted)";
   const comments = (issue.comments ?? []) as IssueComment[];
+  const waits = issue.status === "needs-human" || (issue.status === "proposed" && !issue.heldReason);
+  const kind = issue.status === "needs-human" ? "stuck" : "gate";
+  const ask = issue.ask ?? (kind === "stuck" ? comments.at(-1)?.body?.trim() : null) ?? issue.title;
+  const snoozed = issue.scheduledFor && issue.scheduledFor > new Date() ? issue.scheduledFor : null;
+  const source = issue.source ? (ROUTINE_LABEL_RU[issue.source] ?? issue.source) : null;
+
+  const history = [
+    issue.createdAt && { dot: "var(--muted)", t: issue.createdAt, text: issue.source ? `Создана: ${issue.source}` : "Создана" },
+    ...comments
+      .filter((c) => c.createdAt)
+      .map((c) => ({
+        dot: isOwner(c.author) ? "var(--yellow)" : "var(--accent)",
+        t: c.createdAt!,
+        text: `${isOwner(c.author) ? "Ты" : c.author}: ${firstLine(c.body)}`,
+      })),
+    issue.closedAt && { dot: "var(--green)", t: issue.closedAt, text: "Закрыта" },
+  ].filter(Boolean) as { dot: string; t: Date | string; text: string }[];
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <Link href={`/projects/${issue.projectId}`} className="cursor-pointer text-sm hover:underline" style={{ color: "var(--accent)" }}>
-        ← {issue.project.name}
+    <div className="mx-auto flex max-w-[780px] flex-col gap-7">
+      <Link href={`/projects/${issue.projectId}`} className="flex items-center gap-1.5 text-sm" style={{ color: "var(--accent)" }}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+        {issue.project.name}
       </Link>
 
-      <h1 className="text-xl font-semibold mt-3 mb-4" style={{ color: "var(--text)" }}>
-        <span className="font-mono text-sm mr-2" style={{ color: "var(--muted)" }}>#{issue.number}</span>
-        {issue.title}
-      </h1>
-
-      <div className="flex items-center gap-4 flex-wrap mb-6 pb-4" style={{ borderBottom: "1px solid var(--border)" }}>
-        <span className="rounded-full px-2.5 py-0.5 text-xs font-medium" style={{ background: bg, color }}>
-          {issue.status}
-        </span>
-        {issue.priority && <Meta label="Priority">{issue.priority}</Meta>}
-        {issue.source && <Meta label="Source">{issue.source}</Meta>}
-        {issue.action && <Meta label="Action">{issue.action}</Meta>}
-        {issue.createdAt && (
-          <Meta label="Created">
-            <LocalTime date={issue.createdAt} />
-          </Meta>
-        )}
-        {issue.scheduledFor && issue.scheduledFor > new Date() && (
-          <Meta label="Snoozed until">
-            <LocalTime date={issue.scheduledFor} />
-          </Meta>
-        )}
-        {issue.url && (
-          <a href={issue.url} target="_blank" rel="noopener noreferrer" className="cursor-pointer text-sm hover:underline" style={{ color: "var(--muted)" }}>
-            External link ↗
-          </a>
-        )}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip tone={waits ? "amber" : (STATUS_TONE[issue.status] ?? "grey")}>
+            {waits ? "ждёт тебя" : (STATUS_LABEL_RU[issue.status] ?? issue.status)}
+          </Chip>
+          {isGate(issue.gate) && <Chip tone="amber">{GATES[issue.gate]}</Chip>}
+          {issue.heldReason && <Chip tone="grey">{issue.heldReason === "weekly-cap" ? "ждёт недельного лимита" : "из письма"}</Chip>}
+          {issue.verifyFails >= 2 && <Chip tone="red">ревью не прошло ×{issue.verifyFails}</Chip>}
+          {snoozed && <Chip tone="red">не раньше {when(snoozed)}</Chip>}
+          {issue.disputed && <Chip tone="red">ты не согласен</Chip>}
+          <span className="py-[3px] font-mono text-[13px]" style={{ color: "var(--muted)" }}>
+            #{issue.number}
+            {source && ` · ${source}`}
+            {issue.priority && ` · ${PRIORITY_LABEL_RU[issue.priority] ?? issue.priority}`}
+          </span>
+        </div>
+        <h1 className="text-[32px] font-bold leading-tight tracking-tight [text-wrap:balance]">{issue.title}</h1>
+        {!waits && <TaskMenu id={issue.id} closed={issue.status === "closed"} />}
       </div>
 
+      {waits && <NeedsYou kind={kind} ask={ask} id={issue.id} number={issue.number} repoUrl={issue.project.repoUrl} />}
+
       {issue.body && (
-        <div className="text-sm prose prose-invert prose-sm max-w-none mb-6" style={{ color: "var(--text)", lineHeight: 1.6 }}>
-          <Markdown>{issue.body}</Markdown>
-        </div>
+        <section className="flex flex-col gap-3">
+          <H2>Описание</H2>
+          <div className="prose prose-invert max-w-none text-[15px] leading-relaxed" style={{ color: "var(--text)" }}>
+            <Markdown>{issue.body}</Markdown>
+          </div>
+        </section>
       )}
 
-      {comments.length > 0 && (
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wide mb-2 pb-1 border-b" style={{ color: "var(--muted)", borderColor: "var(--border)" }}>
-            Comments ({comments.length})
-          </div>
-          <div className="flex flex-col gap-2">
-            {comments.map((c, idx) => (
-              <div key={idx} className="rounded p-3" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
-                <div className="flex items-center gap-2 mb-1 text-xs" style={{ color: "var(--muted)" }}>
-                  <span className="font-semibold" style={{ color: "var(--text)" }}>{c.author ?? "unknown"}</span>
-                  {c.createdAt && <span>{new Date(c.createdAt).toLocaleString()}</span>}
-                </div>
-                {c.body ? <Markdown>{c.body}</Markdown> : <span style={{ color: "var(--muted)" }}>(empty)</span>}
-              </div>
-            ))}
-          </div>
-        </div>
+      {history.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <H2>История</H2>
+          {history.map((h, i) => (
+            <div key={i} className="flex items-baseline gap-3">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: h.dot }} />
+              <span className="w-[110px] shrink-0 font-mono text-[13px]" style={{ color: "var(--muted)" }}>
+                {when(h.t)}
+              </span>
+              <span className="min-w-0 truncate">{h.text}</span>
+            </div>
+          ))}
+        </section>
       )}
+
+      <section className="flex flex-col gap-3">
+        <H2>Комментарии · {comments.length}</H2>
+        {comments.map((c, i) => (
+          <article key={i} className="flex flex-col gap-2 rounded-xl p-4" style={{ background: "var(--surface)" }}>
+            <div className="flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="grid h-7 w-7 place-items-center rounded-full text-xs font-bold"
+                style={isOwner(c.author) ? { background: "#544523", color: "#f2cf8a" } : { background: "#25494f", color: "#9be6ef" }}
+              >
+                {isOwner(c.author) ? "Я" : "DF"}
+              </span>
+              <span className="font-semibold">{isOwner(c.author) ? "Ты" : c.author}</span>
+              {c.createdAt && (
+                <span className="text-[13px]" style={{ color: "var(--muted)" }}>
+                  {when(c.createdAt)}
+                </span>
+              )}
+            </div>
+            <div className="prose prose-invert max-w-none text-[15px] leading-relaxed" style={{ color: "var(--text)" }}>
+              {c.body ? <Markdown>{c.body}</Markdown> : <span style={{ color: "var(--muted)" }}>(пусто)</span>}
+            </div>
+          </article>
+        ))}
+        <CommentBox id={issue.id} number={issue.number} repoUrl={issue.project.repoUrl} />
+      </section>
     </div>
   );
 }

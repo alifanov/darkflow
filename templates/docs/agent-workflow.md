@@ -195,14 +195,15 @@ the snapshot is a projection of it.
 
 ```json
 { "updatedAt": "2026-12-07T12:00:00Z",
-  "items": [ { "id": "H-047", "bet": "one line, ≤ 120 chars", "stage": "tracking",
+  "items": [ { "id": "H-047", "name": "Checkout on iOS", "bet": "one line, ≤ 120 chars", "stage": "tracking",
                "evidence": "1/3", "metric": "checkout → payment", "until": null, "closedAt": null } ] }
 ```
 
 `stage` is one of `tracking`, `testing`, `measuring`, `confirmed`, `refuted`, `abandoned` — the
 status word from the ledger, nothing else. `until` = the `testing until` / `measuring until` date,
 `closedAt` = the verdict date (both `YYYY-MM-DD` or `null`). `bet` is the ledger's wording,
-shortened, in the project's communication language.
+shortened, in the project's communication language. `name` is the bet's label on the Week board:
+2–4 words, same language («Чекаут на iOS», «Страница конкурентов»).
 
 `state/tuning.json` — the table and its history:
 

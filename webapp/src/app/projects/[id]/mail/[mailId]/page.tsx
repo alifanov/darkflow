@@ -9,6 +9,20 @@ export const dynamic = "force-dynamic";
 
 type Comment = { author?: string; body?: string; createdAt?: string };
 
+// Some senders put HTML in the text part. Show it as plain text: line breaks kept, tags and
+// common entities dropped. ponytail: regex strip, no sanitizer — the result is rendered as text.
+function plainText(body: string): string {
+  if (!/<(p|div|br|table|span|a)[\s>/]/i.test(body)) return body;
+  return body
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 // One email and the tasks the worker made from it (matched by the Message-ID line it
 // writes into the task body).
 export default async function MailPage({ params }: { params: Promise<{ id: string; mailId: string }> }) {
@@ -44,7 +58,7 @@ export default async function MailPage({ params }: { params: Promise<{ id: strin
         className="max-h-[480px] overflow-auto whitespace-pre-wrap break-words rounded-2xl p-5 font-sans text-[15px] leading-relaxed"
         style={{ background: "var(--surface)", color: "var(--text)" }}
       >
-        {email.body || "(пустое письмо)"}
+        {plainText(email.body) || "(пустое письмо)"}
       </pre>
 
       <section className="flex flex-col gap-3">

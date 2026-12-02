@@ -1,22 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { ALL_ROUTINES, ROUTINE_LABEL_RU, effectiveRoutines } from "@/lib/routines";
+import { ALL_ROUTINES, ROUTINE_LABEL_RU, effectiveRoutines, modulesWith, summaryRu } from "@/lib/routines";
 import { nextRun, untilRu } from "@/lib/cron-next";
 import { RoutineEditor } from "@/components/RoutineEditor";
 
 export const dynamic = "force-dynamic";
-
-// The modules a project keeps after this routine is switched on / off: a module stays active
-// while any of its routines is enabled.
-function modulesWith(routines: { name: string; enabled: boolean }[], name: string, enabled: boolean): string[] {
-  const mods = new Set<string>();
-  for (const r of routines) {
-    const def = ALL_ROUTINES.find((d) => d.name === r.name);
-    if (def?.module && (r.name === name ? enabled : r.enabled)) mods.add(def.module);
-  }
-  return [...mods];
-}
 
 export default async function RoutinePage({ params }: { params: Promise<{ id: string; name: string }> }) {
   const { id, name } = await params;
@@ -30,7 +19,8 @@ export default async function RoutinePage({ params }: { params: Promise<{ id: st
   const all = effectiveRoutines(project.modules, project.routineConfigs);
   const r = all.find((x) => x.name === name)!;
   const logs = await prisma.routineLog.findMany({
-    where: { projectId: id, routine: name },
+    // Real work only: idle ticks ("no approved tasks", cheap probes) carry no cost and no error.
+    where: { projectId: id, routine: name, OR: [{ costUsd: { gt: 0 } }, { summary: { contains: "exit:" } }] },
     orderBy: { timestamp: "desc" },
     take: 6,
     select: { id: true, summary: true, costUsd: true, timestamp: true },
@@ -48,8 +38,11 @@ export default async function RoutinePage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <Link href={`/projects/${id}?tab=routines`} className="text-sm" style={{ color: "var(--muted)" }}>
-        ← {project.name} · рутины
+      <Link href={`/projects/${id}?tab=routines`} className="flex items-center gap-1.5 text-sm" style={{ color: "var(--accent)" }}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+        {project.name} · рутины
       </Link>
       <div className="flex flex-col gap-1.5">
         <h1 className="font-mono text-[32px] font-semibold tracking-tight">{name}</h1>
@@ -79,16 +72,16 @@ export default async function RoutinePage({ params }: { params: Promise<{ id: st
       <section className="flex flex-col gap-1.5">
         <h2 className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>
           <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--accent)" }} />
-          Последние запуски
+          Последние работы
         </h2>
-        {logs.length === 0 && <span className="text-sm" style={{ color: "var(--muted)" }}>Запусков ещё не было.</span>}
+        {logs.length === 0 && <span className="text-sm" style={{ color: "var(--muted)" }}>Работ ещё не было — пустые тики без задач сюда не попадают.</span>}
         {logs.map((l) => (
           <div key={l.id} className="flex items-center gap-3.5 rounded-lg px-4 py-2.5 text-sm" style={{ background: "var(--surface)" }}>
             <span className="w-44 shrink-0 whitespace-nowrap font-mono text-[13px]" style={{ color: "var(--muted)" }}>
               {hm(l.timestamp)}
             </span>
             <span className="min-w-0 flex-1 truncate" style={{ color: l.summary.includes("exit:") ? "var(--red)" : "var(--text)" }}>
-              {l.summary}
+              {summaryRu(l.summary)}
             </span>
             {l.costUsd ? <span className="font-mono text-[13px]" style={{ color: "var(--muted)" }}>${l.costUsd.toFixed(2)}</span> : null}
           </div>

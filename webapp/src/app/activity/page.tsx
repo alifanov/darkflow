@@ -1,3 +1,4 @@
+import { summaryRu } from "@/lib/routines";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 
@@ -79,7 +80,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       at: r.timestamp,
       kind: (isError(r.summary) ? "error" : "run") as FeedItem["kind"],
       routine: r.routine,
-      text: r.summary,
+      text: summaryRu(r.summary),
       project: name.get(r.projectId) ?? "—",
     })),
     ...closed.map((t) => ({
@@ -97,8 +98,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const tiles = [
     { n: work, label: "работ агентов", color: "var(--text)" },
     { n: errors.length, label: "ошибок", color: errors.length ? "var(--red)" : "var(--green)" },
-    { n: closed.length, label: "задач закрыто", color: "var(--green)" },
-    { n: waiting, label: "ждут тебя", color: "var(--yellow)" },
+    { n: closed.length, label: "задач выкачено", color: "var(--green)" },
+    { n: waiting, label: "остановились, ждут тебя", color: "var(--yellow)" },
   ];
   const href = (p: Partial<{ period: Period; f: Filter }>) => `/activity?period=${p.period ?? period}&f=${p.f ?? filter}`;
   const pill = (on: boolean) => ({

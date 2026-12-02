@@ -10,7 +10,8 @@ export type TodayItem = {
   project: string;
   kind: "gate" | "stuck";
   question: string;
-  chip: string;
+  label: string;
+  action: "yesno" | "paste" | "open";
   icon: string;
 };
 
@@ -19,7 +20,8 @@ const ICON = {
   yes: "M5 12l5 5 9-10",
   no: "M6 6l12 12M18 6L6 18",
   reply: "M4 12l16-8-6 16-3-7z",
-  retry: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  paste: "M9 4h6v3H9zM7 5H5v15h14V5h-2",
+  open: "M7 17L17 7M9 7h8v8",
 };
 
 function Svg({ d, size = 15 }: { d: string; size?: number }) {
@@ -30,8 +32,8 @@ function Svg({ d, size = 15 }: { d: string; size?: number }) {
   );
 }
 
-// One question for the owner: a gate (yes / no) or a stuck agent (answer it / retry / close).
-// Every button is an answer that moves the task — nothing here is a status switch.
+// One question for the owner: a gate (yes / no), a stuck agent (paste the answer) or a failed
+// review (open the task). Retry / close live on the task page.
 export function TodayRow({ item }: { item: TodayItem }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -52,7 +54,7 @@ export function TodayRow({ item }: { item: TodayItem }) {
       setBusy(false);
     }
   };
-  const post = (action: "approve" | "reject" | "close") => () => fetch(`/api/issues/${item.id}/${action}`, { method: "POST" });
+  const post = (action: "approve" | "reject") => () => fetch(`/api/issues/${item.id}/${action}`, { method: "POST" });
   const comment = () =>
     fetch(`/api/tasks/${item.number}/comment?repoUrl=${encodeURIComponent(item.repoUrl)}`, {
       method: "POST",
@@ -66,20 +68,17 @@ export function TodayRow({ item }: { item: TodayItem }) {
   return (
     <div className="flex flex-col gap-3 rounded-xl px-4 py-3.5" style={{ background: "var(--surface)" }}>
       <div className="flex flex-wrap items-center gap-3.5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ background: "#3a3322", color: "#f2cf8a" }}>
+        <span title={item.label} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ background: "#3a3322", color: "#f2cf8a" }}>
           <Svg d={item.icon} size={17} />
         </span>
         <a href={`/tasks/${item.id}`} className="min-w-0 flex-[1_1_280px] leading-snug hover:underline" style={{ color: "var(--text)" }}>
           {item.question}
         </a>
-        <span className="rounded-full px-2.5 py-0.5 text-xs" style={{ background: "#3a3322", color: "#f2cf8a" }}>
-          {item.chip}
-        </span>
         <span className="font-mono text-xs" style={{ color: "var(--muted)" }}>
           {item.project} #{item.number}
         </span>
         <div className="flex gap-1.5">
-          {item.kind === "gate" ? (
+          {item.action === "yesno" ? (
             <>
               <button className={BTN} style={primary} disabled={busy} onClick={() => act(post("approve"))}>
                 <Svg d={ICON.yes} />Да
@@ -88,18 +87,14 @@ export function TodayRow({ item }: { item: TodayItem }) {
                 <Svg d={ICON.no} />Нет
               </button>
             </>
+          ) : item.action === "paste" ? (
+            <button className={BTN} style={primary} disabled={busy} onClick={() => setReplying((v) => !v)}>
+              <Svg d={ICON.paste} />Вставить
+            </button>
           ) : (
-            <>
-              <button className={BTN} style={primary} disabled={busy} onClick={() => setReplying((v) => !v)}>
-                <Svg d={ICON.reply} />Ответить
-              </button>
-              <button className={BTN} style={ghost} disabled={busy} onClick={() => act(post("approve"))} title="Вернуть в работу без ответа">
-                <Svg d={ICON.retry} />Ещё попытка
-              </button>
-              <button className={BTN} style={ghost} disabled={busy} onClick={() => act(post("close"))}>
-                <Svg d={ICON.no} />Закрыть
-              </button>
-            </>
+            <a href={`/tasks/${item.id}`} className={BTN} style={ghost}>
+              <Svg d={ICON.open} />Открыть
+            </a>
           )}
         </div>
       </div>

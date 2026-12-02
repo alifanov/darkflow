@@ -11,6 +11,33 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.63.0] — 2026-12-02
+
+### Web UI: screens brought in line with the approved board — run `/darkflow:self-update`
+- **Задача** — rebuilt: status / gate / review chips, the amber «Нужно от тебя» box with an
+  answer field (sends a comment and returns the task to work) or Да / Нет for a gate, История,
+  Комментарии with a comment box.
+- **Проект → Задачи** — 4 tiles, tasks grouped Ждут тебя / Предложено / Одобрено / В работе as
+  short rows with one chip, «Дальше по расписанию» in a side column; the «Запуски» tab is gone
+  (runs live in «Активность»). **Рутины** — on/off checkbox in each row.
+- **Настройки** — cards: Проект, Как агенты работают, Деньги (Google Ads checkbox switches
+  `ads-review`), Мониторинг (last check + «Проверить сейчас»), Правила для агентов, Остановить
+  или удалить; one «Сохранить» instead of auto-save.
+- **Почта** — «ящик подключён» bar, 3 tiles, letters as rows. **Письмо** — HTML bodies render as
+  plain text instead of raw tags.
+- **Сегодня** — short questions (the routine's `ask`, else the title), one action per case:
+  Да / Нет, Вставить, Открыть (failed review).
+- **Неделя** — date range, «вердикт просрочен» tile, short bet names with ждёт тебя / ревью ×N /
+  просрочено flags, «Оставить / Откатить» for tuning, «не знает свою выручку → Подключить».
+- **Автопилот** — one project at a time, − / + weekly cap with «занято N из M», journal with
+  dates and a revert icon.
+- **Разбор цикла** — last / next retro date, tiles выкачено · заработано · прошли ревью · откатов,
+  per-project result cards, «Что повторялось ×N», rule changes with their state.
+- **Активность / рутина** — run summaries in Russian; a routine's page lists real work only.
+
+### Workflow
+- `hypotheses.json` items get an optional `name` (2–4 words) for the Week board.
+
 ## [4.62.0] — 2026-12-02
 
 ### Web UI redesign, phase 6: «Автопилот» and cleanup — run `/darkflow:self-update`

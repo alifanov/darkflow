@@ -130,3 +130,41 @@ export function effectiveRoutines(
     };
   });
 }
+
+// The modules a project keeps after `name` is switched on/off: a module stays active while any
+// of its routines is enabled. Sent with every routine toggle so `modules` never drifts.
+export function modulesWith(routines: { name: string; enabled: boolean }[], name: string, enabled: boolean): string[] {
+  const mods = new Set<string>();
+  for (const r of routines) {
+    const def = ALL_ROUTINES.find((d) => d.name === r.name);
+    if (def?.module && (r.name === name ? enabled : r.enabled)) mods.add(def.module);
+  }
+  return [...mods];
+}
+
+// A run's log summary in owner words. The worker writes English one-liners; the common shapes get
+// a Russian phrase, anything else passes through unchanged.
+// ponytail: regex table over known worker strings; extend it when a new summary shape shows up.
+const SUMMARY_RU: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/exit:\s*(\d+)/, (m) => `Упал с ошибкой (код ${m[1]})`],
+  [/^ran observability-check — ok/, () => "Проверил ошибки и нагрузку"],
+  [/^ran uptime-check — ok|^uptime ok/, () => "Сайт отвечает"],
+  [/^ran [\w-]+ — ok/, () => "Прогон завершён"],
+  [/^ci ok/, () => "CI зелёный"],
+  [/^skipped [\w-]+ — no approved tasks/, () => "Нечего брать: одобренных задач нет"],
+  [/^verify-task — no in-review tasks/, () => "Нечего проверять"],
+  [/^verify-task — #(\d+): pass → merged/, (m) => `Ревью #${m[1]} прошло — смержено`],
+  [/^verify-task — #(\d+): fail .*→ approved/, (m) => `Ревью #${m[1]} не прошло — агент переделает`],
+  [/^verify-task — #(\d+): .*→ needs-human/, (m) => `Ревью #${m[1]} не прошло — нужен ты`],
+  [/^reviewed #(\d+)/, (m) => `Проверил #${m[1]}`],
+  [/^no new mail/, () => "Новых писем нет"],
+  [/^sent (\d+) repl\w*\(?\w*\)?, (\d+) new email/, (m) => `Ответов отправлено: ${m[1]}, новых писем: ${m[2]}`],
+  [/^nothing to clean up/, () => "Убирать нечего"],
+];
+export function summaryRu(summary: string): string {
+  for (const [re, fn] of SUMMARY_RU) {
+    const m = summary.match(re);
+    if (m) return fn(m);
+  }
+  return summary;
+}

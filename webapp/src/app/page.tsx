@@ -2,7 +2,6 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { GATES, isGate } from "@/lib/gates";
 import { TodayRow, type TodayItem } from "@/components/TodayRow";
-import type { IssueComment } from "@/components/IssueTableRow";
 
 export const dynamic = "force-dynamic";
 
@@ -16,24 +15,19 @@ const GATE_ICON: Record<string, string> = {
   none: "M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V15M12 18h.01",
 };
 const STUCK_ICON = "M15 7a4 4 0 1 1-3.9 5H3v4h3v-2h2v2h3.1A4 4 0 0 1 15 7z";
+const REVIEW_ICON = "M18 6L6 18M6 6l12 12";
 
-// The question the owner sees: the routine's own one-liner, else what the agent last said,
-// else the title. Agents always comment before parking a task, so the fallback is rarely blank.
-function questionOf(t: { ask: string | null; title: string; comments: unknown }): string {
-  if (t.ask) return t.ask;
-  const last = ((t.comments as IssueComment[] | null) ?? []).at(-1)?.body ?? "";
-  const line = last
-    .split("\n")
-    .map((l) => l.replace(/[*`#>]/g, "").trim())
-    .find(Boolean);
-  if (!line) return t.title;
-  return line.length > 160 ? `${line.slice(0, 157)}…` : line;
+// The question the owner sees: the routine's one-liner when it set one, else the task title.
+// The agent's last comment is long and often English — it lives on the task page.
+function questionOf(t: { ask: string | null; title: string; verifyFails: number }): string {
+  const q = t.ask ?? t.title;
+  return q.length > 110 ? `${q.slice(0, 107)}…` : q;
 }
 
 export default async function TodayPage() {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000);
   const active = { project: { active: true } };
-  const select = { id: true, number: true, title: true, ask: true, gate: true, comments: true, project: { select: { name: true, repoUrl: true } } };
+  const select = { id: true, number: true, title: true, ask: true, gate: true, verifyFails: true, project: { select: { name: true, repoUrl: true } } };
 
   const [gates, stuck, held, shipped, pausedWaiting] = await Promise.all([
     prisma.issue.findMany({ where: { ...active, status: "proposed", heldReason: null }, select, orderBy: { number: "desc" } }),
@@ -49,9 +43,11 @@ export default async function TodayPage() {
     repoUrl: t.project.repoUrl,
     project: t.project.name,
     kind,
-    question: kind === "gate" ? (t.ask ?? t.title) : questionOf(t),
-    chip: kind === "stuck" ? "агент застрял" : isGate(t.gate) ? GATES[t.gate] : "решение",
-    icon: kind === "stuck" ? STUCK_ICON : GATE_ICON[t.gate ?? "none"] ?? GATE_ICON.none,
+    question: questionOf(t),
+    label: kind === "gate" ? (isGate(t.gate) ? GATES[t.gate] : "Решение") : t.verifyFails >= 2 ? "Ревью не прошло" : "Агенту нужно от тебя",
+    // A failed review needs reading the PR, not typing; everything else stuck needs an answer.
+    action: kind === "gate" ? "yesno" : t.verifyFails >= 2 ? "open" : "paste",
+    icon: kind === "gate" ? (GATE_ICON[t.gate ?? "none"] ?? GATE_ICON.none) : t.verifyFails >= 2 ? REVIEW_ICON : STUCK_ICON,
   });
 
   const tiles = [
@@ -62,8 +58,6 @@ export default async function TodayPage() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-8">
-      <h1 className="text-[32px] font-bold tracking-tight">Сегодня</h1>
-
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {tiles.map((t) => (
           <div key={t.label} className="flex flex-col gap-2.5 rounded-2xl p-5" style={{ background: t.bg }}>

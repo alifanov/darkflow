@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { IssueComment } from "@/components/IssueTableRow";
+import type { IssueComment } from "@/lib/task-status";
 import { parseTaskNumber } from "@/lib/task-number";
 
 export const dynamic = "force-dynamic";

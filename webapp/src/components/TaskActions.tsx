@@ -1,0 +1,174 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+type Props = { id: string; number: number; repoUrl: string };
+
+const BTN = "flex cursor-pointer items-center gap-2 rounded-[9px] px-4 py-2.5 text-[15px] disabled:opacity-50";
+const PRIMARY = { background: "var(--yellow)", color: "#1a1408", fontWeight: 600 };
+const GHOST = { border: "1px solid #535c69", color: "#dfe4ea" };
+const ICON = {
+  send: "M4 12l16-8-6 16-3-7z",
+  term: "M4 17l6-5-6-5M12 19h8",
+  x: "M6 6l12 12M18 6L6 18",
+  yes: "M5 12l5 5 9-10",
+};
+const Svg = ({ d }: { d: string }) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
+function useAct() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const act = async (...steps: (() => Promise<Response>)[]) => {
+    setBusy(true);
+    setError("");
+    try {
+      for (const step of steps) {
+        const r = await step();
+        if (!r.ok) throw new Error((await r.text()) || r.statusText);
+      }
+      router.refresh();
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, error, act };
+}
+
+const post = (id: string, action: string) => () => fetch(`/api/issues/${id}/${action}`, { method: "POST" });
+const comment = (p: Props, text: string) => () =>
+  fetch(`/api/tasks/${p.number}/comment?repoUrl=${encodeURIComponent(p.repoUrl)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body: text.trim(), author: "owner" }),
+  });
+
+// The amber «Нужно от тебя» box: a stuck agent (answer → back to work) or a gate (yes / no).
+export function NeedsYou({ kind, ask, ...p }: Props & { kind: "stuck" | "gate"; ask: string }) {
+  const { busy, error, act } = useAct();
+  const [text, setText] = useState("");
+  return (
+    <section className="flex flex-col gap-3.5 rounded-[14px] p-[22px]" style={{ background: "#3a3322", border: "1px solid #6b582b" }}>
+      <h2 className="text-lg font-bold" style={{ color: "#f2cf8a" }}>
+        {kind === "gate" ? "Нужно твоё решение" : "Нужно от тебя"}
+      </h2>
+      <p className="whitespace-pre-line leading-relaxed">{ask}</p>
+      {kind === "stuck" && (
+        <>
+          <label htmlFor={`ans-${p.id}`} className="sr-only">
+            Ответ агенту
+          </label>
+          <textarea
+            id={`ans-${p.id}`}
+            rows={3}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Вставь сюда: данные, решение, доступ"
+            className="rounded-[10px] p-3 font-mono text-sm"
+            style={{ background: "var(--bg)", border: "1px solid #6b582b", color: "var(--text)", resize: "vertical" }}
+          />
+        </>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {kind === "stuck" ? (
+          <>
+            <button className={BTN} style={PRIMARY} disabled={busy || !text.trim()} onClick={() => act(comment(p, text), post(p.id, "approve"))}>
+              <Svg d={ICON.send} />
+              Отправить агенту
+            </button>
+            <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "approve"))} title="Вернуть в работу без ответа">
+              <Svg d={ICON.yes} />
+              Ещё попытка
+            </button>
+            <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "launch"))} title="Открыть workspace в cmux с Claude">
+              <Svg d={ICON.term} />
+              Открыть в cmux
+            </button>
+          </>
+        ) : (
+          <>
+            <button className={BTN} style={PRIMARY} disabled={busy} onClick={() => act(post(p.id, "approve"))}>
+              <Svg d={ICON.yes} />
+              Да
+            </button>
+            <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "reject"))}>
+              <Svg d={ICON.x} />
+              Нет
+            </button>
+          </>
+        )}
+        <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "close"))}>
+          <Svg d={ICON.x} />
+          Закрыть
+        </button>
+      </div>
+      {error && (
+        <p className="text-sm" style={{ color: "var(--red)" }}>
+          Не получилось: {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// Quiet actions for a task that is not waiting on the owner.
+export function TaskMenu({ id, closed }: { id: string; closed: boolean }) {
+  const { busy, error, act } = useAct();
+  if (closed) return null;
+  const small = "cursor-pointer rounded-lg px-3 py-1.5 text-sm disabled:opacity-50";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button className={small} style={GHOST} disabled={busy} onClick={() => act(post(id, "launch"))}>
+        Открыть в cmux
+      </button>
+      <button className={small} style={{ color: "var(--muted)" }} disabled={busy} onClick={() => act(post(id, "close"))}>
+        Закрыть
+      </button>
+      {error && (
+        <span className="text-sm" style={{ color: "var(--red)" }}>
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function CommentBox(p: Props) {
+  const { busy, act } = useAct();
+  const [text, setText] = useState("");
+  return (
+    <div className="flex items-end gap-2.5">
+      <label htmlFor={`c-${p.id}`} className="sr-only">
+        Новый комментарий
+      </label>
+      <textarea
+        id={`c-${p.id}`}
+        rows={2}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Написать комментарий"
+        className="flex-1 rounded-[10px] p-3 text-[15px]"
+        style={{ background: "var(--surface)", border: "1px solid #535c69", color: "var(--text)", resize: "vertical" }}
+      />
+      <button
+        type="button"
+        aria-label="Отправить комментарий"
+        disabled={busy || !text.trim()}
+        onClick={async () => (await act(comment(p, text))) && setText("")}
+        className="grid h-11 w-11 cursor-pointer place-items-center rounded-[10px] disabled:opacity-50"
+        style={{ background: "var(--surface-2)", border: "1px solid #535c69", color: "var(--text)" }}
+      >
+        <Svg d={ICON.send} />
+      </button>
+    </div>
+  );
+}
