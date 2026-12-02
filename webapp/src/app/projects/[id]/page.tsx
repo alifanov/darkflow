@@ -14,23 +14,25 @@ import { MailboxSyncButton } from "@/components/MailboxSyncButton";
 import { readMailboxEnv, isMailboxConfigured } from "@/lib/mailbox-config";
 import { STATUS_COLORS, STATUS_TEXT } from "@/lib/status-colors";
 import { formatUsd } from "@/lib/money";
+import { nextRun, untilRu } from "@/lib/cron-next";
+import { ALL_ROUTINES, KNOWN_ROUTINE_NAMES } from "@/lib/routines";
 
 export const dynamic = "force-dynamic";
 
 const CARDS: { key: string; label: string; statuses: string[] }[] = [
-  { key: "proposed", label: "Needs approval", statuses: ["proposed"] },
-  { key: "approved", label: "Approved", statuses: ["approved"] },
-  { key: "in-progress", label: "In progress", statuses: ["in-progress"] },
-  { key: "in-review", label: "In review", statuses: ["in-review"] },
-  { key: "needs-human", label: "Needs Human", statuses: ["needs-human"] },
+  { key: "needs-human", label: "Ждут тебя", statuses: ["needs-human"] },
+  { key: "proposed", label: "Предложено", statuses: ["proposed"] },
+  { key: "approved", label: "Одобрено", statuses: ["approved"] },
+  { key: "in-progress", label: "В работе", statuses: ["in-progress"] },
+  { key: "in-review", label: "На ревью", statuses: ["in-review"] },
 ];
 
 const TABS: { key: "issues" | "logs" | "routines" | "mailbox" | "settings"; label: string }[] = [
-  { key: "issues", label: "Issues" },
-  { key: "logs", label: "Logs" },
-  { key: "routines", label: "Routines" },
-  { key: "mailbox", label: "Mailbox" },
-  { key: "settings", label: "Settings" },
+  { key: "issues", label: "Задачи" },
+  { key: "routines", label: "Рутины" },
+  { key: "logs", label: "Запуски" },
+  { key: "mailbox", label: "Почта" },
+  { key: "settings", label: "Настройки" },
 ];
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -137,37 +139,19 @@ export default async function ProjectPage({
   const displayed = selectedCard
     ? sortedIssues.filter((i) => selectedCard.statuses.includes(i.status))
     : sortedIssues;
-  const headingLabel = selectedCard?.label ?? "All issues";
-
-  const now = Date.now();
-  // Worker heartbeats every 30 s; 75 s tolerates one missed beat before flipping offline.
-  const ALIVE_MS = 75 * 1000;
-  const ws = project.workerStatus;
-  const workerAlive = ws && now - new Date(ws.updatedAt).getTime() < ALIVE_MS;
+  const headingLabel = selectedCard?.label ?? "Все задачи";
 
   return (
     <div>
-      <div className="mb-6">
+      <div className="mb-6 flex flex-col gap-3">
         <Link href="/projects" className="text-sm" style={{ color: "var(--muted)" }}>
-          ← Projects
+          ← Проекты
         </Link>
-        <div className="flex items-start justify-between gap-4 mt-2">
-          <div>
-            <h1 className="text-2xl font-bold" style={{ color: "var(--text)" }}>
-              {project.name}
-            </h1>
-            <a
-              href={project.repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm"
-              style={{ color: "var(--accent)" }}
-            >
-              {project.repoUrl}
-            </a>
-            {project.domain && (
-              <div className="text-sm mt-1" style={{ color: "var(--muted)" }}>
-                Domain:{" "}
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+          <div className="flex flex-col gap-1.5">
+            <h1 className="text-[32px] font-bold tracking-tight">{project.name}</h1>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm" style={{ color: "var(--muted)" }}>
+              {project.domain && (
                 <a
                   href={project.domain.startsWith("http") ? project.domain : `https://${project.domain}`}
                   target="_blank"
@@ -177,57 +161,40 @@ export default async function ProjectPage({
                 >
                   {project.domain.replace(/^https?:\/\//, "")}
                 </a>
-              </div>
-            )}
-            <div className="text-sm mt-1" style={{ color: "var(--muted)" }}>
-              Main branch:{" "}
-              <span className="font-mono" style={{ color: "var(--text)" }}>
-                {project.branch}
+              )}
+              <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>
+                GitHub
+              </a>
+              <span>
+                ветка <span className="font-mono" style={{ color: "var(--text)" }}>{project.branch}</span>
+              </span>
+              {project.lastSyncedAt && (
+                <span>
+                  обновлено <LocalTime date={project.lastSyncedAt} />
+                </span>
+              )}
+            </div>
+          </div>
+          {snap && (
+            <div className="flex items-baseline gap-2.5 font-mono text-sm" title="За 7 дней. Подписка на агентов не входит.">
+              <span>
+                <span style={{ color: "var(--muted)" }}>выручка </span>
+                {snap.revenue7d == null ? "?" : formatUsd(snap.revenue7d)}
+              </span>
+              <span style={{ color: "var(--muted)" }}>−</span>
+              <span>
+                <span style={{ color: "var(--muted)" }}>маркетинг </span>
+                {formatUsd((snap.adsSpend7d ?? 0) + (snap.otherSpend7d ?? 0))}
+              </span>
+              <span style={{ color: "var(--muted)" }}>=</span>
+              <span
+                className="font-semibold"
+                style={{ color: snap.profit7d == null ? "var(--yellow)" : snap.profit7d < 0 ? "var(--red)" : snap.profit7d > 0 ? "var(--green)" : "var(--text)" }}
+              >
+                {snap.profit7d == null ? "нет выручки" : formatUsd(snap.profit7d)}
               </span>
             </div>
-            {project.lastSyncedAt && (
-              <div className="text-sm mt-1" style={{ color: "var(--muted)" }}>
-                Last synced <LocalTime date={project.lastSyncedAt} />
-              </div>
-            )}
-            {snap && (
-              <div className="text-sm mt-1" style={{ color: "var(--muted)" }}>
-                Profit 7d:{" "}
-                <span
-                  className="font-mono font-semibold"
-                  style={{ color: snap.profit7d == null ? "var(--muted)" : snap.profit7d < 0 ? "var(--red)" : "var(--green)" }}
-                >
-                  {formatUsd(snap.profit7d)}
-                </span>
-                <span className="text-xs">
-                  {" "}= revenue {formatUsd(snap.revenue7d)} − ads {formatUsd(snap.adsSpend7d ?? 0)} − one-off{" "}
-                  {formatUsd(snap.otherSpend7d ?? 0)} − fixed {formatUsd(snap.fixedCosts7d ?? 0)}
-                  {snap.costUsd7d != null && <> · tokens {formatUsd(snap.costUsd7d)} (not counted)</>}
-                  {snap.revenue7d == null && <> · no revenue hook (.darkflow.d/revenue.sh)</>}
-                </span>
-              </div>
-            )}
-            {workerAlive && ws.status === "running" && (
-              <div className="flex items-center gap-1.5 text-sm mt-1" style={{ color: "var(--green)" }}>
-                <span
-                  className="worker-dot-running"
-                  style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--green)", display: "inline-block", flexShrink: 0 }}
-                />
-                Worker running: {ws.routine ?? "routine"}
-              </div>
-            )}
-            {workerAlive && ws.status === "idle" && (
-              <div className="flex items-center gap-1.5 text-sm mt-1" style={{ color: "var(--green)" }}>
-                <span
-                  style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--green)", display: "inline-block", flexShrink: 0, opacity: 0.55 }}
-                />
-                Worker online
-              </div>
-            )}
-          </div>
-          <div className="shrink-0 mt-1">
-            <DeleteProjectButton projectId={project.id} projectName={project.name} />
-          </div>
+          )}
         </div>
       </div>
 
@@ -253,14 +220,17 @@ export default async function ProjectPage({
       </div>
 
       {activeTab === "issues" && (
-        <IssuesTab
-          projectId={project.id}
-          issues={sortedIssues}
-          selectedKey={selectedCard?.key ?? null}
-          displayed={displayed}
-          headingLabel={headingLabel}
-          minPriority={project.minPriority}
-        />
+        <div className="flex flex-col gap-6">
+          <UpcomingRuns projectId={project.id} configs={project.routineConfigs} />
+          <IssuesTab
+            projectId={project.id}
+            issues={sortedIssues}
+            selectedKey={selectedCard?.key ?? null}
+            displayed={displayed}
+            headingLabel={headingLabel}
+            minPriority={project.minPriority}
+          />
+        </div>
       )}
 
       {activeTab === "logs" && <RoutineLogsList logs={project.routineLogs} />}
@@ -316,7 +286,67 @@ export default async function ProjectPage({
           />
         </div>
       )}
+
+      {activeTab === "settings" && (
+        <div className="mt-8 flex flex-wrap items-center gap-3 rounded-2xl px-5 py-4" style={{ border: "1px solid #593430" }}>
+          <DeleteProjectButton projectId={project.id} projectName={project.name} />
+          <span className="text-sm" style={{ color: "var(--muted)" }}>
+            Удаляет проект из Dark Flow вместе с задачами и логами. Репозиторий и сайт не трогает. Отменить нельзя.
+          </span>
+        </div>
+      )}
     </div>
+  );
+}
+
+// «Дальше по расписанию»: the next few enabled routines by their next run. A row without its
+// own cron runs on the catalog default — the same fallback the worker's by-repo config uses.
+const WEEKDAY = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+function whenRu(d: Date, now = new Date()): string {
+  const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days === 0) return hm;
+  if (days === 1) return `завтра ${hm}`;
+  if (days < 7) return `${WEEKDAY[d.getDay()]} ${hm}`;
+  return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+}
+
+function UpcomingRuns({ projectId, configs }: { projectId: string; configs: { name: string; cron: string | null; enabled: boolean }[] }) {
+  const defaults = new Map(ALL_ROUTINES.map((r) => [r.name, r.defaultCron]));
+  const upcoming = configs
+    .filter((c) => c.enabled && KNOWN_ROUTINE_NAMES.has(c.name))
+    .map((c) => ({ name: c.name, at: nextRun(c.cron || defaults.get(c.name) || "") }))
+    .filter((r): r is { name: string; at: Date } => r.at !== null)
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+    .slice(0, 6);
+  const enabled = configs.filter((c) => c.enabled).length;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl p-5" style={{ background: "var(--surface)" }}>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>
+          <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--accent)" }} />
+          Дальше по расписанию
+        </h2>
+        <Link href={`/projects/${projectId}?tab=routines`} className="ml-auto text-sm" style={{ color: "var(--accent)" }}>
+          Все рутины · включено {enabled}
+        </Link>
+      </div>
+      {upcoming.length === 0 && <span className="text-sm" style={{ color: "var(--muted)" }}>Включённых рутин нет.</span>}
+      <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+        {upcoming.map((r) => (
+          <div key={r.name} className="flex items-start justify-between gap-3 py-2.5" style={{ borderBottom: "1px solid var(--border)" }}>
+            <span className="min-w-0 truncate font-mono text-sm">{r.name}</span>
+            <span className="flex flex-col items-end gap-0.5 whitespace-nowrap">
+              <span className="font-mono text-sm">{whenRu(r.at)}</span>
+              <span className="text-xs" style={{ color: "var(--muted)" }}>
+                {untilRu(r.at)}
+              </span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

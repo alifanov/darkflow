@@ -11,6 +11,21 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.58.0] — 2026-12-02
+
+### Web UI redesign, phase 4a: projects
+- **Web UI** — `/projects`: active projects as cards with «выручка − маркетинг = прибыль» for the
+  last 7 days and a profit badge (в плюсе / в минусе / в ноль / нет выручки), the waiting count;
+  paused projects as tiles; GitHub token at the bottom. Agent spend is no longer shown there
+  (subscription). The old table, filter chips and the issues chart are removed
+  (`ProjectRow`, `ProjectFilterLinks`, `IssuesActivityChart`).
+- **Web UI** — project page: Russian header (domain, GitHub, branch, money line) and tabs
+  (Задачи · Рутины · Запуски · Почта · Настройки); «Дальше по расписанию» on the tasks tab — the
+  next enabled routines with time and «через N мин»; «Удалить проект» moved to the settings tab
+  with its consequences spelled out.
+- **lib** — `cron-next.ts`: next run of a cron expression + Russian «через …»; self-check in
+  `webapp/scripts/cron-next.check.mjs` (`node webapp/scripts/cron-next.check.mjs`).
+
 ## [4.57.0] — 2026-12-02
 
 ### Web UI redesign, phase 3: Activity
