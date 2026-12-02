@@ -1,17 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+// Optional body {action: "reply" | "fix"}: approve and set what the worker does with an
+// email-born task in one click (same as `df task set-action <n> <action>` + approve).
+const ACTIONS = new Set(["reply", "fix"]);
+
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
+    const body = await req.json().catch(() => ({}));
+    const action = typeof body?.action === "string" && ACTIONS.has(body.action) ? body.action : undefined;
     const result = await prisma.issue.updateMany({
       where: { id },
       // Approving overwrites needs-human — it is a status value now, so the
       // two can no longer disagree.
-      data: { status: "approved" },
+      data: { status: "approved", ...(action && { action }) },
     });
     if (result.count === 0) {
       return NextResponse.json({ error: "Issue not found" }, { status: 404 });

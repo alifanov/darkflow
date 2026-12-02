@@ -19,7 +19,7 @@ export function ApproveIssueButton({ issueId }: { issueId: string }) {
       }
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : "Неизвестная ошибка");
     } finally {
       setLoading(false);
     }
@@ -38,7 +38,7 @@ export function ApproveIssueButton({ issueId }: { issueId: string }) {
         className="cursor-pointer rounded px-3 py-1 text-sm font-medium transition-opacity disabled:opacity-50"
         style={{ background: "#1a3a1a", color: "var(--green)", border: "1px solid #2d5a2d" }}
       >
-        {loading ? "…" : "Approve"}
+        {loading ? "…" : "Одобрить"}
       </button>
     </div>
   );

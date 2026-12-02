@@ -77,13 +77,13 @@ export function RoutineLogsTable({ logs }: { logs: RoutineLogItem[] }) {
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)" }}>
-            <SortHeader label="Time" onClick={() => toggleSort("time")} suffix={arrow("time")} />
-            {showProject && <Header label="Project" />}
-            <Header label="Routine" />
-            <Header label="Summary" />
-            <SortHeader label="Status" onClick={() => toggleSort("status")} suffix={arrow("status")} />
-            <Header label="Tokens" align="left" />
-            <Header label="Cost" align="left" />
+            <SortHeader label="Время" onClick={() => toggleSort("time")} suffix={arrow("time")} />
+            {showProject && <Header label="Проект" />}
+            <Header label="Рутина" />
+            <Header label="Итог" />
+            <SortHeader label="Статус" onClick={() => toggleSort("status")} suffix={arrow("status")} />
+            <Header label="Токены" align="left" />
+            <Header label="Стоимость" align="left" />
             <Header label="" />
           </tr>
         </thead>

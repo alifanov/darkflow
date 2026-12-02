@@ -22,7 +22,7 @@ export function MailboxSyncButton({ projectId }: { projectId: string }) {
       }
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : "Неизвестная ошибка");
     } finally {
       setLoading(false);
     }
@@ -42,7 +42,7 @@ export function MailboxSyncButton({ projectId }: { projectId: string }) {
         className="cursor-pointer rounded px-3 py-1 text-sm font-medium transition-opacity disabled:opacity-50 whitespace-nowrap"
         style={{ background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)" }}
       >
-        {loading ? "Syncing…" : "Sync"}
+        {loading ? "Забираю…" : "Забрать почту"}
       </button>
     </div>
   );

@@ -47,6 +47,7 @@ interface SettingsPatchBody {
   modules?: string[];
   maxConcurrent?: number;
   fixedCostsMonthly?: number | null;
+  revenueManualMonthly?: number | null;
   autoApproveWeekly?: number;
   obsTool?: string | null;
   obsUrl?: string | null;
@@ -90,6 +91,10 @@ export async function PATCH(
         ...(body.maxConcurrent !== undefined && { maxConcurrent: body.maxConcurrent }),
         ...(Number.isInteger(body.autoApproveWeekly) && (body.autoApproveWeekly as number) >= 0 && {
           autoApproveWeekly: body.autoApproveWeekly,
+        }),
+        ...(body.revenueManualMonthly !== undefined && {
+          revenueManualMonthly:
+            typeof body.revenueManualMonthly === "number" && body.revenueManualMonthly >= 0 ? body.revenueManualMonthly : null,
         }),
         ...(body.fixedCostsMonthly !== undefined && {
           fixedCostsMonthly:

@@ -141,7 +141,9 @@ export async function POST(req: NextRequest) {
 
   if (body.analytics) {
     const a = body.analytics;
-    const revenue7d = num(a.revenue7d);
+    // Owner-typed revenue replaces the worker's Polar number (either/or).
+    const revenue7d =
+      project.revenueManualMonthly != null ? round2((project.revenueManualMonthly * 7) / 30) : num(a.revenue7d);
     const adsSpend7d = num(a.adsSpend7d);
     const otherSpend7d = num(a.otherSpend7d);
     const fixedCosts7d =

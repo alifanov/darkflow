@@ -4,3 +4,14 @@ export type TaskStatus = (typeof TASK_STATUSES)[number];
 export function isTaskStatus(value: string): value is TaskStatus {
   return (TASK_STATUSES as readonly string[]).includes(value);
 }
+
+// Russian labels for the Web UI; the stored values stay the English keys above.
+export const STATUS_LABEL_RU: Record<string, string> = {
+  proposed: "предложена",
+  approved: "одобрена",
+  "in-progress": "в работе",
+  "in-review": "на ревью",
+  "needs-human": "ждёт тебя",
+  closed: "закрыта",
+};
+export const PRIORITY_LABEL_RU: Record<string, string> = { critical: "критично", high: "высокий", medium: "средний", low: "низкий" };

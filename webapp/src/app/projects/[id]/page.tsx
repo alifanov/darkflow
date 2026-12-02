@@ -265,6 +265,7 @@ export default async function ProjectPage({
             minPriority: project.minPriority,
             maxConcurrent: project.maxConcurrent,
             fixedCostsMonthly: project.fixedCostsMonthly ?? null,
+            revenueManualMonthly: project.revenueManualMonthly ?? null,
             autoApproveWeekly: project.autoApproveWeekly,
             obsTool: project.obsTool ?? null,
             obsUrl: project.obsUrl ?? null,
@@ -478,7 +479,7 @@ function IssuesTab({
           </h2>
           {displayed.length > 0 ? (
             <TableContainer>
-              <TableHead cols={["#", "Title", "Priority", "Status", "Actions"]} />
+              <TableHead cols={["#", "Задача", "Приоритет", "Статус", "Действия"]} />
               <tbody>
                 {displayed.map((issue) => {
                   // Close + Fix in cmux are always available; Approve only makes
@@ -500,13 +501,13 @@ function IssuesTab({
               </tbody>
             </TableContainer>
           ) : (
-            <p style={{ color: "var(--muted)" }}>No issues in this category.</p>
+            <p style={{ color: "var(--muted)" }}>В этой категории задач нет.</p>
           )}
         </section>
       )}
 
       {issues.length === 0 && (
-        <p style={{ color: "var(--muted)" }}>No issues synced yet.</p>
+        <p style={{ color: "var(--muted)" }}>Задач пока нет.</p>
       )}
     </>
   );
@@ -519,7 +520,7 @@ function RoutineLogsList({
   logs: { id: string; routine: string; summary: string; output: string | null; costUsd: number | null; totalTokens: number | null; timestamp: Date }[];
 }) {
   if (logs.length === 0) {
-    return <p style={{ color: "var(--muted)" }}>No logs yet.</p>;
+    return <p style={{ color: "var(--muted)" }}>Запусков пока не было.</p>;
   }
   return (
     <section>
@@ -559,19 +560,19 @@ function MailboxTab({
     return (
       <section>
         <h2 className="text-lg font-semibold mb-3" style={{ color: "var(--text)" }}>
-          Mailbox
+          Почта
         </h2>
         <div className="rounded-lg border p-6" style={{ borderColor: "var(--border)", background: "var(--surface)" }}>
           <p className="mb-2" style={{ color: "var(--text)" }}>
-            This project&apos;s mailbox isn&apos;t configured yet.
+            Почта этого проекта ещё не подключена.
           </p>
           <ol className="list-decimal pl-5 text-sm space-y-1" style={{ color: "var(--muted)" }}>
-            <li>Set the project&apos;s <span className="font-mono">Local path</span> in the Settings tab.</li>
+            <li>Укажи <span className="font-mono">Local path</span> проекта во вкладке «Настройки».</li>
             <li>
-              Add <span className="font-mono">MAILBOX_IMAP_HOST / PORT / USER / PASSWORD</span> to{" "}
+              Добавь <span className="font-mono">MAILBOX_IMAP_HOST / PORT / USER / PASSWORD</span> в{" "}
               <span className="font-mono">&lt;localPath&gt;/.env</span>.
             </li>
-            <li>Come back and hit <span className="font-mono">Sync</span>.</li>
+            <li>Вернись сюда и нажми «Забрать почту».</li>
           </ol>
         </div>
       </section>
@@ -586,7 +587,7 @@ function MailboxTab({
     <section>
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-lg font-semibold" style={{ color: "var(--text)" }}>
-          Mailbox ({total})
+          Почта ({total})
         </h2>
         <MailboxSyncButton projectId={projectId} />
       </div>
@@ -594,14 +595,14 @@ function MailboxTab({
       {emails.length > 0 ? (
         <>
           <TableContainer>
-            <TableHead cols={["Time", "From", "Subject", ""]} />
+            <TableHead cols={["Когда", "От кого", "Тема", ""]} />
             <tbody>
               {emails.map((e) => (
                 <MailboxRow
                   key={e.id}
+                  href={`/projects/${projectId}/mail/${e.id}`}
                   fromAddr={e.fromAddr}
                   subject={e.subject}
-                  body={e.body}
                   seen={e.seen}
                   sentAt={e.sentAt ? e.sentAt.toISOString() : null}
                 />
@@ -613,27 +614,27 @@ function MailboxTab({
             <div className="flex items-center justify-between mt-4 text-sm">
               {hasPrev ? (
                 <Link href={`/projects/${projectId}?tab=mailbox&page=${page - 1}`} style={{ color: "var(--accent)" }}>
-                  ← Newer
+                  ← Новее
                 </Link>
               ) : (
-                <span style={{ color: "var(--muted)" }}>← Newer</span>
+                <span style={{ color: "var(--muted)" }}>← Новее</span>
               )}
               <span style={{ color: "var(--muted)" }}>
-                Page {page} of {totalPages}
+                Страница {page} из {totalPages}
               </span>
               {hasNext ? (
                 <Link href={`/projects/${projectId}?tab=mailbox&page=${page + 1}`} style={{ color: "var(--accent)" }}>
-                  Older →
+                  Старше →
                 </Link>
               ) : (
-                <span style={{ color: "var(--muted)" }}>Older →</span>
+                <span style={{ color: "var(--muted)" }}>Старше →</span>
               )}
             </div>
           )}
         </>
       ) : (
         <p style={{ color: "var(--muted)" }}>
-          No emails synced yet. Hit <span className="font-mono">Sync</span> to fetch the latest from the mailbox.
+          Писем пока нет. Нажми «Забрать почту», чтобы получить свежие.
         </p>
       )}
     </section>

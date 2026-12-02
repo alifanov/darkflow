@@ -52,11 +52,11 @@ export default async function ApprovalsPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6" style={{ color: "var(--text)" }}>
-        Needs approval ({rows.length})
+        Предложено ({rows.length})
       </h1>
 
       {rows.length === 0 ? (
-        <p style={{ color: "var(--muted)" }}>Nothing waiting for approval in active projects.</p>
+        <p style={{ color: "var(--muted)" }}>В активных проектах нечего одобрять.</p>
       ) : (
         <IssueTable rows={rows} />
       )}
@@ -64,7 +64,7 @@ export default async function ApprovalsPage() {
       {pausedRows.length > 0 && (
         <details className="mt-8">
           <summary className="cursor-pointer text-sm" style={{ color: "var(--muted)" }}>
-            {pausedRows.length} more from paused projects — they won&apos;t run until the project is resumed
+            Ещё {pausedRows.length} — в проектах на паузе, не запустятся, пока проект выключен
           </summary>
           <div className="mt-4">
             <IssueTable rows={pausedRows} />
@@ -81,7 +81,7 @@ function IssueTable({ rows }: { rows: Row[] }) {
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)" }}>
-            {["Project", "#", "Title", "Priority", "Status", "Actions"].map((col) => (
+            {["Проект", "#", "Задача", "Приоритет", "Статус", "Действия"].map((col) => (
               <th
                 key={col}
                 className="py-2 px-4 text-xs font-medium uppercase tracking-wider text-left"

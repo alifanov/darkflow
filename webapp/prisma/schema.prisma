@@ -31,6 +31,9 @@ model Project {
   // Fixed monthly costs (hosting, paid tools, subscriptions) in USD. Feeds
   // AnalyticsSnapshot.fixedCosts7d = fixedCostsMonthly × 7 / 30. Null = 0.
   fixedCostsMonthly  Float?
+  // Revenue typed by the owner, $ / month. When set it REPLACES the worker's Polar figure
+  // (either/or, never summed): AnalyticsSnapshot.revenue7d = revenueManualMonthly × 7 / 30.
+  revenueManualMonthly Float?
   // Weekly cap on tasks a routine may create straight into `approved` (docs/auto-approve.md).
   // Incidents (priority critical) are not counted. Changed only by a human.
   autoApproveWeekly  Int       @default(5)

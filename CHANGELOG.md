@@ -11,6 +11,20 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.60.0] — 2026-12-02
+
+### Web UI redesign, phase 4c: email page, money & language settings, Russian tables
+- **Email page** `/projects/[id]/mail/[mailId]` — the letter, the agent's triage and reply draft,
+  and one-click «Отправить ответ» (only when a draft exists) / «Починить» / «Закрыть». The
+  approve endpoint takes an optional `{action: "reply" | "fix"}` — same as
+  `df task set-action` + approve. Mailbox rows link to it instead of expanding inline.
+- **Revenue either/or** — `Project.revenueManualMonthly` (additive migration). Set = it replaces
+  the worker's Polar figure in `/api/ingest` (`× 7 / 30`), never summed; empty = Polar.
+- **Settings form** in Russian; communication language as flag chips (stored values unchanged).
+- **Russian** task table, status/priority labels (`STATUS_LABEL_RU`, `PRIORITY_LABEL_RU`), action
+  buttons, routine-logs headers, mailbox tab, approvals page; relative time via
+  `Intl.RelativeTimeFormat("ru")`.
+
 ## [4.59.0] — 2026-12-02
 
 ### Web UI redesign, phase 4b: routines — restart the worker

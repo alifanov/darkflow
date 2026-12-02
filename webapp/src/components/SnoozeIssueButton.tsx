@@ -43,11 +43,11 @@ export function SnoozeIssueButton({ issueId, scheduledFor }: { issueId: string; 
           if (snoozed) setUntil(null);
           else inputRef.current?.showPicker?.();
         }}
-        title={snoozed ? `Snoozed until ${new Date(scheduledFor!).toLocaleDateString()} — click to clear` : "Snooze: don't pick up before a date"}
+        title={snoozed ? `Отложена до ${new Date(scheduledFor!).toLocaleDateString("ru-RU")} — нажми, чтобы вернуть` : "Отложить: не брать в работу до даты"}
         className="cursor-pointer rounded px-3 py-1 text-sm font-medium transition-opacity hover:opacity-80 whitespace-nowrap disabled:opacity-50"
         style={{ background: "#2a2a0a", color: "var(--yellow, #d29922)", border: "1px solid var(--border)" }}
       >
-        {snoozed ? "Unsnooze" : "Snooze"}
+        {snoozed ? "Вернуть" : "Отложить"}
       </button>
     </span>
   );

@@ -10,6 +10,7 @@ import { CloseIssueButton } from "@/components/CloseIssueButton";
 import { LaunchInCmuxButton } from "@/components/LaunchInCmuxButton";
 import { Markdown } from "@/components/Markdown";
 import { STATUS_COLORS, STATUS_TEXT } from "@/lib/status-colors";
+import { STATUS_LABEL_RU, PRIORITY_LABEL_RU } from "@/lib/task-status";
 
 export interface IssueComment {
   author?: string;
@@ -78,9 +79,9 @@ export function IssueTableRow({ issue, showApprove, showClose, showTaskLink, sho
               <button
                 type="button"
                 onClick={() => setOpen((o) => !o)}
-                aria-label={open ? "Collapse details" : "Expand details"}
+                aria-label={open ? "Свернуть" : "Развернуть"}
                 aria-expanded={open}
-                title={open ? "Hide details" : "Show body & comments"}
+                title={open ? "Скрыть" : "Показать описание и комментарии"}
                 className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-xs transition-colors"
                 style={{ color: "var(--muted)", border: "1px solid var(--border)", background: open ? "var(--surface)" : "transparent" }}
               >
@@ -88,7 +89,7 @@ export function IssueTableRow({ issue, showApprove, showClose, showTaskLink, sho
                 {comments.length > 0 && <span className="ml-1">{comments.length}💬</span>}
               </button>
             )}
-            <Link href={`/tasks/${issue.id}`} title="Open" className="cursor-pointer hover:underline">
+            <Link href={`/tasks/${issue.id}`} title="Открыть" className="cursor-pointer hover:underline">
               {issue.title}
             </Link>
             {issue.url && (
@@ -96,7 +97,7 @@ export function IssueTableRow({ issue, showApprove, showClose, showTaskLink, sho
                 href={issue.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                title="Open external link"
+                title="Открыть ссылку"
                 className="shrink-0 cursor-pointer hover:underline"
                 style={{ color: "var(--muted)" }}
               >
@@ -108,9 +109,9 @@ export function IssueTableRow({ issue, showApprove, showClose, showTaskLink, sho
         <td
           className="py-3 px-4 text-xs"
           style={{ color: belowThreshold ? "var(--yellow)" : "var(--muted)", fontWeight: belowThreshold ? 600 : undefined }}
-          title={belowThreshold ? "Below this project's minimum issue priority" : undefined}
+          title={belowThreshold ? "Ниже минимального приоритета проекта" : undefined}
         >
-          {issue.priority ?? "—"}
+          {issue.priority ? (PRIORITY_LABEL_RU[issue.priority] ?? issue.priority) : "—"}
         </td>
         <td className="py-3 px-4">
           <div className="flex items-center gap-2 flex-wrap">
@@ -119,11 +120,11 @@ export function IssueTableRow({ issue, showApprove, showClose, showTaskLink, sho
               style={{ background: bg, color }}
               title={
                 issue.status === "needs-human"
-                  ? "Was approved, then bounced back — needs a manual step, then Close (not Approve)"
+                  ? "Была одобрена и вернулась — нужен ручной шаг, потом «Закрыть»"
                   : undefined
               }
             >
-              {issue.status}
+              {STATUS_LABEL_RU[issue.status] ?? issue.status}
             </span>
             {issue.status === "proposed" && issue.heldReason && (
               <span
@@ -131,20 +132,20 @@ export function IssueTableRow({ issue, showApprove, showClose, showTaskLink, sho
                 style={{ background: "var(--surface)", color: "var(--muted)", border: "1px solid var(--border)" }}
                 title={
                   issue.heldReason === "weekly-cap"
-                    ? "Would have started on its own, but the project's weekly auto-approve cap was used up"
-                    : "Born from an email — never starts without you"
+                    ? "Запустилась бы сама, но недельный лимит автоодобрения исчерпан"
+                    : "Пришла из письма — без тебя не стартует"
                 }
               >
-                {issue.heldReason === "weekly-cap" ? "held: weekly cap" : "held: from email"}
+                {issue.heldReason === "weekly-cap" ? "ждёт лимита" : "из письма"}
               </span>
             )}
             {snoozed && (
               <span
                 className="rounded-full px-2.5 py-0.5 text-xs font-medium"
                 style={{ background: "#2a2a0a", color: "var(--yellow, #d29922)" }}
-                title="fix-issues will not pick this task up before this date"
+                title="fix-issues не возьмёт задачу раньше этой даты"
               >
-                ⏰ {snoozedUntil!.toLocaleDateString()}
+                ⏰ {snoozedUntil!.toLocaleDateString("ru-RU")}
               </span>
             )}
           </div>
@@ -165,7 +166,7 @@ export function IssueTableRow({ issue, showApprove, showClose, showTaskLink, sho
                 className="cursor-pointer rounded px-3 py-1 text-sm font-medium transition-opacity hover:opacity-80 inline-block whitespace-nowrap"
                 style={{ background: "#1a1a2e", color: "var(--accent)", border: "1px solid var(--border)" }}
               >
-                + Task
+                + Задача
               </a>
             )}
           </div>
@@ -185,7 +186,7 @@ export function IssueTableRow({ issue, showApprove, showClose, showTaskLink, sho
                     className="text-[10px] font-semibold uppercase tracking-wide mb-2 pb-1 border-b"
                     style={{ color: "var(--muted)", borderColor: "var(--border)" }}
                   >
-                    Comments ({comments.length})
+                    Комментарии ({comments.length})
                   </div>
                   <div className="flex flex-col gap-2">
                     {comments.map((c, idx) => (
@@ -196,11 +197,11 @@ export function IssueTableRow({ issue, showApprove, showClose, showTaskLink, sho
                       >
                         <div className="flex items-center gap-2 mb-1 text-[10px]" style={{ color: "var(--muted)" }}>
                           <span className="font-semibold" style={{ color: "var(--text)" }}>
-                            {c.author ?? "unknown"}
+                            {c.author ?? "кто-то"}
                           </span>
-                          {c.createdAt && <span>{new Date(c.createdAt).toLocaleString()}</span>}
+                          {c.createdAt && <span>{new Date(c.createdAt).toLocaleString("ru-RU")}</span>}
                         </div>
-                        {c.body ? <Markdown>{c.body}</Markdown> : <span style={{ color: "var(--muted)" }}>(empty)</span>}
+                        {c.body ? <Markdown>{c.body}</Markdown> : <span style={{ color: "var(--muted)" }}>(пусто)</span>}
                       </div>
                     ))}
                   </div>

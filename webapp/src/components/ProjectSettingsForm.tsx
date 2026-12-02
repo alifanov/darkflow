@@ -6,22 +6,24 @@ import { useRouter } from "next/navigation";
 // Slider index → priority word. Left = most important (critical), right = least (low).
 const PRIORITY_LEVELS = ["critical", "high", "medium", "low"];
 
-const LANGUAGES = [
-  "English",
-  "Russian",
-  "Spanish",
-  "German",
-  "French",
-  "Portuguese",
-  "Italian",
-  "Dutch",
-  "Polish",
-  "Ukrainian",
-  "Turkish",
-  "Chinese",
-  "Japanese",
-  "Korean",
+// Stored value = the English name routines read; label + flag are for the chips only.
+const LANGUAGES: [string, string, string][] = [
+  ["English", "🇬🇧", "English"],
+  ["Russian", "🇷🇺", "Русский"],
+  ["Spanish", "🇪🇸", "Español"],
+  ["German", "🇩🇪", "Deutsch"],
+  ["French", "🇫🇷", "Français"],
+  ["Portuguese", "🇵🇹", "Português"],
+  ["Italian", "🇮🇹", "Italiano"],
+  ["Dutch", "🇳🇱", "Nederlands"],
+  ["Polish", "🇵🇱", "Polski"],
+  ["Ukrainian", "🇺🇦", "Українська"],
+  ["Turkish", "🇹🇷", "Türkçe"],
+  ["Chinese", "🇨🇳", "中文"],
+  ["Japanese", "🇯🇵", "日本語"],
+  ["Korean", "🇰🇷", "한국어"],
 ];
+const PRIORITY_RU: Record<string, string> = { critical: "критично", high: "высокий", medium: "средний", low: "низкий" };
 
 interface ProjectSettingsFormProps {
   projectId: string;
@@ -38,6 +40,7 @@ interface ProjectSettingsFormProps {
     minPriority: string;
     maxConcurrent: number;
     fixedCostsMonthly: number | null;
+    revenueManualMonthly: number | null;
     autoApproveWeekly: number;
     obsTool: string | null;
     obsUrl: string | null;
@@ -104,6 +107,10 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
   const [fixedCostsMonthly, setFixedCostsMonthly] = useState(
     initialValues.fixedCostsMonthly != null ? String(initialValues.fixedCostsMonthly) : "",
   );
+  const [revenueManual, setRevenueManual] = useState(initialValues.revenueManualMonthly != null);
+  const [revenueManualMonthly, setRevenueManualMonthly] = useState(
+    initialValues.revenueManualMonthly != null ? String(initialValues.revenueManualMonthly) : "",
+  );
   const [obsTool, setObsTool] = useState(initialValues.obsTool ?? "");
   const [obsUrl, setObsUrl] = useState(initialValues.obsUrl ?? "");
 
@@ -140,6 +147,8 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
             minPriority,
             maxConcurrent: parseInt(maxConcurrent, 10) || 3,
             fixedCostsMonthly: fixedCostsMonthly.trim() === "" ? null : Number(fixedCostsMonthly),
+            revenueManualMonthly:
+              revenueManual && revenueManualMonthly.trim() !== "" ? Number(revenueManualMonthly) : null,
             autoApproveWeekly: Math.max(0, parseInt(autoApproveWeekly, 10) || 0),
             obsTool: obsTool || null,
             obsUrl: obsUrl || null,
@@ -147,7 +156,7 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          throw new Error(data.error ?? "Save failed");
+          throw new Error(data.error ?? "Не сохранилось");
         }
         setStatus("saved");
         router.refresh();
@@ -155,7 +164,7 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
         savedTimer.current = setTimeout(() => setStatus("idle"), 2000);
       } catch (e) {
         setStatus("error");
-        setErrorMsg(e instanceof Error ? e.message : "Save failed");
+        setErrorMsg(e instanceof Error ? e.message : "Не сохранилось");
       }
     }, 600);
     return () => clearTimeout(timer);
@@ -173,6 +182,8 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
     minPriority,
     maxConcurrent,
     fixedCostsMonthly,
+    revenueManual,
+    revenueManualMonthly,
     autoApproveWeekly,
     obsTool,
     obsUrl,
@@ -183,9 +194,9 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
       {/* Project basics */}
       <section className="flex flex-col gap-4">
         <h3 className="text-sm font-semibold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-          Project
+          Проект
         </h3>
-        <InputField label="Name" value={name} onChange={setName} placeholder="My App" />
+        <InputField label="Название" value={name} onChange={setName} placeholder="My App" />
 
         <div className="flex flex-col gap-1">
           <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: "var(--text)" }}>
@@ -196,47 +207,50 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
               className="cursor-pointer"
               style={{ accentColor: "var(--accent)" }}
             />
-            Routines active
+            Автопилот включён
           </label>
           <span className="text-xs" style={{ color: "var(--muted)" }}>
-            Off pauses every routine for this project, regardless of the per-routine toggles on the Routines tab.
+            Выключено — все рутины проекта на паузе, что бы ни стояло во вкладке «Рутины». Ничего не удаляется.
           </span>
         </div>
 
-        <InputField label="Slug" value={slug} onChange={setSlug} placeholder="my-app" hint="Lowercase, dash-separated identifier" />
-        <InputField label="Domain" value={domain} onChange={setDomain} placeholder="app.example.com" hint="Production domain where the project is deployed" />
-        <InputField label="Staging URL" value={stagingUrl} onChange={setStagingUrl} placeholder="https://staging.example.com" hint="Optional pre-production URL. Audits that walk pages find them via sitemap.xml — there is no page list to fill in" />
-        <InputField label="Local path" value={localPath} onChange={setLocalPath} placeholder="/Users/you/code/my-app" hint="Absolute path to this project's checkout on the host — used by the “Fix in cmux” button" />
-        <InputField label="Main branch" value={branch} onChange={setBranch} placeholder="main" />
+        <InputField label="Slug" value={slug} onChange={setSlug} placeholder="my-app" hint="Строчные буквы через дефис" />
+        <InputField label="Домен" value={domain} onChange={setDomain} placeholder="app.example.com" hint="Где проект живёт в проде" />
+        <InputField label="Staging URL" value={stagingUrl} onChange={setStagingUrl} placeholder="https://staging.example.com" hint="Необязательно. Страницы аудиты находят сами через sitemap.xml" />
+        <InputField label="Путь на диске" value={localPath} onChange={setLocalPath} placeholder="/Users/you/code/my-app" hint="Абсолютный путь к checkout проекта — для кнопки «Открыть в cmux» и почты" />
+        <InputField label="Основная ветка" value={branch} onChange={setBranch} placeholder="main" />
 
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-            Communication language
+            Язык общения
           </label>
-          <select
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            className="text-sm px-3 py-1.5 rounded cursor-pointer"
-            style={{
-              background: "var(--surface)",
-              border: "1px solid var(--border)",
-              color: "var(--text)",
-              outline: "none",
-              width: "100%",
-            }}
-          >
-            {(LANGUAGES.includes(language) ? LANGUAGES : [language, ...LANGUAGES]).map((l) => (
-              <option key={l} value={l}>{l}</option>
+          <div className="flex flex-wrap gap-1.5">
+            {(LANGUAGES.some(([v]) => v === language) ? LANGUAGES : [[language, "🏳️", language] as [string, string, string], ...LANGUAGES]).map(([v, flag, label]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={language === v}
+                onClick={() => setLanguage(v)}
+                className="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-sm"
+                style={{
+                  background: language === v ? "var(--surface-2)" : "transparent",
+                  border: `1px solid ${language === v ? "var(--accent)" : "var(--border)"}`,
+                  color: language === v ? "var(--text)" : "var(--muted)",
+                }}
+              >
+                <span aria-hidden="true">{flag}</span>
+                {label}
+              </button>
             ))}
-          </select>
+          </div>
           <span className="text-xs" style={{ color: "var(--muted)" }}>
-            For issues, comments, commits &amp; chat only — the product itself always stays in English
+            Для задач, комментариев, коммитов и чата. Сам продукт всегда на английском
           </span>
         </div>
 
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-            Merge strategy
+            Как фикс попадает в ветку
           </label>
           <select
             value={mergeStrategy}
@@ -250,14 +264,14 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
               width: "100%",
             }}
           >
-            <option value="pr">Pull request (PR)</option>
-            <option value="direct">Direct push to branch</option>
+            <option value="pr">Через pull request (PR)</option>
+            <option value="direct">Сразу пушем в ветку</option>
           </select>
         </div>
 
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-            Max concurrent routines
+            Рутин одновременно, не больше
           </label>
           <input
             type="number"
@@ -278,7 +292,7 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
 
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-            Auto-approved tasks per week
+            Задач в неделю без твоего одобрения
           </label>
           <input
             type="number"
@@ -296,14 +310,54 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
             }}
           />
           <span className="text-xs" style={{ color: "var(--muted)" }}>
-            How many tasks routines may file straight into Approved in 7 days (see docs/auto-approve.md).
-            Incidents (critical) are not counted. 0 = every improvement waits for you.
+            Сколько задач рутины могут сразу одобрить за 7 дней (docs/auto-approve.md). Инциденты
+            (критичные) не считаются. 0 — каждое улучшение ждёт тебя.
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
+            Откуда выручка
+          </label>
+          <div role="radiogroup" className="flex gap-1 self-start rounded-xl p-1" style={{ background: "var(--surface)" }}>
+            {[[false, "Polar — сама"], [true, "Ввожу вручную"]].map(([v, label]) => (
+              <button
+                key={String(v)}
+                type="button"
+                role="radio"
+                aria-checked={revenueManual === v}
+                onClick={() => setRevenueManual(v as boolean)}
+                className="cursor-pointer rounded-lg px-3 py-1.5 text-sm"
+                style={{ background: revenueManual === v ? "var(--surface-2)" : "transparent", color: revenueManual === v ? "var(--text)" : "var(--muted)" }}
+              >
+                {label as string}
+              </button>
+            ))}
+          </div>
+          {revenueManual && (
+            <span className="flex items-center gap-2 text-sm" style={{ color: "var(--muted)" }}>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                aria-label="Выручка, $ в месяц"
+                value={revenueManualMonthly}
+                onChange={(e) => setRevenueManualMonthly(e.target.value)}
+                placeholder="0"
+                className="text-sm px-3 py-1.5 rounded font-mono"
+                style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--text)", outline: "none", width: 120 }}
+              />
+              $ / мес
+            </span>
+          )}
+          <span className="text-xs" style={{ color: "var(--muted)" }}>
+            Или одно, или другое — не складываются. Ручная сумма заменяет цифру из Polar.
           </span>
         </div>
 
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-            Fixed costs, $ / month
+            Постоянные расходы, $ / мес
           </label>
           <input
             type="number"
@@ -322,14 +376,14 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
             }}
           />
           <span className="text-xs" style={{ color: "var(--muted)" }}>
-            Hosting, paid tools, subscriptions. Profit 7d subtracts 7/30 of this. One-off spend
-            (paid directories, domains, sponsored posts) goes in <code>docs/state/spend.csv</code>.
+            Хостинг, платные сервисы, подписки. Прибыль за 7 дней вычитает 7/30 этой суммы. Разовые
+            траты (каталоги, домены, реклама в постах) — в <code>docs/state/spend.csv</code>.
           </span>
         </div>
 
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-            Minimum issue priority
+            Минимальный приоритет задач
           </label>
           <input
             type="range"
@@ -345,16 +399,15 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
             {PRIORITY_LEVELS.map((p) => (
               <span
                 key={p}
-                className="capitalize"
                 style={{ color: p === minPriority ? "var(--accent)" : "var(--muted)" }}
               >
-                {p}
+                {PRIORITY_RU[p]}
               </span>
             ))}
           </div>
           <span className="text-xs" style={{ color: "var(--muted)" }}>
-            Routines won&apos;t file issues below this level — lower-priority findings go to the run
-            snapshot instead. Existing lower-priority issues are highlighted in the Issues list.
+            Ниже этого уровня рутины задач не заводят — находка остаётся в логе запуска. Старые задачи
+            ниже порога подсвечены в списке.
           </span>
         </div>
       </section>
@@ -362,11 +415,11 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
       {/* Integrations */}
       <section className="flex flex-col gap-4">
         <h3 className="text-sm font-semibold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-          Integrations
+          Интеграции
         </h3>
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-            Observability tool
+            Мониторинг ошибок
           </label>
           <select
             value={obsTool}
@@ -380,30 +433,30 @@ export function ProjectSettingsForm({ projectId, initialValues }: ProjectSetting
               width: "100%",
             }}
           >
-            <option value="">— none —</option>
+            <option value="">— нет —</option>
             <option value="SigNoz">SigNoz</option>
             <option value="Datadog">Datadog</option>
             <option value="Grafana">Grafana</option>
           </select>
         </div>
 
-        <InputField label="Observability URL" value={obsUrl} onChange={setObsUrl} placeholder="https://..." />
+        <InputField label="Адрес мониторинга" value={obsUrl} onChange={setObsUrl} placeholder="https://..." />
       </section>
 
       {/* Save status */}
       <div className="flex items-center gap-3 h-5 text-sm">
         {status === "saving" && (
-          <span style={{ color: "var(--muted)" }}>Saving…</span>
+          <span style={{ color: "var(--muted)" }}>Сохраняю…</span>
         )}
         {status === "saved" && (
-          <span style={{ color: "var(--green)" }}>Saved ✓</span>
+          <span style={{ color: "var(--green)" }}>Сохранено ✓</span>
         )}
         {status === "error" && (
-          <span style={{ color: "var(--red)" }}>{errorMsg || "Failed to save"}</span>
+          <span style={{ color: "var(--red)" }}>{errorMsg || "Не сохранилось"}</span>
         )}
         {initialValues.settingsUpdatedAt && status === "idle" && (
           <span className="text-xs" style={{ color: "var(--muted)" }}>
-            Last saved {new Date(initialValues.settingsUpdatedAt).toLocaleString()}
+            Сохранено {new Date(initialValues.settingsUpdatedAt).toLocaleString("ru-RU")}
           </span>
         )}
       </div>

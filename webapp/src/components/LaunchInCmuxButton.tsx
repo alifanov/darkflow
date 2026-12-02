@@ -16,7 +16,7 @@ export function LaunchInCmuxButton({ issueId }: { issueId: string }) {
         throw new Error(data.error ?? res.statusText);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unknown error");
+      setError(e instanceof Error ? e.message : "Неизвестная ошибка");
     } finally {
       setLoading(false);
     }
@@ -32,11 +32,11 @@ export function LaunchInCmuxButton({ issueId }: { issueId: string }) {
       <button
         onClick={handleLaunch}
         disabled={loading}
-        title="Open a cmux workspace with Claude to fix this issue"
+        title="Открыть workspace в cmux с Claude, чтобы починить задачу"
         className="cursor-pointer rounded px-3 py-1 text-sm font-medium transition-opacity disabled:opacity-50 whitespace-nowrap"
         style={{ background: "#3a1a3a", color: "#c084fc", border: "1px solid #5a2d5a" }}
       >
-        {loading ? "…" : "Fix in cmux"}
+        {loading ? "…" : "Открыть в cmux"}
       </button>
     </div>
   );
