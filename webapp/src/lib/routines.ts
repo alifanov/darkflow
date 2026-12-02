@@ -1,5 +1,5 @@
 // Canonical Dark Flow routine catalog — the single source of truth for which
-// routines exist. Imported by the settings UI (RoutineConfigForm) AND by the
+// routines exist. Imported by the Web UI (routines tab, routine editor) AND by the
 // /api/projects/by-repo endpoint that serves each project's effective schedule.
 //
 // IMPORTANT: when a routine is removed from Dark Flow, delete it here. The
@@ -73,3 +73,60 @@ export const ALL_ROUTINES: RoutineDef[] = [
 // is absent from it are orphans — a schedule that outlived its command (A9) — and
 // get deleted on the next /api/ingest sync.
 export const KNOWN_ROUTINE_NAMES = new Set(ALL_ROUTINES.map((r) => r.name));
+
+// Short Russian descriptions for the Web UI (the catalog `label` stays the English source).
+export const ROUTINE_LABEL_RU: Record<string, string> = {
+  "fix-issues": "берёт одобренную задачу, делает PR",
+  "verify-task": "ревью PR по критериям, мерж",
+  "ci-watch": "следит за CI",
+  "fix-ci-issue": "чинит упавший CI",
+  "uptime-check": "сайт жив?",
+  housekeeping: "уборка веток и зависших задач",
+  "observability-check": "ошибки и скорость",
+  "coolify-check-deployment": "прошёл ли деплой",
+  "mailbox-check": "разбор почты",
+  "web-vitals": "скорость страниц",
+  "analytics-review": "воронка и гипотезы",
+  "seo-check": "SEO и Search Console",
+  "ads-review": "реклама",
+  "plan-hypotheses": "выбор ставок на неделю",
+  "check-design": "аудит дизайна",
+  "check-ux": "сценарии в браузере",
+  "security-audit": "безопасность",
+  retro: "разбор цикла",
+  "architecture-review": "архитектура кода",
+  "build-optimization": "сборка и деплой",
+  "docs-audit": "документация",
+};
+
+export interface EffectiveRoutine {
+  name: string;
+  cron: string;
+  model: string;
+  engine: string;
+  enabled: boolean;
+  permissionMode: string | null;
+  runRequestedAt: Date | null;
+}
+
+// The schedule the worker actually runs: the catalog merged with the project's DB rows.
+// Core routines default on; module routines default on only when their module is active.
+// A DB row always wins. Shared by /api/projects/by-repo (the worker) and the Web UI.
+export function effectiveRoutines(
+  modules: string[],
+  rows: { name: string; cron: string | null; model: string | null; engine: string | null; enabled: boolean; permissionMode: string | null; runRequestedAt?: Date | null }[],
+): EffectiveRoutine[] {
+  const byName = new Map(rows.map((r) => [r.name, r]));
+  return ALL_ROUTINES.map((def) => {
+    const row = byName.get(def.name);
+    return {
+      name: def.name,
+      cron: row?.cron ?? def.defaultCron,
+      model: row?.model ?? def.defaultModel,
+      engine: row?.engine ?? "claude",
+      enabled: row ? row.enabled : def.module ? modules.includes(def.module) : true,
+      permissionMode: row?.permissionMode ?? null,
+      runRequestedAt: row?.runRequestedAt ?? null,
+    };
+  });
+}

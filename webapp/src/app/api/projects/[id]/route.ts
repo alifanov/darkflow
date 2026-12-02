@@ -29,6 +29,8 @@ interface RoutinePatch {
   engine?: string | null;
   enabled?: boolean;
   permissionMode?: string | null;
+  // «Запустить сейчас»: stamp runRequestedAt; the worker runs it on its next tick.
+  runNow?: boolean;
 }
 
 interface SettingsPatchBody {
@@ -112,8 +114,10 @@ export async function PATCH(
             engine: r.engine ?? "claude",
             enabled: r.enabled ?? true,
             permissionMode: r.permissionMode ?? null,
+            ...(r.runNow && { runRequestedAt: new Date() }),
           },
           update: {
+            ...(r.runNow && { runRequestedAt: new Date() }),
             ...(r.cron !== undefined && { cron: r.cron }),
             ...(r.model !== undefined && { model: r.model }),
             ...(r.engine !== undefined && { engine: r.engine }),

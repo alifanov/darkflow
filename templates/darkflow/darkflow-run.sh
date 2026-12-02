@@ -2464,7 +2464,7 @@ mode_list() {
 
 mode_dispatch() {
   local dry_run="${1:-false}"
-  local now name cron enabled model permission_mode engine last_run floor prev
+  local now name cron enabled model permission_mode engine last_run floor prev run_req
 
   now=$(now_epoch)
 
@@ -2526,6 +2526,17 @@ mode_dispatch() {
     fi
 
     prev=$(prev_fire "$c_min" "$c_hr" "$c_dom" "$c_month" "$c_dow" "$floor")
+
+    # «Запустить сейчас» in the Web UI: a request newer than the last run makes the routine
+    # due on this tick. Floored to the minute like last_run (write_state stores minutes), so
+    # a request and its run in the same minute fire once, not on every following tick.
+    run_req=$(routine_val "$name" runRequestedAt 0)
+    if [[ "$run_req" =~ ^[0-9]+$ ]]; then
+      run_req=$(( run_req - run_req % 60 ))
+      if (( run_req > last_run && run_req <= now )); then
+        prev=$run_req
+      fi
+    fi
 
     if [[ "$prev" == "0" || "$prev" -le "$last_run" ]]; then
       continue

@@ -7,7 +7,6 @@ import { LocalTime } from "@/components/LocalTime";
 import { RoutineLogsTable } from "@/components/RoutineLogsTable";
 import { ProjectSettingsForm } from "@/components/ProjectSettingsForm";
 import { ProjectConstraintsForm } from "@/components/ProjectConstraintsForm";
-import { RoutineConfigForm } from "@/components/RoutineConfigForm";
 import { readConstraints } from "@/lib/constraints";
 import { MailboxRow } from "@/components/MailboxRow";
 import { MailboxSyncButton } from "@/components/MailboxSyncButton";
@@ -15,7 +14,8 @@ import { readMailboxEnv, isMailboxConfigured } from "@/lib/mailbox-config";
 import { STATUS_COLORS, STATUS_TEXT } from "@/lib/status-colors";
 import { formatUsd } from "@/lib/money";
 import { nextRun, untilRu } from "@/lib/cron-next";
-import { ALL_ROUTINES, KNOWN_ROUTINE_NAMES } from "@/lib/routines";
+import { ROUTINE_LABEL_RU, effectiveRoutines, type EffectiveRoutine } from "@/lib/routines";
+import { parseCron } from "@/lib/cron-preset";
 
 export const dynamic = "force-dynamic";
 
@@ -221,7 +221,7 @@ export default async function ProjectPage({
 
       {activeTab === "issues" && (
         <div className="flex flex-col gap-6">
-          <UpcomingRuns projectId={project.id} configs={project.routineConfigs} />
+          <UpcomingRuns projectId={project.id} routines={effectiveRoutines(project.modules, project.routineConfigs)} />
           <IssuesTab
             projectId={project.id}
             issues={sortedIssues}
@@ -236,11 +236,7 @@ export default async function ProjectPage({
       {activeTab === "logs" && <RoutineLogsList logs={project.routineLogs} />}
 
       {activeTab === "routines" && (
-        <RoutineConfigForm
-          projectId={project.id}
-          routineConfigs={project.routineConfigs}
-          modules={project.modules}
-        />
+        <RoutinesList projectId={project.id} routines={effectiveRoutines(project.modules, project.routineConfigs)} />
       )}
 
       {activeTab === "mailbox" && (
@@ -311,15 +307,71 @@ function whenRu(d: Date, now = new Date()): string {
   return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 }
 
-function UpcomingRuns({ projectId, configs }: { projectId: string; configs: { name: string; cron: string | null; enabled: boolean }[] }) {
-  const defaults = new Map(ALL_ROUTINES.map((r) => [r.name, r.defaultCron]));
-  const upcoming = configs
-    .filter((c) => c.enabled && KNOWN_ROUTINE_NAMES.has(c.name))
-    .map((c) => ({ name: c.name, at: nextRun(c.cron || defaults.get(c.name) || "") }))
+// Routines tab: the effective schedule grouped by cadence; each row opens the routine editor.
+const CADENCE: { kind: string; title: string }[] = [
+  { kind: "minutes", title: "Каждые несколько минут" },
+  { kind: "hourly", title: "Каждый час" },
+  { kind: "daily", title: "Каждый день" },
+  { kind: "weekly", title: "Раз в неделю" },
+  { kind: "monthly", title: "Раз в месяц" },
+  { kind: "custom", title: "Своё расписание" },
+];
+
+function RoutinesList({ projectId, routines }: { projectId: string; routines: EffectiveRoutine[] }) {
+  const rows = routines.map((r) => ({ ...r, kind: parseCron(r.cron).kind, at: r.enabled ? nextRun(r.cron) : null }));
+  return (
+    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-7 lg:grid-cols-2">
+      {CADENCE.map((c) => {
+        const group = rows.filter((r) => r.kind === c.kind).sort((a, b) => Number(b.enabled) - Number(a.enabled));
+        if (group.length === 0) return null;
+        return (
+          <section key={c.kind} className="flex flex-col gap-1.5">
+            <h2 className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>
+              <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--accent)" }} />
+              {c.title}
+            </h2>
+            {group.map((r) => (
+              <Link
+                key={r.name}
+                href={`/projects/${projectId}/routines/${r.name}`}
+                className="flex items-center gap-3 rounded-lg px-3.5 py-2.5 hover:brightness-110"
+                style={{ background: "var(--surface)", color: "var(--text)", opacity: r.enabled ? 1 : 0.55 }}
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: r.enabled ? "var(--green)" : "var(--muted)" }} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-mono text-sm">{r.name}</span>
+                  <span className="truncate text-[13px]" style={{ color: "var(--muted)" }}>
+                    {ROUTINE_LABEL_RU[r.name] ?? ""}
+                  </span>
+                </span>
+                <span className="flex flex-col items-end whitespace-nowrap">
+                  <span className="font-mono text-[13px]">{r.at ? whenRu(r.at) : "выкл"}</span>
+                  {r.at && (
+                    <span className="text-xs" style={{ color: "var(--muted)" }}>
+                      {untilRu(r.at)}
+                    </span>
+                  )}
+                </span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              </Link>
+            ))}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function UpcomingRuns({ projectId, routines }: { projectId: string; routines: EffectiveRoutine[] }) {
+  const upcoming = routines
+    .filter((r) => r.enabled)
+    .map((r) => ({ name: r.name, at: nextRun(r.cron) }))
     .filter((r): r is { name: string; at: Date } => r.at !== null)
     .sort((a, b) => a.at.getTime() - b.at.getTime())
     .slice(0, 6);
-  const enabled = configs.filter((c) => c.enabled).length;
+  const enabled = routines.filter((r) => r.enabled).length;
 
   return (
     <section className="flex flex-col gap-3 rounded-2xl p-5" style={{ background: "var(--surface)" }}>

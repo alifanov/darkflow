@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ALL_ROUTINES } from "@/lib/routines";
+import { effectiveRoutines } from "@/lib/routines";
 
 export async function GET(req: NextRequest) {
   const repoUrl = req.nextUrl.searchParams.get("repoUrl");
@@ -35,6 +35,7 @@ export async function GET(req: NextRequest) {
           engine: true,
           enabled: true,
           permissionMode: true,
+          runRequestedAt: true,
         },
       },
     },
@@ -45,30 +46,14 @@ export async function GET(req: NextRequest) {
   }
   const settings = await prisma.settings.findUnique({ where: { id: "global" }, select: { paused: true } });
 
-  // Merge the canonical catalog (ALL_ROUTINES) with the project's DB overrides.
-  // Iterating the catalog — instead of only emitting existing RoutineConfig rows —
-  // means a newly-shipped routine (e.g. uptime-check) auto-propagates to every
-  // project's effective schedule without requiring a manual Save in the settings UI.
-  // It also drops orphaned rows for routines Dark Flow no longer ships, since a
-  // name absent from ALL_ROUTINES is never emitted.
-  //
-  // Default enabled: core routines (module === null) are on; module routines are
-  // on only when their module is active for the project. A DB row always wins.
-  const overrides = new Map(project.routineConfigs.map((r) => [r.name, r]));
-  const routines = ALL_ROUTINES.map((def) => {
-    const row = overrides.get(def.name);
-    const enabledDefault = def.module
-      ? project.modules.includes(def.module)
-      : true;
-    return {
-      name: def.name,
-      cron: row?.cron ?? def.defaultCron,
-      model: row?.model ?? def.defaultModel,
-      engine: row?.engine ?? "claude",
-      enabled: row ? row.enabled : enabledDefault,
-      permissionMode: row?.permissionMode ?? null,
-    };
-  });
+  // The catalog merged with the project's DB rows (effectiveRoutines): a newly-shipped
+  // routine propagates without a manual Save, and orphaned rows are never emitted.
+  // runRequestedAt goes out as epoch seconds (0 = none) — the worker compares it to the
+  // routine's last run, so «Запустить сейчас» fires once on the next tick.
+  const routines = effectiveRoutines(project.modules, project.routineConfigs).map(({ runRequestedAt, ...r }) => ({
+    ...r,
+    runRequestedAt: runRequestedAt ? Math.floor(runRequestedAt.getTime() / 1000) : 0,
+  }));
 
   return NextResponse.json({
     id: project.id,

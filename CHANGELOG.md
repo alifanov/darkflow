@@ -11,6 +11,24 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.59.0] — 2026-12-02
+
+### Web UI redesign, phase 4b: routines — restart the worker
+- **Web UI** — the project's «Рутины» tab is a list grouped by cadence (каждые несколько минут /
+  каждый день / раз в неделю / раз в месяц / своё расписание) with Russian descriptions and the
+  next run; each row opens `/projects/[id]/routines/[name]`: on/off, schedule presets
+  (каждые N минут, каждый час, каждый день, по дням недели, по числам месяца, свой cron) that
+  round-trip to cron and never rewrite an expression they cannot represent, engine and model,
+  the next three runs and the last runs. The old `RoutineConfigForm` and `cron-describe` are gone.
+- **«Запустить сейчас»** — `RoutineConfig.runRequestedAt` (additive migration); the project PATCH
+  takes `routines[].runNow`; `/api/projects/by-repo` serves it as epoch seconds.
+- **Worker** — `mode_dispatch` treats a routine as due when its run request (floored to the
+  minute, like `last_run`) is newer than the last run — it fires once. **Restart the worker**
+  (`make reload`) and run `/darkflow:self-update` so `~/.darkflow/darkflow-run.sh` gets it.
+- **lib** — `effectiveRoutines()` in `routines.ts` is now the one merge of catalog + DB rows,
+  used by `by-repo` (verified: identical output besides the new field) and the Web UI;
+  `cron-preset.ts` (presets ⇄ cron). Self-check renamed to `webapp/scripts/cron.check.mjs`.
+
 ## [4.58.0] — 2026-12-02
 
 ### Web UI redesign, phase 4a: projects

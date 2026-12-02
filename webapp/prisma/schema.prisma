@@ -186,6 +186,9 @@ model RoutineConfig {
   engine         String?  @default("claude")
   enabled        Boolean  @default(true)
   permissionMode String?
+  // «Запустить сейчас» in the Web UI. The worker runs the routine on its next tick when this
+  // is newer than the routine's last run (served to it as epoch seconds by /by-repo).
+  runRequestedAt DateTime?
   updatedAt      DateTime @updatedAt
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
