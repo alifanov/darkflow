@@ -15,9 +15,9 @@ export type MinutePoint = { minute: string; ok: number; err: number };
 
 const GREEN = "#3fb950";
 const RED = "#ef4444";
-const BORDER = "#30363d";
+const BORDER = "#454c58";
 const MUTED = "#8b949e";
-const SURFACE = "#161b22";
+const SURFACE = "#363c46";
 const TEXT = "#e6edf3";
 
 const tooltipStyle = {

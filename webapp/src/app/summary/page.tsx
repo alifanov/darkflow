@@ -83,7 +83,7 @@ export default async function SummaryPage() {
       </div>
 
       {settings?.paused && (
-        <div className="rounded px-4 py-3 text-sm font-semibold" style={{ background: "var(--red)", color: "#fff" }}>
+        <div className="rounded px-4 py-3 text-sm font-semibold" style={{ background: "var(--red)", color: "#1a1408" }}>
           ⏸ Dark Flow is paused{settings.pausedAt && <> since <LocalTime date={settings.pausedAt} /></>} — no agent
           runs, no merges. Probes still run.
         </div>

@@ -11,6 +11,18 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.55.0] — 2026-12-02
+
+### Web UI redesign, phase 1: the shell
+- **Web UI** — Graphite palette as tokens in `globals.css` (bg #2c313a, cards #363c46, nav #272c34,
+  cyan accent, amber only for "waits on you"); Geist / Geist Mono via `next/font`; charts, icon and
+  favicon follow the palette.
+- **Web UI** — the top header is replaced by a sidebar (`Sidebar.tsx` + `SidebarNav.tsx`, Russian):
+  «Ждут тебя» with the count, Проекты, Сводка, Активность, Расходы; active projects with their
+  waiting count and «N на паузе»; worker status, version and «Остановить автопилот» at the bottom.
+  `GlobalWorkerStatus.tsx` is gone — the sidebar carries the same data. Pages inside are unchanged
+  until their own phase (`docs/state/spec/ui-redesign-plan.md`).
+
 ## [4.54.2] — 2026-12-02
 
 ### UI redesign: owner decisions

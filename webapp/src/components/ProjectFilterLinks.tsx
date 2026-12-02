@@ -24,7 +24,7 @@ export function ProjectFilterLinks({ activeFilter }: { activeFilter: string }) {
             className="rounded-full px-3 py-1 text-xs font-medium"
             style={{
               background: isSelected ? "var(--accent)" : "var(--surface)",
-              color: isSelected ? "#fff" : "var(--muted)",
+              color: isSelected ? "#0f2326" : "var(--muted)",
               border: "1px solid var(--border)",
             }}
           >

@@ -186,7 +186,7 @@ export default async function AnalyticsPage({
 
       {/* Totals */}
       <div className="grid grid-cols-3 gap-4 mb-6">
-        <StatCard label="Total cost" value={fmtCost(totals.cost)} accent="#58a6ff" />
+        <StatCard label="Total cost" value={fmtCost(totals.cost)} accent="#6fd0dc" />
         <StatCard label="Total tokens" value={totals.tokens.toLocaleString()} accent="#3fb950" />
         <StatCard label="Total runs" value={totals.runs.toLocaleString()} accent="#8b949e" />
       </div>

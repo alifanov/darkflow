@@ -16,11 +16,11 @@ import {
 export type Row = { label: string; cost: number; tokens: number; runs: number };
 export type Daily = { day: string; cost: number; tokens: number; runs: number };
 
-const ACCENT = "#58a6ff";
+const ACCENT = "#6fd0dc";
 const GREEN = "#3fb950";
-const BORDER = "#30363d";
+const BORDER = "#454c58";
 const MUTED = "#8b949e";
-const SURFACE = "#161b22";
+const SURFACE = "#363c46";
 const TEXT = "#e6edf3";
 
 const fmtCost = (n: number) => `$${n.toFixed(n >= 1 ? 2 : 4)}`;

@@ -15,12 +15,12 @@ import {
 
 export type IssueActivityDay = { day: string; created: number; closed: number };
 
-const ACCENT = "#58a6ff";
+const ACCENT = "#6fd0dc";
 const GREEN = "#3fb950";
 const RED = "#f85149";
-const BORDER = "#30363d";
+const BORDER = "#454c58";
 const MUTED = "#8b949e";
-const SURFACE = "#161b22";
+const SURFACE = "#363c46";
 const TEXT = "#e6edf3";
 
 const tooltipStyle = {

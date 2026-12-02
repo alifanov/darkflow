@@ -9,7 +9,7 @@ export function GlobalPauseButton({ paused }: { paused: boolean }) {
   const [busy, setBusy] = useState(false);
 
   const toggle = async () => {
-    if (!paused && !confirm("Pause Dark Flow for ALL projects? Running routines finish; nothing new starts and nothing is merged.")) return;
+    if (!paused && !confirm("Остановить автопилот во всех проектах? Идущие рутины доработают, новые не стартуют, ничего не мержится.")) return;
     setBusy(true);
     try {
       await fetch("/api/settings/pause", {
@@ -27,15 +27,15 @@ export function GlobalPauseButton({ paused }: { paused: boolean }) {
     <button
       onClick={toggle}
       disabled={busy}
-      className="text-xs px-2 py-1 rounded cursor-pointer font-semibold"
+      className="text-sm px-3 py-2 rounded-lg cursor-pointer font-medium"
       style={{
-        border: "1px solid var(--border)",
+        border: `1px solid ${paused ? "var(--red)" : "var(--border)"}`,
         background: paused ? "var(--red)" : "var(--surface)",
-        color: paused ? "#fff" : "var(--muted)",
+        color: paused ? "#1a1408" : "var(--red)",
       }}
-      title={paused ? "Everything is paused — click to resume" : "Pause every project"}
+      title={paused ? "Всё на паузе — нажми, чтобы включить" : "Остановить все проекты"}
     >
-      {paused ? "⏸ Paused — resume" : "⏸ Pause all"}
+      {paused ? "⏸ На паузе — включить" : "⏸ Остановить автопилот"}
     </button>
   );
 }
