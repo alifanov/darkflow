@@ -171,6 +171,8 @@ export async function GET(req: NextRequest) {
       createdAt: true,
       closedAt: true,
       updatedAt: true,
+      autoApproved: true,
+      disputed: true,
     },
   });
 

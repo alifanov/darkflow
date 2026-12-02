@@ -45,7 +45,7 @@ export async function Sidebar() {
           { href: "/projects", label: "Проекты" },
           { href: "/week", label: "Неделя" },
           { href: "/retro", label: "Разбор цикла" },
-          { href: "/summary", label: "Сводка" },
+          { href: "/autopilot", label: "Автопилот" },
           { href: "/activity", label: "Активность" },
         ]}
         projects={projects.map((p) => ({ href: `/projects/${p.id}`, label: p.name, count: p._count.issues }))}

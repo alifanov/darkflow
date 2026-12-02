@@ -31,6 +31,7 @@ concrete failure you need to understand — never as a sweep.
 | Review fail rate | `verify-task` **fail** comments ÷ all verify-task verdicts |
 | Escalations | tasks that moved to `needs-human` this week, grouped by reason |
 | Post-merge reverts | `Post-deploy check … fail` comments |
+| Owner disputes | done-without-you tasks the owner marked «Не согласен» or reverted (`disputed: true` in `df task list --state all`) — each one is a case for Step 3 |
 | Runs with cost and no outcome | routine runs that cost money and produced no task, no verdict, no log section |
 
 ## Step 3 — Look for repeats

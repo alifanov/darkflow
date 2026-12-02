@@ -63,7 +63,7 @@ export default async function GlobalLogsPage({ searchParams }: { searchParams: P
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6" style={{ color: "var(--text)" }}>
-        Global logs
+        Все запуски
       </h1>
 
       <GlobalLogsChart data={chartData} />
@@ -71,18 +71,18 @@ export default async function GlobalLogsPage({ searchParams }: { searchParams: P
       {idleCount > 0 && (
         <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
           {showIdle ? (
-            <Link href="/logs" style={{ color: "var(--accent)" }}>Hide {idleCount} idle checks</Link>
+            <Link href="/logs" style={{ color: "var(--accent)" }}>Скрыть {idleCount} пустых проверок</Link>
           ) : (
             <>
-              {idleCount} idle checks hidden (no agent ran, nothing failed) ·{" "}
-              <Link href="/logs?idle=1" style={{ color: "var(--accent)" }}>show</Link>
+              {idleCount} пустых проверок скрыто (агент не запускался, ошибок нет) ·{" "}
+              <Link href="/logs?idle=1" style={{ color: "var(--accent)" }}>показать</Link>
             </>
           )}
         </p>
       )}
 
       {rows.length === 0 ? (
-        <p style={{ color: "var(--muted)" }}>No agent runs or errors in the last 24 hours.</p>
+        <p style={{ color: "var(--muted)" }}>За сутки ни запусков агента, ни ошибок.</p>
       ) : (
         <RoutineLogsTable logs={rows} />
       )}

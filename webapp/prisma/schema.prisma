@@ -91,6 +91,9 @@ model Issue {
   verifyFails     Int       @default(0)
   // Created straight into `approved` by a routine (POST /api/tasks), not approved by a human.
   autoApproved    Boolean   @default(false)
+  // The owner pressed «Не согласен» on a task the loop did without them (Web UI «Автопилот»).
+  // retro counts these as cases against the rule that let the task through.
+  disputed        Boolean   @default(false)
   // Why a routine's `approved` task was filed as `proposed` instead: "weekly-cap" (the project's
   // autoApproveWeekly is used up) or "untrusted-source" (born from an email). Null = not held.
   heldReason      String?

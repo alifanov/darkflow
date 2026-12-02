@@ -16,6 +16,8 @@ const VERDICT: Record<string, { label: string; color: string }> = {
   refuted: { label: "не подтвердилась", color: "var(--red)" },
   abandoned: { label: "брошена", color: "var(--muted)" },
 };
+// ponytail: first N per column in ledger order (newest first); a "show all" toggle if the owner asks.
+const SHOWN = 6;
 const money = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(Math.round(n)).toLocaleString("ru-RU")}`;
 const day = (iso: string) => new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 
@@ -83,7 +85,7 @@ export default async function WeekPage() {
 
       {rows.map((r) => {
         const items = r.hyp?.items ?? [];
-        const recent = (h: Hypothesis) => !h.closedAt || new Date(h.closedAt) >= weekAgo;
+        const recent = (h: Hypothesis) => !!h.closedAt && new Date(h.closedAt) >= weekAgo;
         const changes = (r.tuning?.history ?? []).filter((c) => new Date(c.date) >= weekAgo);
         return (
           <section key={r.id} className="flex flex-col gap-3">
@@ -105,7 +107,12 @@ export default async function WeekPage() {
                         <span style={{ color: "var(--muted)" }}>{bets.length}</span>
                         {i < 3 && <span aria-hidden="true" className="ml-auto hidden md:inline" style={{ color: "var(--muted)" }}>→</span>}
                       </span>
-                      {bets.map((h) => <BetCard key={h.id} h={h} />)}
+                      {bets.slice(0, SHOWN).map((h, j) => <BetCard key={`${h.id}-${j}`} h={h} />)}
+                      {bets.length > SHOWN && (
+                        <span className="text-xs" style={{ color: "var(--muted)" }}>
+                          ещё {bets.length - SHOWN} — в docs/state/hypotheses.md
+                        </span>
+                      )}
                       {bets.length === 0 && <span className="text-xs" style={{ color: "var(--muted)" }}>—</span>}
                     </div>
                   );

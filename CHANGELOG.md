@@ -11,6 +11,23 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.62.0] — 2026-12-02
+
+### Web UI redesign, phase 6: «Автопилот» and cleanup — run `/darkflow:self-update`
+- **«Автопилот»** (`/autopilot`) — per project one switch: «Только гейты» (weekly cap > 0),
+  «Спрашивать всё» (`autoApproveWeekly 0`), «Пауза» (`active false`) — no new fields — with how
+  much of the weekly cap is used; the global pause button.
+- **«Сделано без тебя за неделю»** — auto-approved tasks closed in 7 days, each with «Откатить»
+  (`POST /api/issues/[id]/revert` → an approved high-priority task to `git revert` it) and
+  «Не согласен» (`POST /api/issues/[id]/dispute`). New `Issue.disputed` (additive migration),
+  served by `GET /api/tasks`; `retro` counts disputes as a loop metric and as cases.
+- **Cleanup** — `/summary`, `/approvals` and `/analytics` are gone (redirects to «Сегодня» /
+  «Активность»); the held-by-cap and paused-project tasks fold open on «Сегодня» with Да / Нет.
+  Sidebar: Сегодня · Проекты · Неделя · Разбор цикла · Автопилот · Активность. «Все запуски»
+  (`/logs`) in Russian.
+- **«Неделя»** — up to 6 bets per column with «ещё N»; «решено за неделю» counts only verdicts
+  dated within the week.
+
 ## [4.61.0] — 2026-12-02
 
 ### Web UI redesign, phase 5: «Неделя» and «Разбор цикла» — run `/darkflow:self-update`

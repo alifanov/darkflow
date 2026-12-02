@@ -38,9 +38,9 @@ export default async function TodayPage() {
   const [gates, stuck, held, shipped, pausedWaiting] = await Promise.all([
     prisma.issue.findMany({ where: { ...active, status: "proposed", heldReason: null }, select, orderBy: { number: "desc" } }),
     prisma.issue.findMany({ where: { ...active, status: "needs-human" }, select, orderBy: { number: "desc" } }),
-    prisma.issue.count({ where: { ...active, status: "proposed", heldReason: { not: null } } }),
+    prisma.issue.findMany({ where: { ...active, status: "proposed", heldReason: { not: null } }, select, orderBy: { number: "desc" } }),
     prisma.issue.count({ where: { ...active, status: "closed", closedAt: { gte: weekAgo } } }),
-    prisma.issue.count({ where: { project: { active: false }, status: { in: ["proposed", "needs-human"] } } }),
+    prisma.issue.findMany({ where: { project: { active: false }, status: { in: ["proposed", "needs-human"] } }, select: { ...select, status: true }, orderBy: { number: "desc" } }),
   ]);
 
   const toItem = (kind: TodayItem["kind"]) => (t: (typeof gates)[number]): TodayItem => ({
@@ -100,25 +100,25 @@ export default async function TodayPage() {
           </section>
         ))}
 
-      {(held > 0 || pausedWaiting > 0) && (
-        <div className="flex flex-wrap gap-5 text-sm" style={{ color: "var(--muted)" }}>
-          {held > 0 && (
-            <span>
-              {held} готовых задач ждут недельного лимита ·{" "}
-              <Link href="/approvals" style={{ color: "var(--accent)" }}>
-                посмотреть
-              </Link>
-            </span>
-          )}
-          {pausedWaiting > 0 && (
-            <span>
-              {pausedWaiting} задач в проектах на паузе ·{" "}
-              <Link href="/approvals" style={{ color: "var(--accent)" }}>
-                посмотреть
-              </Link>
-            </span>
-          )}
-        </div>
+      {held.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-sm" style={{ color: "var(--muted)" }}>
+            {held.length} готовых задач ждут недельного лимита автоодобрения — можно одобрить руками
+          </summary>
+          <div className="mt-2 flex flex-col gap-2">
+            {held.map((t) => <TodayRow key={t.id} item={toItem("gate")(t)} />)}
+          </div>
+        </details>
+      )}
+      {pausedWaiting.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-sm" style={{ color: "var(--muted)" }}>
+            {pausedWaiting.length} задач в проектах на паузе — не запустятся, пока проект выключен
+          </summary>
+          <div className="mt-2 flex flex-col gap-2">
+            {pausedWaiting.map((t) => <TodayRow key={t.id} item={toItem(t.status === "needs-human" ? "stuck" : "gate")(t)} />)}
+          </div>
+        </details>
       )}
     </div>
   );
