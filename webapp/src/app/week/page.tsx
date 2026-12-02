@@ -16,8 +16,12 @@ const VERDICT: Record<string, string> = { confirmed: "да", refuted: "нет", 
 const SHOWN = 6;
 const money = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(Math.round(n)).toLocaleString("ru-RU")}`;
 const day = (d: Date | string) => new Date(d).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
-// Older snapshots have no `name`: cut the bet at its first clause.
-const label = (h: Hypothesis) => h.name ?? (h.bet.split(/\s[—–:(]\s?|[.;]/)[0].slice(0, 48) || h.id);
+// Older snapshots have no `name`: the bet's first clause, cut at a word boundary.
+function label(h: Hypothesis): string {
+  if (h.name) return h.name;
+  const clause = h.bet.split(/\s[—–:(]\s?|[.;]/)[0].trim() || h.id;
+  return clause.length <= 48 ? clause : `${clause.slice(0, 48).replace(/\s+\S*$/, "")}…`;
+}
 
 type OpenTask = { title: string; body: string | null; status: string; gate: string | null; heldReason: string | null; verifyFails: number };
 const waits = (t: OpenTask) => t.status === "needs-human" || (t.status === "proposed" && !!t.gate && !t.heldReason);

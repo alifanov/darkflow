@@ -11,6 +11,16 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.64.0] — 2026-12-02
+
+### Web UI
+- **«Расходы на агентов»** (`/usage`, from the spend link on «Активность») — 7 / 30 / 90 days:
+  total, per day, tokens, a bar per day, the routines that spend most. Subscription, not profit.
+- **Snapshots survive fix-issues** — «Неделя» / «Разбор» read `hypotheses.json` / `tuning.json`
+  from the working copy *and* from the newest commit of the file on any branch, keeping the fresher
+  `updatedAt`. Before, a snapshot swept into a task PR vanished from the UI until that PR merged.
+- **«Неделя»** — bets without a `name` are cut at a word boundary.
+
 ## [4.63.0] — 2026-12-02
 
 ### Web UI: screens brought in line with the approved board — run `/darkflow:self-update`

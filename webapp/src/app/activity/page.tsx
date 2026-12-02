@@ -210,7 +210,11 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           </div>
         ))}
         <p className="pt-2 text-sm" style={{ color: "var(--muted)" }}>
-          Агенты за период: ${spend.toFixed(2)} по подписке, в прибыль не входит ·{" "}
+          Агенты за период:{" "}
+          <Link href="/usage" style={{ color: "var(--accent)" }}>
+            ${spend.toFixed(2)}
+          </Link>{" "}
+          по подписке, в прибыль не входит ·{" "}
           <Link href="/logs?idle=1" style={{ color: "var(--accent)" }}>
             все запуски
           </Link>

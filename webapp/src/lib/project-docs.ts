@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import path from "node:path";
 
 // JSON snapshots the routines write next to the markdown ledgers in a project's checkout
@@ -26,13 +28,31 @@ export type TuningSnapshot = {
   history: TuningChange[];
 };
 
-async function readJson<T>(localPath: string | null, file: string): Promise<T | null> {
-  if (!localPath) return null;
+const run = promisify(execFile);
+const parse = <T>(s: string): T | null => {
   try {
-    return JSON.parse(await readFile(path.join(localPath, "docs/state", file), "utf8")) as T;
+    return JSON.parse(s) as T;
   } catch {
-    return null; // not written yet, or mid-write — the page shows "no snapshot yet"
+    return null; // mid-write or not JSON
   }
+};
+
+// The snapshot sits in the working copy only until fix-issues sweeps it into a task branch; after
+// the checkout moves on it lives in that branch's commit until the PR merges. So read both the
+// working-copy file and the newest commit of it on any branch, and keep the fresher `updatedAt`.
+async function readJson<T extends { updatedAt: string }>(localPath: string | null, file: string): Promise<T | null> {
+  if (!localPath) return null;
+  const rel = `docs/state/${file}`;
+  const fromDisk = await readFile(path.join(localPath, rel), "utf8").then(parse<T>, () => null);
+  let fromGit: T | null = null;
+  try {
+    const sha = (await run("git", ["-C", localPath, "log", "--all", "-1", "--format=%H", "--", rel])).stdout.trim();
+    if (sha) fromGit = parse<T>((await run("git", ["-C", localPath, "show", `${sha}:${rel}`])).stdout);
+  } catch {
+    // not a git checkout — the working copy is all there is
+  }
+  if (!fromDisk || !fromGit) return fromDisk ?? fromGit;
+  return fromGit.updatedAt > fromDisk.updatedAt ? fromGit : fromDisk;
 }
 
 export const readHypotheses = (localPath: string | null) => readJson<HypothesesSnapshot>(localPath, "hypotheses.json");
