@@ -104,6 +104,11 @@ cd webapp && pnpm build && PORT=5555 pnpm start
 
 ## Working on this repo
 
+**Web UI language exception:** the Dark Flow webapp (`webapp/`) UI copy is **Russian** — owner's
+decision 2026-12-02 (redesign, `docs/state/spec/ui-redesign-plan.md`). This overrides "Product
+language: English" for the webapp only; code, identifiers, comments, logs and the templates
+installed into other projects stay English.
+
 When improving the workflow templates, edit files in `templates/docs/` — those are what gets installed into other projects.
 
 When the installer logic changes, test it locally:

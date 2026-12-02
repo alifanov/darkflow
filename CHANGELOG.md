@@ -11,6 +11,14 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.54.2] — 2026-12-02
+
+### UI redesign: owner decisions
+- **Docs** — `CLAUDE.md`: the webapp UI copy is Russian (owner's decision), an exception to
+  "Product language: English" for `webapp/` only. `ui-redesign-plan.md`: open questions replaced by
+  decisions — Russian UI; hypotheses/tuning stay markdown in the project repo, with routines
+  writing `hypotheses.json` / `tuning.json` snapshots for the UI to read.
+
 ## [4.54.1] — 2026-12-02
 
 ### UI redesign plan
