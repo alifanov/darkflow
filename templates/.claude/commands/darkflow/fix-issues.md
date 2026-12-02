@@ -132,7 +132,7 @@ Detect the project's tech stack and run all available checks. Stop at the first 
 - Do NOT attempt the fix
 - Leave a comment on the task explaining exactly what human action is needed
 - **Before commenting, check the existing comments — if you (the bot) already left an equivalent `needs-human` explanation, do NOT post another one; just stop.**
-- Move the task out of the queue so the next run does not re-pick it: `~/.darkflow/df task needs-human $n`
+- Move the task out of the queue so the next run does not re-pick it, with the one line the owner sees on Today — what exactly they must do or provide: `~/.darkflow/df task needs-human $n --ask "Add STRIPE_KEY to Coolify env"`
 - Stop the run
 
 **If a check fails — fix it yourself, up to 3 attempts.** Read the error, fix the cause (never by
@@ -142,7 +142,7 @@ the top. A red check is ordinary work, not a reason to call a human.
 **After the 3rd failed attempt:**
 - Do NOT merge or push
 - Leave a comment on the task: what failed, what the three attempts tried, and the relevant error output (truncated to ~20 lines)
-- Move the task out of the queue: `~/.darkflow/df task needs-human $n`
+- Move the task out of the queue: `~/.darkflow/df task needs-human $n --ask "Checks fail after 3 attempts: <which check> — decide or fix by hand"`
 - Stop the run
 
 **If all checks pass (or no checks apply), proceed:**
@@ -211,7 +211,7 @@ Act on the exit code:
 |---|---|---|
 | `0` | CI green (or the project has no CI) | Continue — comment and close the task |
 | `2` | No workflow run appeared for this commit | Continue — treat as "no CI on this push", but say so in the task comment |
-| `1` | **CI red** | Do NOT close the task. Comment with the failing job's URL and the error output `ci-wait.sh` printed, then `~/.darkflow/df task needs-human $n` and stop |
+| `1` | **CI red** | Do NOT close the task. Comment with the failing job's URL and the error output `ci-wait.sh` printed, then `~/.darkflow/df task needs-human $n --ask "CI red after push: <job>"` and stop |
 
 `ci-wait.sh` blocks until the run finishes (10 min cap by default; override with `CI_WAIT_TIMEOUT`). It is the synchronous counterpart to the `ci-watch` routine — same signal, but reported while the session that caused it is still open.
 

@@ -41,8 +41,8 @@ export async function Sidebar() {
 
       <SidebarNav
         items={[
-          { href: "/approvals", label: "Ждут тебя", count: waiting, amber: true },
-          { href: "/", label: "Проекты" },
+          { href: "/", label: "Сегодня", count: waiting, amber: true },
+          { href: "/projects", label: "Проекты" },
           { href: "/summary", label: "Сводка" },
           { href: "/logs", label: "Активность" },
           { href: "/analytics", label: "Расходы" },

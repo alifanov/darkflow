@@ -91,6 +91,12 @@ model Issue {
   // Why a routine's `approved` task was filed as `proposed` instead: "weekly-cap" (the project's
   // autoApproveWeekly is used up) or "untrusted-source" (born from an email). Null = not held.
   heldReason      String?
+  // Which gate of docs/auto-approve.md makes this a human decision: money | public-words |
+  // data | legal | system-rules | direction. Null = not a gate (or filed before 4.56).
+  gate            String?
+  // One line for the owner: the question to answer or what the agent needs. The Today
+  // screen shows it instead of the title; falls back to the last comment's first line.
+  ask             String?
   // Snooze: fix-issues does not pick the task up before this moment. Null = no delay.
   scheduledFor    DateTime?
   // Lifecycle timestamps. createdAt is set once on POST /api/tasks; closedAt

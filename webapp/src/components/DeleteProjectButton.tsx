@@ -18,7 +18,7 @@ export function DeleteProjectButton({ projectId, projectName }: { projectId: str
         const data = await res.json();
         throw new Error(data.error ?? res.statusText);
       }
-      router.push("/");
+      router.push("/projects");
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unknown error");

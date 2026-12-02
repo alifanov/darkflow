@@ -16,6 +16,18 @@ and as `proposed` only when one of them fails — that is, when the task falls i
 The owner's triage queue («Needs approval») should hold **only** these. Anything else found
 there is a routine filing wrongly — `retro` counts it.
 
+**Say which gate and ask one question.** The owner answers on the Today screen with Yes / No,
+so a gated task carries the gate key and a one-line question — not a description:
+
+```bash
+~/.darkflow/df task create --status proposed --gate money \
+  --ask "Publish the extension to Chrome Web Store? One-time $5 developer fee" --title "…" --body "…"
+```
+
+Gate keys: `money`, `public-words`, `data`, `legal`, `system-rules`, `direction`. The same goes
+for a stuck task: `df task needs-human <n> --ask "Paste the GitHub App delivery for push 0d35c0c"`
+— what exactly the owner must do or provide, in one line.
+
 **How to pick the status — one question per finding:**
 
 | The finding is… | Status |

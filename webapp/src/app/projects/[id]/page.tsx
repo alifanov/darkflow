@@ -148,7 +148,7 @@ export default async function ProjectPage({
   return (
     <div>
       <div className="mb-6">
-        <Link href="/" className="text-sm" style={{ color: "var(--muted)" }}>
+        <Link href="/projects" className="text-sm" style={{ color: "var(--muted)" }}>
           ← Projects
         </Link>
         <div className="flex items-start justify-between gap-4 mt-2">

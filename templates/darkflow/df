@@ -80,11 +80,12 @@ usage:
   df task list [--status S] [--source S] [--action S] [--state open|closed|all] [--needs-human] [--format compact]
   df task view <n>
   df task create --title T [--body B] [--priority critical|high|medium|low] [--source S] [--status S] [--action reply|fix] [--needs-human] [--after ISO-DATE]
+                 [--gate money|public-words|data|legal|system-rules|direction] [--ask "one-line question for the owner"]
   df task set-status <n> <status>     (proposed|approved|in-progress|in-review|needs-human|closed)
   df task set-verify-fails <n> <k>   (worker-only: consecutive verify-task fails)
   df task set-priority <n> <critical|high|medium|low>
   df task set-action <n> reply|fix
-  df task needs-human <n>
+  df task needs-human <n> [--ask "what exactly the agent needs from the owner"]
   df task snooze <n> <ISO-DATE|clear>
   df task comment <n> --body B
   df task close <n>
@@ -155,9 +156,11 @@ case "$sub" in
     ;;
 
   create)
-    title="" body="" priority="medium" source="manual" status="" action="" after=""
+    title="" body="" priority="medium" source="manual" status="" action="" after="" gate="" ask=""
     while [[ $# -gt 0 ]]; do
       case "$1" in
+        --gate) gate="$2"; shift 2 ;;
+        --ask) ask="$2"; shift 2 ;;
         --title) title="$2"; shift 2 ;;
         --body) body="$2"; shift 2 ;;
         --priority) priority="$2"; shift 2 ;;
@@ -173,8 +176,10 @@ case "$sub" in
     payload=$(jq -n \
       --arg repoUrl "$REPO_URL" --arg title "$title" --arg body "$body" \
       --arg priority "$priority" --arg source "$source" --arg status "$status" --arg action "$action" \
-      --arg after "$after" '
+      --arg after "$after" --arg gate "$gate" --arg ask "$ask" '
       {repoUrl:$repoUrl, title:$title, priority:$priority, source:$source}
+      + (if $gate != "" then {gate:$gate} else {} end)
+      + (if $ask != "" then {ask:$ask} else {} end)
       + (if $body != "" then {body:$body} else {} end)
       + (if $status != "" then {status:$status} else {} end)
       + (if $action != "" then {action:$action} else {} end)
@@ -213,10 +218,16 @@ case "$sub" in
     ;;
 
   needs-human)
-    n=$(_task_number "${1:-}")
+    n=$(_task_number "${1:-}"); shift
+    ask=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in --ask) ask="$2"; shift 2 ;; *) usage ;; esac
+    done
     # Pulls the task off the approved queue and parks it on the human — mirrors
-    # what "approve" undoes (approving overwrites this status).
-    _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" '{"status":"needs-human"}' >/dev/null
+    # what "approve" undoes (approving overwrites this status). --ask is the one line
+    # the owner's Today screen shows: what exactly is needed to unblock it.
+    _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" \
+      "$(jq -n --arg a "$ask" '{status:"needs-human"} + (if $a != "" then {ask:$a} else {} end)')" >/dev/null
     ;;
 
   snooze)

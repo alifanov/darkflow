@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isTaskStatus, TASK_STATUSES } from "@/lib/task-status";
 import { parseTaskNumber } from "@/lib/task-number";
+import { GATES, isGate } from "@/lib/gates";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ interface PatchTaskBody {
   action?: string | null;
   scheduledFor?: string | null;
   verifyFails?: number;
+  gate?: string | null;
+  ask?: string | null;
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ number: string }> }) {
@@ -59,6 +62,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ nu
   if (body.status !== undefined && !isTaskStatus(body.status)) {
     return NextResponse.json({ error: `status must be one of: ${TASK_STATUSES.join(", ")}` }, { status: 400 });
   }
+  if (body.gate != null && !isGate(body.gate)) {
+    return NextResponse.json({ error: `gate must be one of: ${Object.keys(GATES).join(", ")}` }, { status: 400 });
+  }
 
   const project = await prisma.project.findUnique({ where: { repoUrl }, select: { id: true } });
   if (!project) {
@@ -73,6 +79,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ nu
   if (body.priority !== undefined) data.priority = body.priority;
   if (body.needsHuman === true) data.status = "needs-human";
   if (body.action !== undefined) data.action = body.action;
+  if (body.gate !== undefined) data.gate = body.gate;
+  if (body.ask !== undefined) data.ask = body.ask?.trim() || null;
   if (body.scheduledFor !== undefined) data.scheduledFor = body.scheduledFor ? new Date(body.scheduledFor) : null;
   if (body.verifyFails !== undefined) {
     if (!Number.isInteger(body.verifyFails) || body.verifyFails < 0) {

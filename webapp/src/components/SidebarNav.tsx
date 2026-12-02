@@ -8,7 +8,9 @@ type Item = { href: string; label: string; count?: number; amber?: boolean };
 // Client half of the sidebar: only the active-link highlight needs the pathname.
 export function SidebarNav({ items, projects, pausedCount }: { items: Item[]; projects: Item[]; pausedCount: number }) {
   const path = usePathname();
-  const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  // "/" and "/projects" are parents of other routes — only an exact match lights them up,
+  // so a project page highlights its own row, not «Проекты» as well.
+  const isActive = (href: string) => (href === "/" || href === "/projects" ? path === href : path.startsWith(href));
 
   const row = (it: Item) => {
     const on = isActive(it.href);
@@ -40,7 +42,7 @@ export function SidebarNav({ items, projects, pausedCount }: { items: Item[]; pr
           Проекты
         </span>
         {projects.map((p) => row({ ...p, amber: true }))}
-        {pausedCount > 0 && row({ href: "/?active=inactive", label: `${pausedCount} на паузе` })}
+        {pausedCount > 0 && row({ href: "/projects?active=inactive", label: `${pausedCount} на паузе` })}
       </nav>
     </>
   );

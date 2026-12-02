@@ -70,7 +70,7 @@ Then, on the task, post the attempt marker comment (in `language`):
 Only when `attempts >= 3`, or the fix needs a human — pull the task off the approved queue and flag it for a human:
 
 ```bash
-~/.darkflow/df task needs-human "$n"
+~/.darkflow/df task needs-human "$n" --ask "CI still red after 3 tries: <job> — <one-line cause>"
 ```
 
 Then comment (in `language`) explaining the situation — for the attempt-cap case: that auto-fix was tried 3 times and CI is still failing, with the latest failing checks and the most recent CI run link; for the blocked case: exactly what human action is required.

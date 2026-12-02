@@ -11,6 +11,20 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.56.0] — 2026-12-02
+
+### Web UI redesign, phase 2: Today
+- **Task store** — `Issue.gate` (money / public-words / data / legal / system-rules / direction)
+  and `Issue.ask` (one-line question for the owner); additive migration. `POST /api/tasks` and
+  `PATCH /api/tasks/[n]` accept and validate them.
+- **df** — `df task create --gate G --ask "…"` and `df task needs-human <n> --ask "…"`.
+- **Workflow** — `auto-approve.md` tells routines to file gated tasks with the gate and a Yes/No
+  question; fix-issues, fix-ci-issue and mailbox-check pass `--ask` when they park a task.
+- **Web UI** — `/` is now «Сегодня»: tiles (решить / помочь агенту / сделано само за неделю), gate
+  rows with Да / Нет, stuck rows with Ответить (comment + back to approved) / Ещё попытка / Закрыть.
+  The question is `ask`, else the first line of the last comment, else the title — so tasks filed
+  before this release still read sensibly. The projects list moved to `/projects`.
+
 ## [4.55.0] — 2026-12-02
 
 ### Web UI redesign, phase 1: the shell

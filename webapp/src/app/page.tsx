@@ -1,203 +1,123 @@
-import { cookies } from "next/headers";
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { ProjectRow } from "@/components/ProjectRow";
-import { ProjectFilterLinks } from "@/components/ProjectFilterLinks";
-import { GhTokenForm } from "@/components/GhTokenForm";
-import { IssuesActivityChart, type IssueActivityDay } from "@/components/IssuesActivityChart";
+import { GATES, isGate } from "@/lib/gates";
+import { TodayRow, type TodayItem } from "@/components/TodayRow";
+import type { IssueComment } from "@/components/IssueTableRow";
 
 export const dynamic = "force-dynamic";
 
-type ActiveFilterKey = "all" | "active" | "inactive";
+const GATE_ICON: Record<string, string> = {
+  money: "M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
+  "public-words": "M4 5h16v11H8l-4 4z",
+  data: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  legal: "M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z",
+  "system-rules": "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
+  direction: "M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z",
+  none: "M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V15M12 18h.01",
+};
+const STUCK_ICON = "M15 7a4 4 0 1 1-3.9 5H3v4h3v-2h2v2h3.1A4 4 0 0 1 15 7z";
 
-function isActiveFilterKey(v: string | undefined): v is ActiveFilterKey {
-  return v === "all" || v === "active" || v === "inactive";
+// The question the owner sees: the routine's own one-liner, else what the agent last said,
+// else the title. Agents always comment before parking a task, so the fallback is rarely blank.
+function questionOf(t: { ask: string | null; title: string; comments: unknown }): string {
+  if (t.ask) return t.ask;
+  const last = ((t.comments as IssueComment[] | null) ?? []).at(-1)?.body ?? "";
+  const line = last
+    .split("\n")
+    .map((l) => l.replace(/[*`#>]/g, "").trim())
+    .find(Boolean);
+  if (!line) return t.title;
+  return line.length > 160 ? `${line.slice(0, 157)}…` : line;
 }
 
-type DayCount = { day: Date; count: bigint };
+export default async function TodayPage() {
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000);
+  const active = { project: { active: true } };
+  const select = { id: true, number: true, title: true, ask: true, gate: true, comments: true, project: { select: { name: true, repoUrl: true } } };
 
-// Build the last-7-days (UTC, inclusive of today) created-vs-closed activity
-// series across all projects. Two grouped raw queries (one per timestamp
-// column) are merged into a 7-slot array seeded with every day so zero-activity
-// days still render. createdAt/closedAt are nullable, so pre-update workers
-// simply don't contribute.
-async function getIssueActivity(): Promise<IssueActivityDay[]> {
-  const [createdRaw, closedRaw] = await Promise.all([
-    prisma.$queryRaw<DayCount[]>`
-      SELECT date_trunc('day', "createdAt")::date AS day, COUNT(*)::bigint AS count
-      FROM "Issue"
-      WHERE "createdAt" >= date_trunc('day', now()) - interval '6 days'
-      GROUP BY day`,
-    prisma.$queryRaw<DayCount[]>`
-      SELECT date_trunc('day', "closedAt")::date AS day, COUNT(*)::bigint AS count
-      FROM "Issue"
-      WHERE "closedAt" >= date_trunc('day', now()) - interval '6 days'
-      GROUP BY day`,
+  const [gates, stuck, held, shipped, pausedWaiting] = await Promise.all([
+    prisma.issue.findMany({ where: { ...active, status: "proposed", heldReason: null }, select, orderBy: { number: "desc" } }),
+    prisma.issue.findMany({ where: { ...active, status: "needs-human" }, select, orderBy: { number: "desc" } }),
+    prisma.issue.count({ where: { ...active, status: "proposed", heldReason: { not: null } } }),
+    prisma.issue.count({ where: { ...active, status: "closed", closedAt: { gte: weekAgo } } }),
+    prisma.issue.count({ where: { project: { active: false }, status: { in: ["proposed", "needs-human"] } } }),
   ]);
 
-  const key = (d: Date) => d.toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
-  const createdBy = new Map(createdRaw.map((r) => [key(new Date(r.day)), Number(r.count)]));
-  const closedBy = new Map(closedRaw.map((r) => [key(new Date(r.day)), Number(r.count)]));
+  const toItem = (kind: TodayItem["kind"]) => (t: (typeof gates)[number]): TodayItem => ({
+    id: t.id,
+    number: t.number,
+    repoUrl: t.project.repoUrl,
+    project: t.project.name,
+    kind,
+    question: kind === "gate" ? (t.ask ?? t.title) : questionOf(t),
+    chip: kind === "stuck" ? "агент застрял" : isGate(t.gate) ? GATES[t.gate] : "решение",
+    icon: kind === "stuck" ? STUCK_ICON : GATE_ICON[t.gate ?? "none"] ?? GATE_ICON.none,
+  });
 
-  const days: IssueActivityDay[] = [];
-  const today = new Date();
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - i));
-    const k = key(d);
-    days.push({
-      day: `${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`,
-      created: createdBy.get(k) ?? 0,
-      closed: closedBy.get(k) ?? 0,
-    });
-  }
-  return days;
-}
-
-type ErrorCount = { projectId: string; count: bigint };
-
-// Count routine-log entries that errored in the last 24h per project. The worker
-// writes each routine's outcome as `ran <name> — ok` on success or
-// `ran <name> — exit:N` on failure, so an `exit:` marker in the summary uniquely
-// flags a failed run. The project page also shows the last 24h of logs.
-async function getRoutineErrorCounts(): Promise<Map<string, number>> {
-  const rows = await prisma.$queryRaw<ErrorCount[]>`
-    SELECT "projectId", COUNT(*)::bigint AS count
-    FROM "RoutineLog"
-    WHERE "timestamp" >= now() - interval '24 hours' AND "summary" LIKE '%exit:%'
-    GROUP BY "projectId"`;
-  return new Map(rows.map((r) => [r.projectId, Number(r.count)]));
-}
-
-export default async function ProjectsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ active?: string }>;
-}) {
-  const { active } = await searchParams;
-  const cookieStore = await cookies();
-  const cookieFilter = cookieStore.get("projectsFilter")?.value;
-  const activeFilter: ActiveFilterKey = isActiveFilterKey(active)
-    ? active
-    : isActiveFilterKey(cookieFilter)
-      ? cookieFilter
-      : "active"; // paused projects are noise by default; the "All" chip still shows them
-
-  const [rawProjects, settings, issueActivity, routineErrors] = await Promise.all([
-    prisma.project.findMany({
-      include: {
-        _count: { select: { issues: { where: { status: { not: "closed" } } } } },
-        issues: {
-          where: { status: { not: "closed" } },
-          select: { id: true, status: true, scheduledFor: true },
-        },
-        routineLogs: {
-          orderBy: { timestamp: "desc" },
-          take: 1,
-          select: { routine: true, timestamp: true },
-        },
-        analyticsSnapshots: {
-          orderBy: { capturedAt: "desc" },
-          take: 1,
-          select: { profit7d: true },
-        },
-      },
-    }),
-    prisma.settings.findUnique({ where: { id: "global" } }),
-    getIssueActivity(),
-    getRoutineErrorCounts(),
-  ]);
-
-  const projects = rawProjects
-    .filter((p) => {
-      if (activeFilter === "active") return p.active;
-      if (activeFilter === "inactive") return !p.active;
-      return true;
-    })
-    .sort((a, b) => {
-      const aProposed = a.issues.some((i) => i.status === "proposed") ? 1 : 0;
-      const bProposed = b.issues.some((i) => i.status === "proposed") ? 1 : 0;
-      if (bProposed !== aProposed) return bProposed - aProposed;
-      return b._count.issues - a._count.issues;
-    });
+  const tiles = [
+    { n: gates.length, label: "решить", color: "var(--yellow)", bg: "#3a3322" },
+    { n: stuck.length, label: "помочь агенту", color: "var(--yellow)", bg: "var(--surface)" },
+    { n: shipped, label: "сделано само за неделю", color: "var(--green)", bg: "#264034" },
+  ];
 
   return (
-    <div>
-      <div className="mb-5">
-        <GhTokenForm hasToken={!!settings?.ghToken} />
+    <div className="flex max-w-5xl flex-col gap-8">
+      <h1 className="text-[32px] font-bold tracking-tight">Сегодня</h1>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {tiles.map((t) => (
+          <div key={t.label} className="flex flex-col gap-2.5 rounded-2xl p-5" style={{ background: t.bg }}>
+            <span className="font-mono text-[44px] font-medium leading-none" style={{ color: t.color }}>
+              {t.n}
+            </span>
+            <span className="text-[15px]" style={{ color: "var(--text)" }}>
+              {t.label}
+            </span>
+          </div>
+        ))}
       </div>
 
-      <div className="mb-6">
-        <IssuesActivityChart data={issueActivity} />
-      </div>
-
-      <div className="flex items-center gap-3 mb-6">
-        <h1 className="text-2xl font-bold" style={{ color: "var(--text)" }}>
-          Projects
-        </h1>
-        {projects.length > 0 && (
-          <span
-            className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-            style={{ background: "var(--surface)", color: "var(--muted)", border: "1px solid var(--border)" }}
-          >
-            {projects.length}
-          </span>
-        )}
-        <ProjectFilterLinks activeFilter={activeFilter} />
-      </div>
-      {projects.length === 0 ? (
-        <p style={{ color: "var(--muted)" }}>
-          No projects yet. Worker will register projects on first sync.
+      {gates.length + stuck.length === 0 && (
+        <p className="text-lg" style={{ color: "var(--muted)" }}>
+          Вопросов нет — автопилот справляется сам.
         </p>
-      ) : (
-        <div style={{ border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden" }}>
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)" }}>
-                {["#", "Name", "Domain", "Branch", "Lang", "Open Issues", "Needs approval", "Approved", "Needs Human", "Errors", "Profit 7d", "Last routine"].map((col, i) => (
-                  <th
-                    key={col}
-                    className={`py-2 px-4 text-xs font-medium uppercase tracking-wider text-left${[5, 6, 7, 8, 9, 10].includes(i) ? " text-right" : ""}`}
-                    style={{ color: "var(--muted)" }}
-                  >
-                    {col}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((p, idx) => {
-                const lastLog = p.routineLogs[0] ?? null;
+      )}
 
-                return (
-                  <ProjectRow
-                    key={p.id}
-                    index={idx + 1}
-                    id={p.id}
-                    name={p.name}
-                    active={p.active}
-                    domain={p.domain}
-                    branch={p.branch}
-                    language={p.language}
-                    proposedCount={p.issues.filter((i) => i.status === "proposed").length}
-                    approvedCount={
-                      p.issues.filter(
-                        (i) => i.status === "approved" && !(i.scheduledFor && i.scheduledFor > new Date()),
-                      ).length
-                    }
-                    snoozedCount={
-                      p.issues.filter(
-                        (i) => i.status === "approved" && !!i.scheduledFor && i.scheduledFor > new Date(),
-                      ).length
-                    }
-                    needsHumanCount={p.issues.filter((i) => i.status === "needs-human").length}
-                    totalIssues={p._count.issues}
-                    errorCount={routineErrors.get(p.id) ?? 0}
-                    profit7d={p.analyticsSnapshots[0]?.profit7d ?? null}
-                    lastRoutine={lastLog ? { routine: lastLog.routine, timestamp: lastLog.timestamp.toISOString() } : null}
-                  />
-                );
-              })}
-            </tbody>
-          </table>
+      {[
+        { title: "Решить", items: gates.map(toItem("gate")) },
+        { title: "Помочь агенту", items: stuck.map(toItem("stuck")) },
+      ]
+        .filter((g) => g.items.length > 0)
+        .map((g) => (
+          <section key={g.title} className="flex flex-col gap-2">
+            <h2 className="mb-1 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "#f2cf8a" }}>
+              <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--yellow)" }} />
+              {g.title}
+            </h2>
+            {g.items.map((it) => (
+              <TodayRow key={it.id} item={it} />
+            ))}
+          </section>
+        ))}
+
+      {(held > 0 || pausedWaiting > 0) && (
+        <div className="flex flex-wrap gap-5 text-sm" style={{ color: "var(--muted)" }}>
+          {held > 0 && (
+            <span>
+              {held} готовых задач ждут недельного лимита ·{" "}
+              <Link href="/approvals" style={{ color: "var(--accent)" }}>
+                посмотреть
+              </Link>
+            </span>
+          )}
+          {pausedWaiting > 0 && (
+            <span>
+              {pausedWaiting} задач в проектах на паузе ·{" "}
+              <Link href="/approvals" style={{ color: "var(--accent)" }}>
+                посмотреть
+              </Link>
+            </span>
+          )}
         </div>
       )}
     </div>
