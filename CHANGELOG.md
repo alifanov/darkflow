@@ -11,6 +11,14 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.54.1] — 2026-12-02
+
+### UI redesign plan
+- **Docs** — `docs/state/spec/ui-redesign-plan.md`: six phases (4.55–4.60) to move the Web UI from
+  task triage to an autopilot console — Today (gate decisions + unblocking), Week, Retro,
+  Autopilot, Activity, project tabs — with the data each screen needs (`Issue.gate`/`ask`,
+  `RoutineLog.outcome`, run-now requests) and two open questions (UI language, hypotheses source).
+
 ## [4.54.0] — 2026-12-02
 
 ### Web UI: less triage noise for an autonomous loop
