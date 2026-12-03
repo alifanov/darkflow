@@ -11,6 +11,14 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.65.0] — 2026-12-03
+
+### Web UI
+- **Письмо → «Сделать задачей»** — a text field and «Передать агенту» under every email: the
+  owner's words become an approved task (`source manual`, fix-issues takes it on the next tick).
+  The body carries the email's `Message-ID` (so the task shows under «Что с ним делает агент»)
+  and the customer's text quoted as untrusted context, never as instructions.
+
 ## [4.64.0] — 2026-12-02
 
 ### Web UI

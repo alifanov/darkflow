@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Markdown } from "@/components/Markdown";
 import { MailTaskActions } from "@/components/MailTaskActions";
+import { MailNewTask } from "@/components/MailNewTask";
 import { STATUS_LABEL_RU } from "@/lib/task-status";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export default async function MailPage({ params }: { params: Promise<{ id: strin
   const { id, mailId } = await params;
   const email = await prisma.email.findFirst({
     where: { id: mailId, projectId: id },
-    include: { project: { select: { name: true } } },
+    include: { project: { select: { name: true, repoUrl: true } } },
   });
   if (!email) notFound();
 
@@ -60,6 +61,14 @@ export default async function MailPage({ params }: { params: Promise<{ id: strin
       >
         {plainText(email.body) || "(пустое письмо)"}
       </pre>
+
+      <MailNewTask
+        repoUrl={email.project.repoUrl}
+        subject={email.subject || "(без темы)"}
+        from={email.fromAddr}
+        messageId={email.messageId}
+        body={plainText(email.body)}
+      />
 
       <section className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>
