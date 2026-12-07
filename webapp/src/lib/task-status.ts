@@ -16,7 +16,7 @@ export const STATUS_LABEL_RU: Record<string, string> = {
 };
 export const PRIORITY_LABEL_RU: Record<string, string> = { critical: "критично", high: "высокий", medium: "средний", low: "низкий" };
 
-// One entry of Issue.comments (JSON column).
+// One entry of Task.comments (JSON column).
 export interface IssueComment {
   author?: string;
   body?: string;

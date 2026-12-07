@@ -36,7 +36,7 @@ export default async function MailPage({ params }: { params: Promise<{ id: strin
 
   const tasks = email.messageId.startsWith("uid:")
     ? []
-    : await prisma.issue.findMany({
+    : await prisma.task.findMany({
         where: { projectId: id, body: { contains: email.messageId } },
         orderBy: { number: "desc" },
       });

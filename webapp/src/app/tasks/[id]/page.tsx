@@ -53,7 +53,7 @@ const isOwner = (a?: string) => !a || a === "owner" || a === "human";
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const issue = await prisma.issue.findUnique({
+  const issue = await prisma.task.findUnique({
     where: { id },
     include: { project: { select: { name: true, repoUrl: true } } },
   });

@@ -8,16 +8,16 @@ export const runtime = "nodejs";
 
 export async function POST(
   _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ ref: string }> }
 ) {
   try {
-    const { id } = await params;
-    const issue = await prisma.issue.findUnique({
+    const { ref: id } = await params;
+    const issue = await prisma.task.findUnique({
       where: { id },
       include: { project: { select: { localPath: true, name: true } } },
     });
     if (!issue) {
-      return NextResponse.json({ error: "Issue not found" }, { status: 404 });
+      return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
 
     const localPath = issue.project.localPath?.trim();

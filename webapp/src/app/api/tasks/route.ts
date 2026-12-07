@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
   }
   if (status === "approved" && source !== "manual") {
     if (priority !== "critical") {
-      const used = await prisma.issue.count({
+      const used = await prisma.task.count({
         where: {
           projectId: project.id,
           autoApproved: true,
@@ -143,7 +143,7 @@ export async function GET(req: NextRequest) {
   // `state` is a compat alias for callers still passing --state open|closed|all
   // (df CLI, worker, routine templates) — "closed" is just a status value now.
   const state = sp.get("state") ?? "open";
-  const where: Prisma.IssueWhereInput = { projectId: project.id };
+  const where: Prisma.TaskWhereInput = { projectId: project.id };
   if (state === "open") where.status = { not: "closed" };
   else if (state === "closed") where.status = "closed";
   const status = sp.get("status");
@@ -155,7 +155,7 @@ export async function GET(req: NextRequest) {
   // Compat with pre-4.38 callers: ?needsHuman=true is the "needs-human" status.
   if (sp.get("needsHuman") === "true") where.status = "needs-human";
 
-  const tasks = await prisma.issue.findMany({
+  const tasks = await prisma.task.findMany({
     where,
     orderBy: { number: "asc" },
     select: {

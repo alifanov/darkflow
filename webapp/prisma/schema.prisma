@@ -44,7 +44,7 @@ model Project {
   settingsUpdatedAt  DateTime?
   createdAt     DateTime  @default(now())
 
-  issues             Issue[]
+  tasks              Task[]
   analyticsSnapshots AnalyticsSnapshot[]
   securityStatus     SecurityStatus?
   architectureStatus ArchitectureStatus?
@@ -73,7 +73,7 @@ model Email {
   @@index([projectId, sentAt])
 }
 
-model Issue {
+model Task {
   id              String    @id @default(cuid())
   projectId       String
   number          Int

@@ -60,13 +60,13 @@ export default async function WeekPage() {
       localPath: true,
       revenueManualMonthly: true,
       analyticsSnapshots: { orderBy: { capturedAt: "desc" }, take: 1, select: { profit7d: true, revenue7d: true } },
-      issues: {
+      tasks: {
         where: { status: { not: "closed" } },
         select: { title: true, body: true, status: true, gate: true, heldReason: true, verifyFails: true },
       },
     },
   });
-  const shipped = await prisma.issue.count({ where: { project: { active: true }, status: "closed", closedAt: { gte: weekAgo } } });
+  const shipped = await prisma.task.count({ where: { project: { active: true }, status: "closed", closedAt: { gte: weekAgo } } });
   const rows = await Promise.all(projects.map(async (p) => ({ ...p, hyp: await readHypotheses(p.localPath), tuning: await readTuning(p.localPath) })));
 
   const all = rows.flatMap((r) => r.hyp?.items ?? []);
@@ -135,7 +135,7 @@ export default async function WeekPage() {
                         )}
                       </span>
                       {bets.slice(0, SHOWN).map((h, j) => {
-                        const f = flagOf(h, r.issues, today);
+                        const f = flagOf(h, r.tasks, today);
                         return (
                           <div
                             key={`${h.id}-${j}`}

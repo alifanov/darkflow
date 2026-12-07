@@ -6,8 +6,8 @@ import { parseTaskNumber } from "@/lib/task-number";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ number: string }> }) {
-  const { number } = await params;
+export async function POST(req: NextRequest, { params }: { params: Promise<{ ref: string }> }) {
+  const { ref: number } = await params;
   const repoUrl = req.nextUrl.searchParams.get("repoUrl");
   if (!repoUrl) {
     return NextResponse.json({ error: "repoUrl is required" }, { status: 400 });
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ num
     return NextResponse.json({ error: "project not found for repoUrl" }, { status: 404 });
   }
 
-  const task = await prisma.issue.findUnique({
+  const task = await prisma.task.findUnique({
     where: { projectId_number: { projectId: project.id, number: n } },
     select: { id: true, comments: true },
   });
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ num
   const comments = ((task.comments as IssueComment[] | null) ?? []).concat([
     { author: body.author ?? "darkflow", body: body.body, createdAt: new Date().toISOString() },
   ]);
-  await prisma.issue.update({ where: { id: task.id }, data: { comments: comments as unknown as Prisma.InputJsonValue } });
+  await prisma.task.update({ where: { id: task.id }, data: { comments: comments as unknown as Prisma.InputJsonValue } });
 
   return NextResponse.json({ ok: true, comments });
 }

@@ -25,7 +25,8 @@ if [[ -n "$loops" ]]; then echo "stopping web-screen restart loop(s): $(echo $lo
 pid="$(/usr/sbin/lsof -ti "tcp:$PORT" -sTCP:LISTEN 2>/dev/null || true)"
 if [[ -n "$pid" ]]; then echo "freeing :$PORT (pid $pid)"; kill $pid 2>/dev/null || true; sleep 1; fi
 
-(cd webapp && "$PNPM" build)
+# Migrations before the build: prerender queries the DB, so a new table must exist first.
+(cd webapp && "$PNPM" exec prisma migrate deploy && "$PNPM" build)
 
 mkdir -p "$LA" "$LOGDIR"
 cat > "$PLIST" <<EOF

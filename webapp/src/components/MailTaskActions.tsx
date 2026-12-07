@@ -10,7 +10,7 @@ export function MailTaskActions({ issueId, closed, hasDraft }: { issueId: string
   const [error, setError] = useState(false);
   const go = (path: string, body?: object) => async () => {
     setBusy(true);
-    const res = await fetch(`/api/issues/${issueId}/${path}`, {
+    const res = await fetch(`/api/tasks/${issueId}/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body ?? {}),

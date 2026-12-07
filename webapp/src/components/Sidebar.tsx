@@ -16,12 +16,12 @@ export async function Sidebar() {
     prisma.project.findMany({
       where: { active: true },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, _count: { select: { issues: { where: { status: { in: WAITING } } } } } },
+      select: { id: true, name: true, _count: { select: { tasks: { where: { status: { in: WAITING } } } } } },
     }),
     prisma.project.count({ where: { active: false } }),
   ]);
   const latest = getLatestDarkflowVersion();
-  const waiting = projects.reduce((n, p) => n + p._count.issues, 0);
+  const waiting = projects.reduce((n, p) => n + p._count.tasks, 0);
 
   const lastSeen = settings?.workerLastSeen ? new Date(settings.workerLastSeen).getTime() : null;
   // A tick is 120s: 300s = two missed ticks before the worker reads as offline.
@@ -48,7 +48,7 @@ export async function Sidebar() {
           { href: "/autopilot", label: "Автопилот" },
           { href: "/activity", label: "Активность" },
         ]}
-        projects={projects.map((p) => ({ href: `/projects/${p.id}`, label: p.name, count: p._count.issues }))}
+        projects={projects.map((p) => ({ href: `/projects/${p.id}`, label: p.name, count: p._count.tasks }))}
         pausedCount={pausedCount}
       />
 

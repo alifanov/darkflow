@@ -20,13 +20,13 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
       active: true,
       autoApproveWeekly: true,
       // Same count as the weekly cap in POST /api/tasks.
-      _count: { select: { issues: { where: { autoApproved: true, priority: { not: "critical" }, createdAt: { gte: weekAgo } } } } },
+      _count: { select: { tasks: { where: { autoApproved: true, priority: { not: "critical" }, createdAt: { gte: weekAgo } } } } },
     },
   });
   const p = projects.find((x) => x.id === wanted) ?? projects.find((x) => x.active) ?? projects[0];
   if (!p) return <p style={{ color: "var(--muted)" }}>Проектов нет.</p>;
 
-  const done = await prisma.issue.findMany({
+  const done = await prisma.task.findMany({
     where: { projectId: p.id, autoApproved: true, status: "closed", closedAt: { gte: new Date(Date.now() - 30 * 86_400_000) } },
     orderBy: { closedAt: "desc" },
     take: 20,
@@ -53,7 +53,7 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
         </nav>
       )}
 
-      {mode === "gates" && <CapStepper key={p.id} projectId={p.id} cap={p.autoApproveWeekly} used={p._count.issues} />}
+      {mode === "gates" && <CapStepper key={p.id} projectId={p.id} cap={p.autoApproveWeekly} used={p._count.tasks} />}
 
       <section className="flex flex-col gap-1.5">
         <h2 className="mb-1 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>

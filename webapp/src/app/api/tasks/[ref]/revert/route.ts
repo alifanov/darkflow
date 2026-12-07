@@ -4,14 +4,14 @@ import { createWithNextNumber } from "@/lib/tasks";
 
 // «Откатить» a task the loop shipped without the owner: an approved task for fix-issues to
 // revert the change. The owner's click is the decision, so no gate waits on it.
-export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const t = await prisma.issue.findUnique({
+export async function POST(_req: NextRequest, { params }: { params: Promise<{ ref: string }> }) {
+  const { ref: id } = await params;
+  const t = await prisma.task.findUnique({
     where: { id },
     select: { projectId: true, number: true, title: true, project: { select: { language: true } } },
   });
-  if (!t) return NextResponse.json({ error: "Issue not found" }, { status: 404 });
-  await prisma.issue.update({ where: { id }, data: { disputed: true } });
+  if (!t) return NextResponse.json({ error: "Task not found" }, { status: 404 });
+  await prisma.task.update({ where: { id }, data: { disputed: true } });
 
   const ru = t.project.language === "Russian";
   const title = ru ? `Откатить #${t.number}: ${t.title}` : `Revert #${t.number}: ${t.title}`;

@@ -11,6 +11,21 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.66.0] — 2026-12-07
+
+### Web UI
+- **`Issue` → `Task`** — the task table is renamed in the database and the code (`prisma.task`,
+  `Project.tasks`). Migration `20261207120000_rename_issue_to_task` only renames the table, its keys
+  and indexes — every row stays. Rehearsed on a copy of the live DB (3730 tasks).
+- **`/api/issues/[id]/*` → `/api/tasks/[ref]/*`** — one segment takes a task number (with `repoUrl`,
+  as `df` and the worker send it) or a task id (the Web UI buttons). `df` and the worker are unchanged.
+- **Host builds apply migrations first** — `make web`, `make web-screen` and `make web-launchd`
+  run `prisma migrate deploy` before `pnpm build` (prerender queries the DB).
+
+### Docs
+- `docs/state/spec/data-model-plan.md` — data model for the autonomous loop: task events, delivery,
+  observations vs hypotheses, tuning in the DB, dead tables to drop.
+
 ## [4.65.0] — 2026-12-03
 
 ### Web UI

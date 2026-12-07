@@ -26,7 +26,7 @@ export default async function ProjectsPage() {
         name: true,
         domain: true,
         active: true,
-        _count: { select: { issues: { where: { status: { in: WAITING } } } } },
+        _count: { select: { tasks: { where: { status: { in: WAITING } } } } },
         analyticsSnapshots: {
           orderBy: { capturedAt: "desc" },
           take: 1,
@@ -73,9 +73,9 @@ export default async function ProjectsPage() {
                       {p.domain.replace(/^https?:\/\//, "")}
                     </span>
                   )}
-                  {p._count.issues > 0 && (
+                  {p._count.tasks > 0 && (
                     <span className="ml-auto whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: "#3a3322", color: "#f2cf8a" }}>
-                      {p._count.issues} ждут тебя
+                      {p._count.tasks} ждут тебя
                     </span>
                   )}
                 </div>
@@ -111,9 +111,9 @@ export default async function ProjectsPage() {
                 style={{ background: "var(--surface)", color: "var(--text)" }}
               >
                 <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                {p._count.issues > 0 && (
+                {p._count.tasks > 0 && (
                   <span className="font-mono text-xs" style={{ color: "var(--muted)" }}>
-                    {p._count.issues}
+                    {p._count.tasks}
                   </span>
                 )}
               </Link>

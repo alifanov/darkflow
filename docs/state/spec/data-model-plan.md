@@ -1,0 +1,159 @@
+# План: модель данных под автономный цикл
+
+Разбор 2026-12-07. Цикл `гипотеза → задача → PR → проверка → выкатка → замер → вердикт → правка правил`
+хранится в БД только серединой (`Task`, до 4.66 — `Issue`). Остальное — markdown, текст логов, комментарии, `jsonl`
+на диске воркера; связи восстанавливаются регэкспами (`retro/page.tsx`: `": pass"`, `"Откатить #"`,
+`Based on: H-\d+`, `"exit:"`). Цель — цикл считает себя сам из БД, без парсинга текста.
+
+Решение владельца 2026-12-07: берём все пять пунктов разбора + удаление мёртвых таблиц.
+Отменяет решение 2026-12-02 «гипотезы/tuning остаются markdown, UI читает JSON».
+`hypotheses.md` в проектах удаляется (решение 2026-12-07): единственный источник — БД, агенты
+читают через `df hyp`.
+
+**Сущности и связи** (решение 2026-12-07):
+
+```
+ письмо ─┐
+ логи  ──┼──→ Observation ── incident / defect: сразу ──→ Task
+ метрики ┘    (key, streak)                               ▲
+                   │ signal: 3 прогона подряд / 2 источника │ 1:N (шаги)
+                   └──────────────→ Hypothesis ───────────┘
+```
+
+- Наблюдение ≠ гипотеза: наблюдение — факт («вижу X»), гипотеза — ставка с метрикой, окном и вердиктом.
+- `Observation.taskId?` — инцидент/дефект; повтор того же `key` при открытой задаче только растит `streak`,
+  при закрытой — регрессия, новая задача.
+- `Observation.hypothesisId?` — сигнал набрал порог; несколько наблюдений = доказательства одной гипотезы.
+- `Task.hypothesisId?` — шаги гипотезы. Задача без обеих связей — ручная или правка правил от retro.
+
+## Фаза 0 — `Issue` → `Task` (4.66) ✅
+
+Миграция `20261207120000_rename_issue_to_task` — только `RENAME` таблицы, PK, FK и индексов (сгенерированная
+Prisma удалила бы таблицу). Отрепетирована на копии боевой БД: 3730 строк на месте. `/api/issues/[id]/*` →
+`/api/tasks/[ref]/*`: сегмент `[ref]` — номер (с `repoUrl`, для `df`) или `id` (для UI). Хостовая сборка
+(`make web`, `web-screen`, `web-launchd`) теперь делает `prisma migrate deploy` перед `pnpm build`.
+
+## Фаза A — история задачи, выкатка, связь запусков (4.67)
+
+Почти целиком на сервере: все смены статуса уже идут через 3 места (PATCH `/api/tasks/[n]`,
+POST `/api/tasks`, `/api/tasks/[ref]/*`), воркер — только через `df`.
+
+```prisma
+model TaskEvent {
+  id      String   @id @default(cuid())
+  taskId  String
+  task    Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  kind    String   // status | verify-pass | verify-fail | merged | deploy-pass | deploy-fail | reverted | disputed | held
+  from    String?  // status before (kind=status)
+  to      String?  // status after
+  actor   String   // owner | worker | routine:<name>
+  note    String?  // reason, sha, PR URL
+  at      DateTime @default(now())
+  @@index([taskId, at])
+  @@index([kind, at])
+}
+// Task: + prUrl String?  (вместо поиска «Landed:» в комментариях)
+// RoutineLog: + taskId String?, + outcome String?  // ok | fail | limit | skipped
+```
+
+| # | Шаг | Файлы |
+|---|---|---|
+| A1 | Миграция (только ADD/CREATE) | `schema.prisma` |
+| A2 | `lib/task-events.ts`: `transition(task, data, actor, note?)` — update + event в одной транзакции; все 3 точки входа через него | `api/tasks/**` |
+| A3 | `actor`: UI → `owner`; `df` шлёт `DARKFLOW_ACTOR` (воркер ставит `worker`, запуск рутины — `routine:<name>`) | `df`, `darkflow-run.sh` |
+| A4 | `df task set-status <n> <s> [--reason R]`, `df task event <n> <kind> [--note N]`, `df task set-pr <n> <url>` | `df`, API |
+| A5 | Воркер пишет события: verify pass/fail, merged (sha), deploy pass/fail, reverted; `verify_task` берёт `prUrl` (фолбэк — «Landed:») | `darkflow-run.sh` |
+| A6 | `fix-issues` ставит `df task set-pr` | `fix-issues.md` |
+| A7 | `PENDING_LOGS` несут номер задачи/`outcome`; ingest пишет | `darkflow-run.sh`, `api/ingest` |
+| A8 | «Разбор цикла» и «Автопилот» считают по событиям: без человека = нет событий `actor=owner` | `retro/page.tsx`, `autopilot/page.tsx` |
+
+**Готово:** в `retro/page.tsx` нет ни одного `contains`/`startsWith` по тексту.
+
+## Фаза B — наблюдения и гипотезы в БД (4.68)
+
+```prisma
+model Hypothesis {
+  id         String    @id @default(cuid())
+  projectId  String
+  key        String    // H-044, sequential per project, never reused
+  name       String?   // 2–4 words for the Week board
+  bet        String
+  stage      String    // testing | measuring | confirmed | refuted | abandoned
+  until      DateTime? // testing/measuring deadline
+  metric     String?
+  baseline   String?
+  method     String?
+  surface    String?
+  ownerAudit String?
+  minData    String?
+  rollback   String?
+  before     String?
+  after      String?
+  moneySpent Float?
+  source     String?
+  evidence   String?   // log refs; the observations behind it link via Observation.hypothesisId
+  createdAt  DateTime  @default(now())
+  closedAt   DateTime?
+  tasks      Task[]
+  @@unique([projectId, key])
+}
+// Task: + hypothesisId String?
+
+model Observation {
+  id           String   @id @default(cuid())
+  projectId    String
+  key          String   // dedupe fingerprint: "signoz:POST /api/x 500", "mail:<thread>", "funnel:checkout-drop"
+  kind         String   // incident | defect | signal
+  source       String   // routine name or "mailbox"
+  title        String
+  streak       Int      @default(1)  // consecutive runs of `source` that saw it; a clean run resets it
+  sources      String[] // distinct sources that saw it (the "2 sources" rule)
+  firstSeen    DateTime @default(now())
+  lastSeen     DateTime @default(now())
+  status       String   @default("open") // open | promoted | dismissed
+  taskId       String?
+  hypothesisId String?
+  @@unique([projectId, key])
+}
+```
+
+| # | Шаг |
+|---|---|
+| B0 | `/api/observations` + `df obs seen <key> --kind … --title …` (сервер считает streak и порог, отвечает «завести задачу / гипотезу / ждать»); стадия `tracking` уходит из гипотез в наблюдения |
+| B1 | Миграция + `/api/hypotheses` (list/get/create/patch, `key` выдаёт сервер) |
+| B2 | `df hyp list|view|create|set <key> --stage … --until …`, `df task create --hyp H-044` |
+| B3 | Импорт: одноразовый скрипт `hypotheses.json` (+ markdown для полей, которых нет в JSON) → БД по каждому проекту |
+| B4 | Шаблоны рутин (`analytics-review`, `seo-check`, `ads-review`, `plan-hypotheses`, `retro`) — через `df hyp`, не правят `hypotheses.md` |
+| B5 | Алерт «просрочено» считает webapp из БД; awk в воркере удалить |
+| B6 | «Неделя»/«Разбор цикла» читают БД; `readHypotheses` из `project-docs.ts` удалить |
+
+## Фаза C — tuning в БД (4.69)
+
+```prisma
+// Project: + tuning Json?   // { "<param>": value } — только отличия от дефолтов
+model TuningChange {
+  id         String    @id @default(cuid())
+  projectId  String
+  param      String
+  from       String
+  to         String
+  why        String
+  watch      String?
+  actor      String    // routine:retro | owner
+  at         DateTime  @default(now())
+  revertedAt DateTime?
+}
+```
+
+Дефолты и границы — константа в `lib/tuning.ts` (одна на все проекты). Значения отдаются воркеру в
+`by-repo` → `config.json .tuning`, как расписание. `df tuning set <param> <value> --why …` —
+сервер проверяет границы и «один параметр в неделю». Откат владельцем — одна запись, без агента.
+`tuning.md`/`tuning.json`, `tuning-revert`-задача и `readTuning` удаляются.
+
+## Фаза D — удаление (4.70) — ⚠️ DROP, отдельное подтверждение
+
+- `SecurityStatus`, `ArchitectureStatus`, `Commit`, `WorkerStatus` — только пишутся, не читаются.
+  Убрать запись в ingest/heartbeat и блоки в воркере (`security.json`, `architecture.json`, `git log`).
+- `Task.verifyFails`, `disputed`, `heldReason`, `autoApproved` → вычисляются из `TaskEvent`
+  (только после того, как фаза A проработала неделю и UI переведён).
+- `Task.comments` остаётся — для общения; системные записи уже в событиях.

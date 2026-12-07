@@ -15,7 +15,7 @@ import { GATES, isGate } from "@/lib/gates";
 export const dynamic = "force-dynamic";
 
 const TABS = [
-  { key: "issues", label: "Задачи" },
+  { key: "tasks", label: "Задачи" },
   { key: "routines", label: "Рутины" },
   { key: "mailbox", label: "Почта" },
   { key: "settings", label: "Настройки" },
@@ -73,7 +73,7 @@ export default async function ProjectPage({
   const project = await prisma.project.findUnique({
     where: { id },
     include: {
-      issues: { where: { status: { not: "closed" } }, orderBy: { number: "desc" } },
+      tasks: { where: { status: { not: "closed" } }, orderBy: { number: "desc" } },
       routineConfigs: { orderBy: { name: "asc" } },
       analyticsSnapshots: { orderBy: { capturedAt: "desc" }, take: 1 },
       routineLogs: {
@@ -86,7 +86,7 @@ export default async function ProjectPage({
   });
   if (!project) notFound();
 
-  const activeTab: TabKey = isTab(tab) ? tab : "issues";
+  const activeTab: TabKey = isTab(tab) ? tab : "tasks";
   const routines = effectiveRoutines(project.modules, project.routineConfigs);
 
   return (
@@ -112,7 +112,7 @@ export default async function ProjectPage({
           return (
             <Link
               key={t.key}
-              href={t.key === "issues" ? `/projects/${project.id}` : `/projects/${project.id}?tab=${t.key}`}
+              href={t.key === "tasks" ? `/projects/${project.id}` : `/projects/${project.id}?tab=${t.key}`}
               aria-current={on ? "page" : undefined}
               className="-mb-px border-b-2 px-3 py-2 text-[15px]"
               style={{ color: on ? "var(--text)" : "var(--muted)", borderBottomColor: on ? "var(--accent)" : "transparent", fontWeight: on ? 600 : 400 }}
@@ -123,10 +123,10 @@ export default async function ProjectPage({
         })}
       </nav>
 
-      {activeTab === "issues" && (
-        <IssuesTab
+      {activeTab === "tasks" && (
+        <TasksTab
           projectId={project.id}
-          issues={project.issues}
+          tasks={project.tasks}
           profit={project.analyticsSnapshots[0]?.profit7d ?? null}
           routines={routines}
         />
@@ -179,7 +179,7 @@ export default async function ProjectPage({
   );
 }
 
-type Issue = {
+type TaskRow = {
   id: string;
   number: number;
   title: string;
@@ -191,7 +191,7 @@ type Issue = {
 };
 
 // One chip per row: the most important thing about why the task sits where it sits.
-function chipOf(i: Issue): string | null {
+function chipOf(i: TaskRow): string | null {
   if (i.scheduledFor && i.scheduledFor > new Date()) return `отложено до ${dayRu(i.scheduledFor)}`;
   if (i.verifyFails >= 2) return `ревью ×${i.verifyFails}`;
   if (isGate(i.gate)) return GATES[i.gate].toLowerCase();
@@ -200,13 +200,13 @@ function chipOf(i: Issue): string | null {
   return null;
 }
 
-function IssuesTab({ projectId, issues, profit, routines }: { projectId: string; issues: Issue[]; profit: number | null; routines: EffectiveRoutine[] }) {
-  const waits = (i: Issue) => i.status === "needs-human" || (i.status === "proposed" && isGate(i.gate) && !i.heldReason);
+function TasksTab({ projectId, tasks, profit, routines }: { projectId: string; tasks: TaskRow[]; profit: number | null; routines: EffectiveRoutine[] }) {
+  const waits = (i: TaskRow) => i.status === "needs-human" || (i.status === "proposed" && isGate(i.gate) && !i.heldReason);
   const groups = [
-    { title: "Ждут тебя", color: "var(--yellow)", items: issues.filter(waits) },
-    { title: "Предложено", items: issues.filter((i) => i.status === "proposed" && !waits(i)) },
-    { title: "Одобрено", items: issues.filter((i) => i.status === "approved") },
-    { title: "В работе", items: issues.filter((i) => i.status === "in-progress" || i.status === "in-review") },
+    { title: "Ждут тебя", color: "var(--yellow)", items: tasks.filter(waits) },
+    { title: "Предложено", items: tasks.filter((i) => i.status === "proposed" && !waits(i)) },
+    { title: "Одобрено", items: tasks.filter((i) => i.status === "approved") },
+    { title: "В работе", items: tasks.filter((i) => i.status === "in-progress" || i.status === "in-review") },
   ];
   const upcoming = routines
     .filter((r) => r.enabled)
@@ -227,7 +227,7 @@ function IssuesTab({ projectId, issues, profit, routines }: { projectId: string;
             { n: profit == null ? "—" : formatUsd(profit), label: "прибыль 7 дн" },
           ]}
         />
-        {issues.length === 0 && <p style={{ color: "var(--muted)" }}>Открытых задач нет.</p>}
+        {tasks.length === 0 && <p style={{ color: "var(--muted)" }}>Открытых задач нет.</p>}
         {groups.map(
           (g) =>
             g.items.length > 0 && (

@@ -86,7 +86,7 @@ export function DoneActions({ issueId, disputed }: { issueId: string; disputed: 
   const [state, setState] = useState<"idle" | "busy" | "disputed" | number | "error">(disputed ? "disputed" : "idle");
   const call = (path: "revert" | "dispute") => async () => {
     setState("busy");
-    const r = await fetch(`/api/issues/${issueId}/${path}`, { method: "POST" });
+    const r = await fetch(`/api/tasks/${issueId}/${path}`, { method: "POST" });
     if (!r.ok) return setState("error");
     setState(path === "revert" ? (await r.json()).number : "disputed");
   };

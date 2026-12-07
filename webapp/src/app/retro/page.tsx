@@ -36,11 +36,11 @@ async function loopNumbers(from: Date, to: Date) {
   const span = { gte: from, lt: to };
   const active = { project: { active: true } };
   const [shipped, reviewed, passed, reverts, profit] = await Promise.all([
-    prisma.issue.count({ where: { ...active, status: "closed", closedAt: span } }),
+    prisma.task.count({ where: { ...active, status: "closed", closedAt: span } }),
     prisma.routineLog.count({ where: { ...active, timestamp: span, routine: "verify-task", summary: { startsWith: "verify-task — #" } } }),
     prisma.routineLog.count({ where: { ...active, timestamp: span, routine: "verify-task", summary: { contains: ": pass" } } }),
-    // The «Откатить» button files these (api/issues/[id]/revert).
-    prisma.issue.count({ where: { ...active, createdAt: span, OR: [{ title: { startsWith: "Откатить #" } }, { title: { startsWith: "Revert #" } }] } }),
+    // The «Откатить» button files these (api/tasks/[ref]/revert).
+    prisma.task.count({ where: { ...active, createdAt: span, OR: [{ title: { startsWith: "Откатить #" } }, { title: { startsWith: "Revert #" } }] } }),
     prisma.project.findMany({ where: { active: true }, select: { analyticsSnapshots: { orderBy: { capturedAt: "desc" }, take: 1, select: { profit7d: true } } } }),
   ]);
   const profits = profit.map((p) => p.analyticsSnapshots[0]?.profit7d).filter((n): n is number => n != null);
@@ -53,7 +53,7 @@ async function loopNumbers(from: Date, to: Date) {
 async function repeats(since: Date) {
   const active = { project: { active: true } };
   const [reviews, forbidden, errors] = await Promise.all([
-    prisma.issue.findMany({ where: { ...active, verifyFails: { gte: 2 }, updatedAt: { gte: since } }, select: { number: true } }),
+    prisma.task.findMany({ where: { ...active, verifyFails: { gte: 2 }, updatedAt: { gte: since } }, select: { number: true } }),
     prisma.routineLog.findMany({ where: { ...active, timestamp: { gte: since }, summary: { contains: "forbidden paths" } }, select: { summary: true } }),
     prisma.routineLog.groupBy({ by: ["routine"], where: { ...active, timestamp: { gte: since }, summary: { contains: "exit:" } }, _count: true }),
   ]);
@@ -76,12 +76,12 @@ export default async function RetroPage() {
     loopNumbers(weekAgo, now),
     repeats(weekAgo),
     prisma.routineLog.findFirst({ where: { routine: "retro", costUsd: { gt: 0 } }, orderBy: { timestamp: "desc" }, select: { timestamp: true } }),
-    prisma.issue.findMany({
+    prisma.task.findMany({
       where: { project: { active: true }, source: "retro", status: "proposed" },
       orderBy: { number: "desc" },
       select: { id: true, number: true, title: true, ask: true, project: { select: { name: true, repoUrl: true } } },
     }),
-    prisma.issue.findMany({
+    prisma.task.findMany({
       where: { project: { active: true }, source: "retro", status: { not: "proposed" }, createdAt: { gte: new Date(now.getTime() - 21 * 86_400_000) } },
       orderBy: { number: "desc" },
       take: 6,
@@ -96,7 +96,7 @@ export default async function RetroPage() {
         localPath: true,
         modules: true,
         routineConfigs: true,
-        issues: {
+        tasks: {
           where: { status: "closed", closedAt: { gte: weekAgo } },
           orderBy: { closedAt: "desc" },
           select: { id: true, number: true, title: true, body: true },
@@ -121,7 +121,7 @@ export default async function RetroPage() {
       return {
         ...p,
         tuning: (tuning?.history ?? []).filter((c) => new Date(c.date) >= weekAgo),
-        tasks: p.issues.map((t) => {
+        tasks: p.tasks.map((t) => {
           const id = /Based on:[^\n]*?\b(H-\d+)/i.exec(t.body ?? "")?.[1];
           return { ...t, result: resultOf(id ? byId.get(id) : undefined) };
         }),

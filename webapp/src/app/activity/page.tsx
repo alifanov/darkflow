@@ -42,12 +42,12 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       select: { projectId: true, routine: true, summary: true, costUsd: true, timestamp: true },
       orderBy: { timestamp: "desc" },
     }),
-    prisma.issue.findMany({
+    prisma.task.findMany({
       where: { status: "closed", closedAt: { gte: since } },
       select: { number: true, title: true, closedAt: true, projectId: true },
       orderBy: { closedAt: "desc" },
     }),
-    prisma.issue.count({ where: { project: { active: true }, status: { in: ["proposed", "needs-human"] } } }),
+    prisma.task.count({ where: { project: { active: true }, status: { in: ["proposed", "needs-human"] } } }),
     prisma.project.findMany({ select: { id: true, name: true } }),
   ]);
   const name = new Map(projects.map((p) => [p.id, p.name]));

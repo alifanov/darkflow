@@ -54,7 +54,7 @@ export function TodayRow({ item }: { item: TodayItem }) {
       setBusy(false);
     }
   };
-  const post = (action: "approve" | "reject") => () => fetch(`/api/issues/${item.id}/${action}`, { method: "POST" });
+  const post = (action: "approve" | "reject") => () => fetch(`/api/tasks/${item.id}/${action}`, { method: "POST" });
   const comment = () =>
     fetch(`/api/tasks/${item.number}/comment?repoUrl=${encodeURIComponent(item.repoUrl)}`, {
       method: "POST",

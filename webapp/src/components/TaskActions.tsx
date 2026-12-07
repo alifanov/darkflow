@@ -44,7 +44,7 @@ function useAct() {
   return { busy, error, act };
 }
 
-const post = (id: string, action: string) => () => fetch(`/api/issues/${id}/${action}`, { method: "POST" });
+const post = (id: string, action: string) => () => fetch(`/api/tasks/${id}/${action}`, { method: "POST" });
 const comment = (p: Props, text: string) => () =>
   fetch(`/api/tasks/${p.number}/comment?repoUrl=${encodeURIComponent(p.repoUrl)}`, {
     method: "POST",

@@ -9,11 +9,11 @@ export const dynamic = "force-dynamic";
 async function findTask(repoUrl: string, number: number) {
   const project = await prisma.project.findUnique({ where: { repoUrl }, select: { id: true } });
   if (!project) return null;
-  return prisma.issue.findUnique({ where: { projectId_number: { projectId: project.id, number } } });
+  return prisma.task.findUnique({ where: { projectId_number: { projectId: project.id, number } } });
 }
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ number: string }> }) {
-  const { number } = await params;
+export async function GET(req: NextRequest, { params }: { params: Promise<{ ref: string }> }) {
+  const { ref: number } = await params;
   const repoUrl = req.nextUrl.searchParams.get("repoUrl");
   if (!repoUrl) {
     return NextResponse.json({ error: "repoUrl is required" }, { status: 400 });
@@ -42,8 +42,8 @@ interface PatchTaskBody {
   ask?: string | null;
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ number: string }> }) {
-  const { number } = await params;
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ref: string }> }) {
+  const { ref: number } = await params;
   const repoUrl = req.nextUrl.searchParams.get("repoUrl");
   if (!repoUrl) {
     return NextResponse.json({ error: "repoUrl is required" }, { status: 400 });
@@ -90,7 +90,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ nu
   }
 
   try {
-    const task = await prisma.issue.update({
+    const task = await prisma.task.update({
       where: { projectId_number: { projectId: project.id, number: n } },
       data,
     });

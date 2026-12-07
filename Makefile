@@ -20,7 +20,7 @@ web: ## Build and run the webapp INTERACTIVELY in your shell (http://localhost:5
 	@-launchctl bootout $(WEB_SVC) 2>/dev/null || true
 	@pid=$$(/usr/sbin/lsof -ti tcp:$(WEB_PORT) -sTCP:LISTEN 2>/dev/null); \
 	if [ -n "$$pid" ]; then echo "freeing :$(WEB_PORT) (pid $$pid)"; kill $$pid 2>/dev/null; /bin/sleep 1; fi
-	cd webapp && pnpm build && PORT=$(WEB_PORT) pnpm start
+	cd webapp && pnpm exec prisma migrate deploy && pnpm build && PORT=$(WEB_PORT) pnpm start
 
 web-launchd: ## Build + run the webapp under launchd — survives reboot/crash, but the cmux buttons don't work (use `make web` for them)
 	@WEB_PORT=$(WEB_PORT) bash scripts/web-launchd.sh
@@ -35,7 +35,7 @@ web-screen: ## Build + run the webapp detached in a screen session, auto-restart
 	@-screen -S $(WEB_SCREEN) -X quit >/dev/null 2>&1 || true
 	@pid=$$(/usr/sbin/lsof -ti tcp:$(WEB_PORT) -sTCP:LISTEN 2>/dev/null); \
 	if [ -n "$$pid" ]; then echo "freeing :$(WEB_PORT) (pid $$pid)"; kill $$pid 2>/dev/null; /bin/sleep 1; fi
-	cd webapp && pnpm build
+	cd webapp && pnpm exec prisma migrate deploy && pnpm build
 	@screen -dmS $(WEB_SCREEN) bash -c 'cd $(CURDIR)/webapp && while true; do \
 	  PORT=$(WEB_PORT) pnpm start; \
 	  echo "$$(date "+%F %T") exit=$$?" >> $(WEB_EXIT_LOG); \

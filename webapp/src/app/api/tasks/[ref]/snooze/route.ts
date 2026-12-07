@@ -3,10 +3,10 @@ import { prisma } from "@/lib/prisma";
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ ref: string }> }
 ) {
   try {
-    const { id } = await params;
+    const { ref: id } = await params;
     let body: { until?: string | null };
     try {
       body = await req.json();
@@ -17,12 +17,12 @@ export async function POST(
     if (until && isNaN(until.getTime())) {
       return NextResponse.json({ error: "until must be an ISO date" }, { status: 400 });
     }
-    const result = await prisma.issue.updateMany({
+    const result = await prisma.task.updateMany({
       where: { id },
       data: { scheduledFor: until },
     });
     if (result.count === 0) {
-      return NextResponse.json({ error: "Issue not found" }, { status: 404 });
+      return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
     return NextResponse.json({ ok: true });
   } catch (err) {
