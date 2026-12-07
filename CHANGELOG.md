@@ -11,6 +11,13 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.71.1] — 2026-12-08
+
+### Fixed
+- `make reload` rebuilds the webapp in the `dfweb` screen session when one is running, instead of under launchd —
+  a leftover web plist made it grab :5555 and leave the screen loop restarting forever. `make web-screen` is the
+  documented way to run the webapp (the «Open in cmux» buttons need it).
+
 ## [4.71.0] — 2026-12-08
 
 ### Web UI

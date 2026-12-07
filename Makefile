@@ -97,10 +97,14 @@ worker-logs: ## Tail the global worker log (Ctrl-C to stop)
 web-stop: ## Boot out the launchd-supervised webapp
 	-launchctl bootout $(WEB_SVC)
 
-reload: ## Restart the launchd worker; rebuild + restart the launchd webapp if it is set up (else: run `make web` yourself)
+reload: ## Restart the launchd worker; rebuild + restart the webapp the way it runs now (screen session first, then launchd)
 	@launchctl kickstart -k $(WORKER_SVC) 2>/dev/null || launchctl bootstrap gui/$(UID_) $(HOME)/Library/LaunchAgents/com.darkflow.worker.plist
 	@echo "worker running under launchd (logs: make worker-logs)."
-	@if [ -f $(HOME)/Library/LaunchAgents/com.darkflow.web.plist ]; then \
+	@# The screen session wins over a leftover web plist: rebuilding under launchd would
+	@# take :5555 and leave the screen loop restarting forever.
+	@if screen -ls 2>/dev/null | grep -q "\.$(WEB_SCREEN)[[:space:]]"; then \
+	  $(MAKE) --no-print-directory web-screen; \
+	elif [ -f $(HOME)/Library/LaunchAgents/com.darkflow.web.plist ]; then \
 	  WEB_PORT=$(WEB_PORT) bash scripts/web-launchd.sh; \
 	else \
 	  echo "Now run  make web  (interactive, cmux buttons) or  make web-launchd  (survives reboot)."; \
