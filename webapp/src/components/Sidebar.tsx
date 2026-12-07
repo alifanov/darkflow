@@ -11,17 +11,11 @@ const WAITING = ["proposed", "needs-human"];
 // The app's only navigation. Server-rendered so the counters and the worker's
 // liveness are fresh on every page; AutoRefresh keeps an idle tab current.
 export async function Sidebar() {
-  const [settings, projects, pausedCount] = await Promise.all([
+  const [settings, waiting] = await Promise.all([
     prisma.settings.findUnique({ where: { id: "global" } }),
-    prisma.project.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, _count: { select: { tasks: { where: { status: { in: WAITING } } } } } },
-    }),
-    prisma.project.count({ where: { active: false } }),
+    prisma.task.count({ where: { status: { in: WAITING }, project: { active: true } } }),
   ]);
   const latest = getLatestDarkflowVersion();
-  const waiting = projects.reduce((n, p) => n + p._count.tasks, 0);
 
   const lastSeen = settings?.workerLastSeen ? new Date(settings.workerLastSeen).getTime() : null;
   // A tick is 120s: 300s = two missed ticks before the worker reads as offline.
@@ -48,8 +42,6 @@ export async function Sidebar() {
           { href: "/autopilot", label: "Автопилот" },
           { href: "/activity", label: "Активность" },
         ]}
-        projects={projects.map((p) => ({ href: `/projects/${p.id}`, label: p.name, count: p._count.tasks }))}
-        pausedCount={pausedCount}
       />
 
       <div className="mt-auto flex flex-col gap-2.5 px-2.5 pt-4 text-sm" style={{ borderTop: "1px solid var(--border)", color: "var(--muted)" }}>

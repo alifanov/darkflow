@@ -112,8 +112,6 @@ model Observation {
   kind         String   // incident | defect | signal
   source       String   // routine name or "mailbox"
   title        String
-  streak       Int      @default(1)  // consecutive runs of `source` that saw it; a clean run resets it
-  sources      String[] // distinct sources that saw it (the "2 sources" rule)
   firstSeen    DateTime @default(now())
   lastSeen     DateTime @default(now())
   status       String   @default("open") // open | promoted | dismissed
@@ -121,10 +119,28 @@ model Observation {
   hypothesisId String?
   @@unique([projectId, key])
 }
+
+// One sighting per run. The streak is computed on read: consecutive runs of the source routine
+// (RoutineLog outcome ok|fail) that have a sighting — a clean run breaks it by itself.
+// "2 sources" = distinct `source` among sightings of one run day. `note` keeps the number seen.
+model ObservationSighting {
+  id            String   @id @default(cuid())
+  observationId String
+  source        String   // routine name or "mailbox"
+  runId         String?
+  note          String?  // "checkout conversion 41% (−12%)", email Message-ID
+  at            DateTime @default(now())
+  @@index([observationId, at])
+}
 ```
 
 | # | Шаг |
 |---|---|
+**Решения владельца 2026-12-07:** порог — по таблице срабатываний (не счётчик); задачу по инциденту/дефекту заводит
+агент по ответу сервера (`df task create --obs <key>`, тело пишет агент); жалобы из писем — наблюдения
+(одинаковые склеиваются), письма «нужен ответ» остаются задачами `action:reply`; `docs/logs/` остаётся
+журналом для людей, цикл на него не опирается.
+
 | B0 | `/api/observations` + `df obs seen <key> --kind … --title …` (сервер считает streak и порог, отвечает «завести задачу / гипотезу / ждать»); стадия `tracking` уходит из гипотез в наблюдения |
 | B1 | Миграция + `/api/hypotheses` (list/get/create/patch, `key` выдаёт сервер) |
 | B2 | `df hyp list|view|create|set <key> --stage … --until …`, `df task create --hyp H-044` |

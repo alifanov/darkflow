@@ -11,6 +11,16 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.67.1] — 2026-12-07
+
+### Web UI
+- The sidebar no longer lists projects — «Проекты» is the one place for them; a project page
+  highlights «Проекты». «Сегодня» keeps the waiting count (one count query instead of a per-project list).
+
+### Docs
+- `data-model-plan.md`, phase B: observations counted by a sightings table, the agent files the task on
+  the server's answer, complaints from email become observations, daily logs stay as a human journal.
+
 ## [4.67.0] — 2026-12-07
 
 ### Web UI
