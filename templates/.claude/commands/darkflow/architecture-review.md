@@ -144,26 +144,3 @@ result, and the observation threshold counts on it (see `.darkflow.d/claude.md`)
 <findings appearing in 2+ consecutive audits — note how many in a row>
 ```
 
-## Step 7 — Metrics
-
-One file for both halves — `code-health.json` is gone, `architecture.json` absorbed it.
-
-```bash
-~/.darkflow/df task list --source arch-review --state open
-```
-
-- `openIssues` = the count
-- `status` = `"warning"` if any is priority `critical`/`high`, or `openIssues > 10`; else `"ok"`
-
-`ArchitectureStatus` has no `criticalOpen` column — don't write one, it would be dropped.
-
-Write `.darkflow.d/state/metrics/architecture.json` (create parent directories if needed):
-
-```json
-{
-  "openIssues": <integer>,
-  "status":     "ok" | "warning"
-}
-```
-
-The worker forwards this file on its next sync.

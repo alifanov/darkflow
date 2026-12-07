@@ -46,12 +46,8 @@ model Project {
 
   tasks              Task[]
   analyticsSnapshots AnalyticsSnapshot[]
-  securityStatus     SecurityStatus?
-  architectureStatus ArchitectureStatus?
   routineLogs        RoutineLog[]
   routineConfigs     RoutineConfig[]
-  workerStatus       WorkerStatus?
-  commits            Commit[]
   alerts             ProjectAlert[]
   emails             Email[]
   observations       Observation[]
@@ -181,27 +177,6 @@ model AnalyticsSnapshot {
   @@index([projectId, capturedAt(sort: Desc)])
 }
 
-model SecurityStatus {
-  id           String   @id @default(cuid())
-  projectId    String   @unique
-  openIssues   Int      @default(0)
-  criticalOpen Int      @default(0)
-  status       String   @default("ok")
-  updatedAt    DateTime @updatedAt
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-}
-
-model ArchitectureStatus {
-  id         String   @id @default(cuid())
-  projectId  String   @unique
-  openIssues Int      @default(0)
-  status     String   @default("ok")
-  updatedAt  DateTime @updatedAt
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-}
-
 model RoutineLog {
   id          String   @id @default(cuid())
   projectId   String
@@ -240,33 +215,6 @@ model RoutineConfig {
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, name])
-}
-
-model Commit {
-  id          String   @id @default(cuid())
-  projectId   String
-  sha         String
-  message     String
-  author      String
-  email       String?
-  committedAt DateTime
-  url         String?
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@unique([projectId, sha])
-  @@index([projectId, committedAt(sort: Desc)])
-}
-
-model WorkerStatus {
-  id             String    @id @default(cuid())
-  projectId      String    @unique
-  routine        String?
-  status         String    @default("idle")
-  configSyncedAt DateTime?
-  updatedAt      DateTime  @updatedAt
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 }
 
 model ProjectAlert {

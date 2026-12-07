@@ -2100,8 +2100,8 @@ housekeeping() {
 }
 
 # ── Webapp sync ───────────────────────────────────────────────────────────────
-# Called after any routine actually ran. POSTs project metadata (analytics,
-# security/architecture rollups, logs, routine schedule, commits, alerts) to the
+# Called after any routine actually ran. POSTs project metadata (analytics, logs,
+# routine schedule, alerts) to the
 # Dark Flow webapp API (/api/ingest) using the webapp_url from ~/.darkflow/config.
 # Tasks themselves are NOT part of this payload — routines write them directly
 # via `df` (see /api/tasks/*), so there is nothing to mirror or reconcile here.
@@ -2146,10 +2146,8 @@ sync_webapp() {
   modules_json=$(echo "$proj_modules" | jq -Rc 'split(",") | map(select(length > 0))')
 
   # Build optional sections from metrics files
-  local analytics_json="null" security_json="null" architecture_json="null"
+  local analytics_json="null"
   [[ -f "${METRICS_DIR}/analytics.json" ]]     && analytics_json=$(cat "${METRICS_DIR}/analytics.json")
-  [[ -f "${METRICS_DIR}/security.json" ]]      && security_json=$(cat "${METRICS_DIR}/security.json")
-  [[ -f "${METRICS_DIR}/architecture.json" ]]  && architecture_json=$(cat "${METRICS_DIR}/architecture.json")
 
   # Revenue straight from the project's hook, once a day, by the worker — so profit7d stays
   # daily even though analytics-review runs weekly (retro proposal #925). It overrides the
@@ -2214,26 +2212,7 @@ sync_webapp() {
     routines_json=$(jq -c '.routines // []' "$PROJECT_CFG_JSON" 2>/dev/null || echo "[]")
   fi
 
-  # Last 50 commits via git log; tab-separated to dodge quoting issues in messages.
-  local commits_json="[]"
-  if command -v git &>/dev/null && git rev-parse --git-dir &>/dev/null; then
-    local commit_base="${repo_url%.git}"
-    commits_json=$(git log -n 50 --pretty=format:'%H%x09%cI%x09%an%x09%ae%x09%s' 2>/dev/null \
-      | jq -Rsc --arg base "$commit_base" '
-          split("\n") | map(select(length > 0))
-          | map(split("\t") | {
-              sha:         .[0],
-              committedAt: .[1],
-              author:      .[2],
-              email:       .[3],
-              message:     .[4],
-              url:         ($base + "/commit/" + .[0])
-            })
-        ' 2>/dev/null) || commits_json="[]"
-    [[ -z "$commits_json" ]] && commits_json="[]"
-  fi
-
-  # Assemble payload. The log/commit arrays can be sizeable, so they go into a
+  # Assemble payload. The log arrays can be sizeable, so they go into a
   # temp file read by jq via --slurpfile — passing them as --argjson argv could
   # overflow ARG_MAX ("jq: Argument list too long") and silently drop the sync.
   # Only the small scalar fields stay on the command line. Each *_json var is
@@ -2245,11 +2224,8 @@ sync_webapp() {
   {
     printf '{"modules":%s'      "$modules_json"
     printf ',"analytics":%s'    "$analytics_json"
-    printf ',"security":%s'     "$security_json"
-    printf ',"architecture":%s' "$architecture_json"
     printf ',"logs":%s'         "$logs_json"
     printf ',"routines":%s'     "$routines_json"
-    printf ',"commits":%s'      "$commits_json"
     printf ',"alerts":%s}'      "$alerts_json"
   } > "$tmp_ctx"
 
@@ -2276,12 +2252,9 @@ sync_webapp() {
       darkflowVersion:  $version,
       logs:             $c.logs,
       routines:         $c.routines,
-      commits:          $c.commits,
       alerts:           $c.alerts
     }
     | if $c.analytics    != null then . + {analytics: $c.analytics}       else . end
-    | if $c.security     != null then . + {security: $c.security}         else . end
-    | if $c.architecture != null then . + {architecture: $c.architecture} else . end
     ')
   local jq_rc=$?
   rm -f "$tmp_ctx"
@@ -2357,19 +2330,15 @@ send_heartbeat() {
   repo_url=$(_get_repo_url_cached)
   [[ -z "$repo_url" ]] && return 0
 
-  local proj_name proj_hb_version routine_field="null" config_field="null"
+  local proj_name proj_hb_version routine_field="null"
   proj_name=$(darkflow_val "name" "$(basename "$PROJECT_ROOT")")
   proj_hb_version=$(darkflow_val "version" "")
   [[ -n "$routine" ]] && routine_field="\"${routine}\""
 
-  # The worker now reads config straight from the Web UI every tick, so whenever a
-  # fresh config JSON exists the project is, by definition, up to date as of now.
-  [[ -f "$PROJECT_CFG_JSON" ]] && config_field="\"$(date -u +%FT%TZ)\""
-
   curl -fsS -o /dev/null -m 5 \
     -X POST "${webapp_url}/api/worker/heartbeat" \
     -H "Content-Type: application/json" \
-    -d "{\"repoUrl\":\"${repo_url}\",\"status\":\"${status}\",\"routine\":${routine_field},\"name\":\"${proj_name}\",\"darkflowVersion\":\"${proj_hb_version}\",\"configSyncedAt\":${config_field}}" \
+    -d "{\"repoUrl\":\"${repo_url}\",\"status\":\"${status}\",\"routine\":${routine_field},\"name\":\"${proj_name}\",\"darkflowVersion\":\"${proj_hb_version}\"}" \
     2>/dev/null || true
 }
 

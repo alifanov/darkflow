@@ -11,6 +11,22 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.71.0] — 2026-12-08
+
+### Web UI
+- **Dead tables dropped** (owner-confirmed): `SecurityStatus`, `ArchitectureStatus`, `Commit`, `WorkerStatus` were
+  written on every sync and read by nothing. Migration `20261207200000_drop_dead_tables` runs `DROP TABLE` — data is
+  gone after `make web-launchd`; a pg_dump of the four tables was taken first. ingest ignores `security`,
+  `architecture` and `commits` from older workers; heartbeat ignores `configSyncedAt`.
+
+### Worker
+- The sync no longer sends `security`, `architecture` or the last 50 commits; the heartbeat no longer sends
+  `configSyncedAt`.
+
+### Updated routine
+- `security-audit` and `architecture-review` drop their «Metrics» step (`security.json` / `architecture.json`);
+  the installer removes those files as orphans.
+
 ## [4.70.0] — 2026-12-07
 
 ### Web UI

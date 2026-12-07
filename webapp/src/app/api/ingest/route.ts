@@ -20,17 +20,6 @@ const int = (v: unknown): number | null => {
   return n == null ? null : Math.round(n);
 };
 
-interface IngestSecurity {
-  openIssues: number;
-  criticalOpen: number;
-  status: string;
-}
-
-interface IngestArchitecture {
-  openIssues: number;
-  status: string;
-}
-
 interface IngestLog {
   routine: string;
   summary: string;
@@ -50,15 +39,6 @@ interface IngestRoutine {
   engine?: string | null;
   enabled?: boolean;
   permissionMode?: string | null;
-}
-
-interface IngestCommit {
-  sha: string;
-  message: string;
-  author: string;
-  email?: string | null;
-  committedAt: string;
-  url?: string | null;
 }
 
 interface IngestAlert {
@@ -81,11 +61,8 @@ interface IngestBody {
   obsUrl?: string;
   darkflowVersion?: string;
   analytics?: IngestAnalytics;
-  security?: IngestSecurity;
-  architecture?: IngestArchitecture;
   logs?: IngestLog[];
   routines?: IngestRoutine[];
-  commits?: IngestCommit[];
   alerts?: IngestAlert[];
 }
 
@@ -178,36 +155,6 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  if (body.security) {
-    // Whitelist known schema fields — the worker LLM sometimes emits extra
-    // keys beyond the spec, and spreading raw JSON would crash the upsert.
-    const security = {
-      openIssues: body.security.openIssues ?? 0,
-      criticalOpen: body.security.criticalOpen ?? 0,
-      status: body.security.status ?? "ok",
-    };
-    await prisma.securityStatus.upsert({
-      where: { projectId: project.id },
-      create: { projectId: project.id, ...security },
-      update: security,
-    });
-  }
-
-  if (body.architecture) {
-    // Whitelist known schema fields — the worker LLM sometimes emits extra
-    // keys (e.g. lastReview, newIssues) beyond the spec, and spreading raw
-    // JSON would crash the upsert.
-    const architecture = {
-      openIssues: body.architecture.openIssues ?? 0,
-      status: body.architecture.status ?? "ok",
-    };
-    await prisma.architectureStatus.upsert({
-      where: { projectId: project.id },
-      create: { projectId: project.id, ...architecture },
-      update: architecture,
-    });
-  }
-
   if (body.logs && body.logs.length > 0) {
     await prisma.routineLog.createMany({
       data: body.logs.map((l) => ({
@@ -251,21 +198,6 @@ export async function POST(req: NextRequest) {
         })),
       });
     }
-  }
-
-  if (body.commits && body.commits.length > 0) {
-    await prisma.commit.createMany({
-      data: body.commits.map((c) => ({
-        projectId: project.id,
-        sha: c.sha,
-        message: c.message,
-        author: c.author,
-        email: c.email ?? null,
-        committedAt: new Date(c.committedAt),
-        url: c.url ?? null,
-      })),
-      skipDuplicates: true,
-    });
   }
 
   // A hypothesis past its testing/measuring date has missed its verdict — flagged from the DB

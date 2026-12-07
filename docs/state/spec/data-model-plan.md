@@ -190,6 +190,11 @@ model TuningChange {
 
 ## Фаза D — удаление (4.71) — ⚠️ DROP, отдельное подтверждение
 
+Часть 1 ✅ 2026-12-08, подтверждено владельцем: `SecurityStatus`, `ArchitectureStatus`, `Commit`, `WorkerStatus`
+удалены (миграция `20261207200000_drop_dead_tables`). Бэкап перед удалением:
+`~/.darkflow/backups/2026-12-08-phase-d-dropped-tables.sql.gz` (pg_dump, восстановление проверено). Поля `Task`
+— часть 2, после недели работы фазы A.
+
 - `SecurityStatus`, `ArchitectureStatus`, `Commit`, `WorkerStatus` — только пишутся, не читаются.
   Убрать запись в ingest/heartbeat и блоки в воркере (`security.json`, `architecture.json`, `git log`).
 - `Task.verifyFails`, `disputed`, `heldReason`, `autoApproved` → вычисляются из `TaskEvent`

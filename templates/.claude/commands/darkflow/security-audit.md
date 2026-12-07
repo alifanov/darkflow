@@ -122,27 +122,3 @@ result, and the observation threshold counts on it (see `.darkflow.d/claude.md`)
 <each with: what was found → specific fix → acceptance criterion>
 ```
 
-## Step 6 — Metrics
-
-One file for both halves — `vulnerabilities.json` is gone, `security.json` absorbed it.
-
-```bash
-~/.darkflow/df task list --source security-review      --state open
-~/.darkflow/df task list --source vulnerability-report --state open
-```
-
-- `openIssues` = both counts together
-- `criticalOpen` = those with priority `critical` or `high`
-- `status` = `"critical"` if `criticalOpen > 0`, else `"warning"` if `openIssues > 5`, else `"ok"`
-
-Write `.darkflow.d/state/metrics/security.json` (create parent directories if needed):
-
-```json
-{
-  "openIssues":   <integer>,
-  "criticalOpen": <integer>,
-  "status":       "ok" | "warning" | "critical"
-}
-```
-
-The worker forwards this file on its next sync.
