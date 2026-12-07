@@ -159,7 +159,7 @@ has passed, so a bet cannot sit in `testing` / `measuring` forever.
 | Source | Audit observation, customer email, owner's ideas file, `retro` |
 | Tasks | `#N` links |
 
-**Measurement** (start values — `state/tuning.md` overrides them per project, and `/darkflow:retro` tunes them within bounds):
+**Measurement** (start values — `~/.darkflow/df tuning` prints this project's actual values, which win; `/darkflow:retro` tunes them within bounds):
 
 | Where | Method | Window | At once |
 |---|---|---|---|
@@ -190,21 +190,6 @@ either method only catches large effects — make bets large changes, not a word
      flag either way.
 4. Record each verdict with `df hyp set H-NNN --stage <verdict> --before X --after Y --money N` and
    a dated `--notes-append`; write one pointer line per verdict in your section of the daily log.
-
-### Snapshots for the Web UI
-
-The Dark Flow Web UI does not parse `state/tuning.md` — it reads a JSON snapshot next to it.
-**Whoever edits `state/tuning.md` rewrites its snapshot in the same run** (whole file, valid JSON,
-written last). The markdown stays the source of truth; the snapshot is a projection of it.
-
-`state/tuning.json` — the table and its history:
-
-```json
-{ "updatedAt": "2026-12-07T18:00:00Z",
-  "params": [ { "name": "Funnel measurement window, days", "value": "28", "bounds": "7–28" } ],
-  "history": [ { "date": "2026-11-29", "param": "Funnel measurement window, days", "from": "14",
-                 "to": "28", "why": "…", "watch": "…" } ] }
-```
 
 ### What to update in other layers
 

@@ -1,5 +1,5 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   // Host node may run under Rosetta (reports x64) while the runtime needs the
   // arm64 engine — bundle both macOS engines so `make web` works either way.
   // Docker (linux) build picks its engine via "native".
@@ -12,37 +12,37 @@ datasource db {
 }
 
 model Project {
-  id            String    @id @default(cuid())
-  name          String
-  slug          String?
-  domain        String?
+  id                   String    @id @default(cuid())
+  name                 String
+  slug                 String?
+  domain               String?
   // Pre-production URL, when the project has one. The single field P5 allows:
   // commands that need a list of pages to walk read sitemap.xml, not a passport doc.
-  stagingUrl    String?
-  localPath     String?
-  repoUrl       String    @unique
-  branch        String    @default("main")
-  active        Boolean   @default(true)
-  language      String    @default("English")
-  mergeStrategy String    @default("pr")
-  minPriority   String    @default("medium")
-  modules            String[]
-  maxConcurrent      Int       @default(3)
+  stagingUrl           String?
+  localPath            String?
+  repoUrl              String    @unique
+  branch               String    @default("main")
+  active               Boolean   @default(true)
+  language             String    @default("English")
+  mergeStrategy        String    @default("pr")
+  minPriority          String    @default("medium")
+  modules              String[]
+  maxConcurrent        Int       @default(3)
   // Fixed monthly costs (hosting, paid tools, subscriptions) in USD. Feeds
   // AnalyticsSnapshot.fixedCosts7d = fixedCostsMonthly × 7 / 30. Null = 0.
-  fixedCostsMonthly  Float?
+  fixedCostsMonthly    Float?
   // Revenue typed by the owner, $ / month. When set it REPLACES the worker's Polar figure
   // (either/or, never summed): AnalyticsSnapshot.revenue7d = revenueManualMonthly × 7 / 30.
   revenueManualMonthly Float?
   // Weekly cap on tasks a routine may create straight into `approved` (docs/auto-approve.md).
   // Incidents (priority critical) are not counted. Changed only by a human.
-  autoApproveWeekly  Int       @default(5)
-  obsTool            String?
-  obsUrl             String?
-  darkflowVersion    String?
-  lastSyncedAt       DateTime?
-  settingsUpdatedAt  DateTime?
-  createdAt     DateTime  @default(now())
+  autoApproveWeekly    Int       @default(5)
+  obsTool              String?
+  obsUrl               String?
+  darkflowVersion      String?
+  lastSyncedAt         DateTime?
+  settingsUpdatedAt    DateTime?
+  createdAt            DateTime  @default(now())
 
   tasks              Task[]
   analyticsSnapshots AnalyticsSnapshot[]
@@ -56,70 +56,72 @@ model Project {
   emails             Email[]
   observations       Observation[]
   hypotheses         Hypothesis[]
+  tuning             Json? // { "<param>": number } — only values that differ from lib/tuning.ts defaults
+  tuningChanges      TuningChange[]
 }
 
 model Email {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   projectId String
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  uid       String?            // IMAP UID (volatile, informational only)
-  messageId String             // dedupe key: RFC Message-ID, or "uid:<uid>" if absent
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uid       String? // IMAP UID (volatile, informational only)
+  messageId String // dedupe key: RFC Message-ID, or "uid:<uid>" if absent
   fromAddr  String
   subject   String
-  body      String   @db.Text
-  seen      Boolean  @default(false)
-  sentAt    DateTime?          // parsed Date header
-  createdAt DateTime @default(now())
+  body      String    @db.Text
+  seen      Boolean   @default(false)
+  sentAt    DateTime? // parsed Date header
+  createdAt DateTime  @default(now())
 
   @@unique([projectId, messageId])
   @@index([projectId, sentAt])
 }
 
 model Task {
-  id              String    @id @default(cuid())
-  projectId       String
-  number          Int
-  title           String
-  body            String?
-  url             String?
+  id           String        @id @default(cuid())
+  projectId    String
+  number       Int
+  title        String
+  body         String?
+  url          String?
   // proposed | approved | in-progress | in-review | needs-human | closed
   // in-review = PR open + CI green, waiting for /darkflow:verify-task (the worker merges on pass).
-  status          String    @default("proposed")
-  priority        String?
-  source          String?
-  action          String?
-  comments        Json?
+  status       String        @default("proposed")
+  priority     String?
+  source       String?
+  action       String?
+  comments     Json?
   // Consecutive verify-task fails; the 2nd sends the task to needs-human (and resets to 0).
-  verifyFails     Int       @default(0)
+  verifyFails  Int           @default(0)
   // Created straight into `approved` by a routine (POST /api/tasks), not approved by a human.
-  autoApproved    Boolean   @default(false)
+  autoApproved Boolean       @default(false)
   // The owner pressed «Не согласен» on a task the loop did without them (Web UI «Автопилот»).
   // retro counts these as cases against the rule that let the task through.
-  disputed        Boolean   @default(false)
+  disputed     Boolean       @default(false)
   // Why a routine's `approved` task was filed as `proposed` instead: "weekly-cap" (the project's
   // autoApproveWeekly is used up) or "untrusted-source" (born from an email). Null = not held.
-  heldReason      String?
+  heldReason   String?
   // Which gate of docs/auto-approve.md makes this a human decision: money | public-words |
   // data | legal | system-rules | direction. Null = not a gate (or filed before 4.56).
-  gate            String?
+  gate         String?
   // One line for the owner: the question to answer or what the agent needs. The Today
   // screen shows it instead of the title; falls back to the last comment's first line.
-  ask             String?
+  ask          String?
   // Snooze: fix-issues does not pick the task up before this moment. Null = no delay.
-  scheduledFor    DateTime?
+  scheduledFor DateTime?
   // The task's pull request (fix-issues sets it; verify-task reviews and merges it).
-  prUrl           String?
+  prUrl        String?
   // The bet this task is a step of (`df task create --hyp H-012`).
-  hypothesisId    String?
-  hypothesis      Hypothesis? @relation(fields: [hypothesisId], references: [id], onDelete: SetNull)
+  hypothesisId String?
+  hypothesis   Hypothesis?   @relation(fields: [hypothesisId], references: [id], onDelete: SetNull)
   // The incident/defect observations this task fixes (`df task create --obs <key>`).
-  observations    Observation[]
+  observations Observation[]
   // Lifecycle timestamps. createdAt is set once on POST /api/tasks; closedAt
   // is set when status transitions to "closed". Nullable for old rows imported
   // before this field existed.
-  createdAt       DateTime?
-  closedAt        DateTime?
-  updatedAt       DateTime  @updatedAt
+  createdAt    DateTime?
+  closedAt     DateTime?
+  updatedAt    DateTime      @updatedAt
 
   project Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   events  TaskEvent[]
@@ -140,8 +142,8 @@ model TaskEvent {
   // created | status | verify-pass | verify-fail | forbidden | merged | deploy-pass | deploy-fail
   // | reverted | disputed
   kind   String
-  from   String?  // status before (created/status)
-  to     String?  // status after
+  from   String? // status before (created/status)
+  to     String? // status after
   // owner (Web UI) | worker | routine:<name> (an agent run) | agent (df outside the worker)
   actor  String
   // The worker's id for one routine run (RoutineLog.runId) — which run did this.
@@ -155,24 +157,24 @@ model TaskEvent {
 }
 
 model AnalyticsSnapshot {
-  id          String   @id @default(cuid())
-  projectId   String
-  usersTotal  Int?
-  visitors7d  Int?
-  revenue7d   Float?
-  adsSpend7d  Float?
+  id           String   @id @default(cuid())
+  projectId    String
+  usersTotal   Int?
+  visitors7d   Int?
+  revenue7d    Float?
+  adsSpend7d   Float?
   // One-off spend from the project's docs/state/spend.csv (paid directories,
   // sponsored posts, domains…), summed by the worker for the last 7 days.
-  otherSpend7d  Float?
+  otherSpend7d Float?
   // Project.fixedCostsMonthly × 7 / 30, frozen at capture time.
-  fixedCosts7d  Float?
+  fixedCosts7d Float?
   // Sum of RoutineLog.costUsd over 7 days — reference only, not in profit
   // (Claude/Codex run on subscriptions, which belong in fixedCostsMonthly).
-  costUsd7d     Float?
+  costUsd7d    Float?
   // revenue7d − adsSpend7d − otherSpend7d − fixedCosts7d; null when revenue7d is null.
-  profit7d      Float?
-  currency    String   @default("USD")
-  capturedAt  DateTime @default(now())
+  profit7d     Float?
+  currency     String   @default("USD")
+  capturedAt   DateTime @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
@@ -222,18 +224,18 @@ model RoutineLog {
 }
 
 model RoutineConfig {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   projectId      String
   name           String
   cron           String?
   model          String?
-  engine         String?  @default("claude")
-  enabled        Boolean  @default(true)
+  engine         String?   @default("claude")
+  enabled        Boolean   @default(true)
   permissionMode String?
   // «Запустить сейчас» in the Web UI. The worker runs the routine on its next tick when this
   // is newer than the routine's last run (served to it as epoch seconds by /by-repo).
   runRequestedAt DateTime?
-  updatedAt      DateTime @updatedAt
+  updatedAt      DateTime  @updatedAt
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
@@ -284,8 +286,8 @@ model ProjectAlert {
 }
 
 model Settings {
-  id       String  @id @default("global")
-  ghToken  String?
+  id      String  @id @default("global")
+  ghToken String?
 
   // Global worker status — there is one worker servicing every project, so its
   // version and liveness are machine-level, reported on each heartbeat.
@@ -295,28 +297,28 @@ model Settings {
 
   // Global pause (autonomous loop, «Пауза» level 3): the worker reads it before every
   // tick — no new agent runs, no merges; probes keep running but file no tasks.
-  paused         Boolean   @default(false)
-  pausedAt       DateTime?
+  paused   Boolean   @default(false)
+  pausedAt DateTime?
 }
 
 // Something a routine (or an email) saw — a fact, not a bet. Deduped by `key`; every sighting
 // is a row, so the "3 runs in a row / 2 sources" threshold is counted, not remembered.
 // incident/defect → a task on first sight; signal → a hypothesis candidate once over the threshold.
 model Observation {
-  id           String   @id @default(cuid())
+  id           String                @id @default(cuid())
   projectId    String
-  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project      Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
   // Dedupe fingerprint chosen by the routine: "signoz:POST /api/checkout 500", "funnel:signup-drop".
   key          String
-  kind         String   // incident | defect | signal
+  kind         String // incident | defect | signal
   title        String
-  status       String   @default("open") // open | promoted | dismissed
+  status       String                @default("open") // open | promoted | dismissed
   taskId       String?
-  task         Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  task         Task?                 @relation(fields: [taskId], references: [id], onDelete: SetNull)
   hypothesisId String?
-  hypothesis   Hypothesis? @relation(fields: [hypothesisId], references: [id], onDelete: SetNull)
-  createdAt    DateTime @default(now())
-  lastSeen     DateTime @default(now())
+  hypothesis   Hypothesis?           @relation(fields: [hypothesisId], references: [id], onDelete: SetNull)
+  createdAt    DateTime              @default(now())
+  lastSeen     DateTime              @default(now())
   sightings    ObservationSighting[]
 
   @@unique([projectId, key])
@@ -327,38 +329,56 @@ model ObservationSighting {
   id            String      @id @default(cuid())
   observationId String
   observation   Observation @relation(fields: [observationId], references: [id], onDelete: Cascade)
-  source        String      // routine name, "mailbox", or "agent"
-  runId         String?     // RoutineLog.runId — what makes "in a row" countable
-  note          String?     // the number seen, an email Message-ID
+  source        String // routine name, "mailbox", or "agent"
+  runId         String? // RoutineLog.runId — what makes "in a row" countable
+  note          String? // the number seen, an email Message-ID
   at            DateTime    @default(now())
 
   @@index([observationId, at])
 }
 
 // A bet: change X, metric Y moves within a window, then a verdict. Replaces docs/state/hypotheses.md.
-model Hypothesis {
+// One change of a loop tuning parameter (lib/tuning.ts): retro makes at most one a week inside the
+// bounds; the owner reverts it from the Web UI with one click.
+model TuningChange {
   id         String    @id @default(cuid())
   projectId  String
   project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  key        String    // H-012 — sequential per project, given by the server, never reused
-  name       String?   // 2–4 words for the Week board
-  bet        String
-  stage      String    @default("testing") // testing | measuring | confirmed | refuted | abandoned
-  until      DateTime? // testing: expected deploy; measuring: end of the window
-  metric     String?
-  baseline   String?
-  method     String?   // before/after | A/B
-  surface    String?   // one measuring hypothesis per surface
-  ownerAudit String?   // routine that gives the verdict
-  minData    String?
-  rollback   String?
-  before     String?   // metric at the verdict: before → after
-  after      String?
-  moneySpent Float?
-  source     String?
-  notes      String?   // evidence and reasoning, free text (imported markdown lands here)
-  createdAt  DateTime  @default(now())
-  closedAt   DateTime?
+  param      String
+  from       Int
+  to         Int
+  why        String
+  watch      String?
+  actor      String
+  at         DateTime  @default(now())
+  revertedAt DateTime?
+
+  @@index([projectId, at])
+}
+
+model Hypothesis {
+  id           String        @id @default(cuid())
+  projectId    String
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  key          String // H-012 — sequential per project, given by the server, never reused
+  name         String? // 2–4 words for the Week board
+  bet          String
+  stage        String        @default("testing") // testing | measuring | confirmed | refuted | abandoned
+  until        DateTime? // testing: expected deploy; measuring: end of the window
+  metric       String?
+  baseline     String?
+  method       String? // before/after | A/B
+  surface      String? // one measuring hypothesis per surface
+  ownerAudit   String? // routine that gives the verdict
+  minData      String?
+  rollback     String?
+  before       String? // metric at the verdict: before → after
+  after        String?
+  moneySpent   Float?
+  source       String?
+  notes        String? // evidence and reasoning, free text (imported markdown lands here)
+  createdAt    DateTime      @default(now())
+  closedAt     DateTime?
   tasks        Task[]
   observations Observation[]
 

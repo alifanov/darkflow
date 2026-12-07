@@ -11,6 +11,25 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.70.0] — 2026-12-07
+
+### Web UI
+- **Loop tuning in the DB.** `Project.tuning` keeps the values that differ from the defaults; `TuningChange` keeps
+  the history (who, why, metric to watch, reverted). Defaults and bounds: `lib/tuning-params.ts`. Migration
+  `20261207180000_add_tuning` is additive.
+- «Откатить» on a tuning change now puts the old value back at once — no revert task for fix-issues.
+- The observation threshold («N runs in a row») follows the project's `obsRuns`.
+- `/api/projects/by-repo` returns `tuning` (all parameters, defaults filled in) → `config.json .tuning`.
+- One-time import: `cd webapp && node scripts/import-tuning.mjs [--dry]` — `tuning.json` values + history. Idempotent.
+
+### CLI
+- `df tuning` (values, bounds, recent changes) and `df tuning set <param> <value> --why W [--watch M]`. The server
+  enforces the bounds and one routine change a week, and prints the reason when it refuses.
+
+### Workflow / Updated routine
+- `retro` Step 5 tunes through `df tuning set`; `agent-workflow.md` points to `df tuning` and drops the
+  *Snapshots for the Web UI* section; `install.sh` no longer seeds `docs/state/tuning.md` (template removed).
+
 ## [4.69.0] — 2026-12-07
 
 ### Updated routine

@@ -48,7 +48,7 @@ return a verdict.
 
    **Expected passengers.** The worker lands Dark Flow's audit records on the base branch itself,
    but one it could not push rides along with the next pull request: `docs/logs/` sections and
-   `docs/state/` edits (tuning, ideas). They are not "unrelated changes" — ignore
+   `docs/state/` edits (ideas). They are not "unrelated changes" — ignore
    them unless the task itself is about those files.
 
 ## Output — the LAST thing you print, exactly one JSON object, nothing after it

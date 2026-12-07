@@ -18,7 +18,7 @@ Load the project config (contract in `.darkflow.d/claude.md` → *Project config
 ~/.darkflow/df profit --days 14
 ```
 
-Plus `~/.darkflow/df hyp list --stage all` (refuted / abandoned this week), `docs/state/tuning.md`,
+Plus `~/.darkflow/df hyp list --stage all` (refuted / abandoned this week), `~/.darkflow/df tuning`,
 and the previous `## Retro` section in `docs/logs/`. Open a session transcript only for one
 concrete failure you need to understand — never as a sweep.
 
@@ -54,14 +54,18 @@ worse → propose reverting it (a `proposed` task, same format).
 
 ## Step 5 — One tuning parameter, inside its bounds
 
-`docs/state/tuning.md` holds the tuning parameters with their bounds. You may change **at most
-one** value per run, **only inside its bounds**, when this week's data argues for it (e.g. verdicts
-keep ending `abandoned` for lack of data → a longer window). Write the change into the file's
-history table with the reason and the metric you expect to move. If last run's change made that
-metric worse → put the old value back (this counts as your one change). Then rewrite
-`docs/state/tuning.json` from the file (format: `docs/agent-workflow.md` → *Snapshots for the Web
-UI*) — every run, changed or not; the owner reverts a change from the Web UI, not from this file. Guard parameters (caps,
-limits, money) are not in that file and are never yours to change — propose instead.
+`~/.darkflow/df tuning` lists the tuning parameters with their values, bounds and recent changes.
+You may change **at most one** value per run, **only inside its bounds**, when this week's data
+argues for it (e.g. verdicts keep ending `abandoned` for lack of data → a longer window):
+
+```bash
+~/.darkflow/df tuning set <param> <value> --why "<this week's data>" --watch "<metric you expect to move>"
+```
+
+The server enforces the bounds and the one-change-a-week limit; a refusal is final for this run.
+If last run's change made its watched metric worse → set the old value back (that is your one
+change). The owner reverts a change from the Web UI. Guard parameters (caps, limits, money) are not
+tuning and are never yours to change — propose instead.
 
 ## Step 6 — New candidates
 

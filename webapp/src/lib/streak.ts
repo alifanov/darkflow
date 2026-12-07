@@ -14,8 +14,8 @@ export function streakOf(previousRuns: string[], seenRuns: Set<string>, currentR
 export type Kind = "incident" | "defect" | "signal";
 export type Decision = "file-task" | "linked" | "wait" | "candidate" | "promoted" | "dismissed";
 
-// What the routine should do after reporting a sighting. ponytail: thresholds are the
-// agent-workflow defaults (3 runs / 2 sources); read them from tuning once phase C moves it to the DB.
+// What the routine should do after reporting a sighting. `runs` is the project's obsRuns tuning
+// (default 3); two sources on one day is fixed.
 export function decide(o: {
   kind: Kind;
   status: string;
@@ -23,9 +23,10 @@ export function decide(o: {
   hypothesis: boolean;
   streak: number;
   sources: number;
+  runs?: number;
 }): Decision {
   if (o.status === "dismissed") return "dismissed";
   if (o.kind !== "signal") return o.task && o.task.status !== "closed" ? "linked" : "file-task";
   if (o.hypothesis) return "promoted";
-  return o.streak >= 3 || o.sources >= 2 ? "candidate" : "wait";
+  return o.streak >= (o.runs ?? 3) || o.sources >= 2 ? "candidate" : "wait";
 }

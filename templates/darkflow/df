@@ -50,9 +50,9 @@ _api() {
   local -a who=(-H "X-Darkflow-Actor: ${DARKFLOW_ACTOR:-agent}")
   [[ -n "${DARKFLOW_RUN_ID:-}" ]] && who+=(-H "X-Darkflow-Run: ${DARKFLOW_RUN_ID}")
   if [[ -n "$data" ]]; then
-    curl -fsS -m 20 -X "$method" "${base}${path}" "${who[@]}" -H "Content-Type: application/json" -d "$data"
+    curl ${DF_FAIL:--f} -sS -m 20 -X "$method" "${base}${path}" "${who[@]}" -H "Content-Type: application/json" -d "$data"
   else
-    curl -fsS -m 20 -X "$method" "${base}${path}" "${who[@]}"
+    curl ${DF_FAIL:--f} -sS -m 20 -X "$method" "${base}${path}" "${who[@]}"
   fi
 }
 
@@ -108,6 +108,9 @@ usage:
                  prints the new key (H-012)
   df hyp set <H-…> [--stage S] [--until DATE] [--before B] [--after A] [--money N] [--notes-append N] [--<any create flag>]
                  a verdict is --stage confirmed|refuted|abandoned
+  df tuning                          loop tuning parameters: value, default, bounds; recent changes
+  df tuning set <param> <value> --why W [--watch "metric to watch"]
+                 bounds and one change a week are enforced by the server (retro only)
   df runs <routine|all> [--limit N]    recent runs (time, routine, cost, summary), newest first
   df profit [--days N]                 profit snapshot per day, newest first
 EOF
@@ -222,6 +225,25 @@ if [[ "${1:-}" == "hyp" ]]; then
       ;;
     *) usage ;;
   esac
+  exit 0
+fi
+
+# `df tuning [set …]` — the loop's tuning parameters (lib/tuning.ts); there is no tuning.md any more.
+if [[ "${1:-}" == "tuning" ]]; then
+  if [[ "${2:-}" != "set" ]]; then
+    _api GET "/api/tuning?repoUrl=${REPO_Q}" \
+      | jq -r '(.params[] | "\(.name) = \(.value)\(if .value != .default then " (default \(.default))" else "" end)  [\(.min)–\(.max)]  \(.label)"),
+               (.history[] | "\(.at[:10]) \(.param) \(.from) → \(.to) by \(.actor)\(if .revertedAt then " (reverted)" else "" end): \(.why)")'
+    exit 0
+  fi
+  shift 2; param="${1:?param required}"; value="${2:?value required}"; shift 2; why=""; watch=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in --why) why="$2"; shift 2 ;; --watch) watch="$2"; shift 2 ;; *) usage ;; esac
+  done
+  [[ -n "$why" ]] || { echo "df: --why is required" >&2; exit 1; }
+  out=$(DF_FAIL=--fail-with-body _api POST "/api/tuning" "$(jq -n --arg r "$REPO_URL" --arg p "$param" --arg v "$value" --arg w "$why" --arg x "$watch" '{repoUrl:$r, param:$p, value:($v|tonumber? // $v), why:$w} + (if $x != "" then {watch:$x} else {} end)')") \
+    || { jq -r '.error // .' <<<"$out" >&2 2>/dev/null || echo "$out" >&2; exit 1; }
+  jq -r '"\(.from) → \(.to)"' <<<"$out"
   exit 0
 fi
 

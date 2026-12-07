@@ -1,6 +1,5 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { HypothesesSnapshot, Stage } from "@/lib/project-docs";
 
 export const STAGES = ["testing", "measuring", "confirmed", "refuted", "abandoned"] as const;
 export const VERDICTS = new Set(["confirmed", "refuted", "abandoned"]);
@@ -70,3 +69,17 @@ export async function hypothesesOf(projectId: string): Promise<HypothesesSnapsho
     ],
   };
 }
+
+// The Week / Retro board item — the shape the old hypotheses.json snapshot had.
+export type Stage = "tracking" | "testing" | "measuring" | "confirmed" | "refuted" | "abandoned";
+export type Hypothesis = {
+  id: string;
+  name?: string | null; // 2–4 word label for the Week board; older snapshots lack it
+  bet: string;
+  stage: Stage;
+  evidence?: string | null; // "2/3" while tracking
+  metric?: string | null;
+  until?: string | null; // YYYY-MM-DD — testing/measuring deadline
+  closedAt?: string | null; // YYYY-MM-DD — verdict date
+};
+export type HypothesesSnapshot = { updatedAt: string; items: Hypothesis[] };

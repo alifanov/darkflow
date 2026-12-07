@@ -158,7 +158,14 @@ model ObservationSighting {
 | B5 | Алерт «просрочено» считает webapp из БД; awk в воркере удалить |
 | B6 | «Неделя»/«Разбор цикла» читают БД; `readHypotheses` из `project-docs.ts` удалить |
 
-## Фаза C — tuning в БД (4.70)
+## Фаза C — tuning в БД (4.70) ✅
+
+Сделано 2026-12-07. `Project.tuning` (только отличия от дефолтов) + `TuningChange`; дефолты и границы —
+`lib/tuning-params.ts`. `df tuning` / `df tuning set <param> <value> --why --watch`: границы и «одно изменение в
+неделю» (для рутин, не для владельца) проверяет сервер. «Откатить» в UI сразу возвращает значение в БД
+(`revertedAt`), задачи-отката больше нет. Порог наблюдений берётся из `obsRuns`. `by-repo` отдаёт `.tuning` в
+config.json. Импорт `webapp/scripts/import-tuning.mjs` (pageradar: funnelWindowDays 28 + 1 изменение).
+`tuning.md`/`tuning.json`, раздел «Snapshots for the Web UI» и `lib/project-docs.ts` удалены.
 
 ```prisma
 // Project: + tuning Json?   // { "<param>": value } — только отличия от дефолтов

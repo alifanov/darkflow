@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { tuningOf } from "@/lib/tuning";
 import type { Caller } from "@/lib/task-events";
 import { decide, streakOf, type Kind } from "@/lib/streak";
 
@@ -39,7 +40,7 @@ export async function recordSighting(
     }),
   ]);
   const streak = streakOf(runs.map((r) => r.runId!), new Set(mine.map((s) => s.runId!)), by.runId);
-  const decision = decide({ kind: input.kind, status: obs.status, task: obs.task, hypothesis: !!obs.hypothesis, streak, sources: today.length });
+  const decision = decide({ kind: input.kind, status: obs.status, task: obs.task, hypothesis: !!obs.hypothesis, streak, sources: today.length, runs: (await tuningOf(projectId)).obsRuns });
 
   // Seen again after its task closed: a regression. Unlink, so the new task can take it.
   if (decision === "file-task" && obs.task) await prisma.observation.update({ where: { id: obs.id }, data: { taskId: null, status: "open" } });

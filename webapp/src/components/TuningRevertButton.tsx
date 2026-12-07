@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { TuningChange } from "@/lib/project-docs";
+import { PARAMS } from "@/lib/tuning-params";
+
+type Change = { id: string; param: string; from: number; to: number; why: string };
 
 // One tuning change the retro made on its own: «Оставить» hides it (this browser only — keeping is
-// the default anyway), «Откатить» files an approved task for fix-issues.
-export function TuningRow({ projectId, change, project }: { projectId: string; change: TuningChange; project: string }) {
-  const key = `df-keep-${projectId}-${change.date}-${change.param}`;
-  const [state, setState] = useState<"idle" | "busy" | "kept" | number | "error">("idle");
+// the default anyway), «Откатить» puts the old value back in the DB at once.
+export function TuningRow({ projectId, change, project }: { projectId: string; change: Change; project: string }) {
+  const key = `df-keep-${change.id}`;
+  const [state, setState] = useState<"idle" | "busy" | "kept" | "reverted" | "error">("idle");
   useEffect(() => {
     try {
       if (localStorage.getItem(key)) setState("kept");
@@ -20,14 +22,14 @@ export function TuningRow({ projectId, change, project }: { projectId: string; c
     <div className="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ background: "var(--surface)" }}>
       <span className="min-w-0 flex-1" title={change.why}>
         <span style={{ color: "var(--muted)" }}>{project} · </span>
-        {change.param}{" "}
+        {PARAMS[change.param as keyof typeof PARAMS]?.label ?? change.param}{" "}
         <b className="font-mono">
           {change.from} → {change.to}
         </b>
       </span>
-      {typeof state === "number" ? (
+      {state === "reverted" ? (
         <span className="text-sm" style={{ color: "var(--green)" }}>
-          Откатится задачей #{state}
+          Откачено: {change.from}
         </span>
       ) : (
         <>
@@ -52,9 +54,9 @@ export function TuningRow({ projectId, change, project }: { projectId: string; c
               const r = await fetch(`/api/projects/${projectId}/tuning-revert`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(change),
+                body: JSON.stringify({ changeId: change.id }),
               });
-              setState(r.ok ? (await r.json()).number : "error");
+              setState(r.ok ? "reverted" : "error");
             }}
             className={btn}
             style={{ border: "1px solid var(--border)", color: state === "error" ? "var(--red)" : "var(--text)" }}

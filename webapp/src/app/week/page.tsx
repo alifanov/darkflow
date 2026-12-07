@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { readTuning, type Hypothesis, type Stage } from "@/lib/project-docs";
-import { hypothesesOf } from "@/lib/hypotheses";
+import { hypothesesOf, type Hypothesis, type Stage } from "@/lib/hypotheses";
 import { TuningRow } from "@/components/TuningRevertButton";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +59,7 @@ export default async function WeekPage() {
       name: true,
       localPath: true,
       revenueManualMonthly: true,
+      tuningChanges: { where: { at: { gte: weekAgo }, revertedAt: null, actor: { not: "owner" } }, orderBy: { at: "desc" }, select: { id: true, param: true, from: true, to: true, why: true } },
       analyticsSnapshots: { orderBy: { capturedAt: "desc" }, take: 1, select: { profit7d: true, revenue7d: true } },
       tasks: {
         where: { status: { not: "closed" } },
@@ -68,7 +68,7 @@ export default async function WeekPage() {
     },
   });
   const shipped = await prisma.task.count({ where: { project: { active: true }, status: "closed", closedAt: { gte: weekAgo } } });
-  const rows = await Promise.all(projects.map(async (p) => ({ ...p, hyp: await hypothesesOf(p.id), tuning: await readTuning(p.localPath) })));
+  const rows = await Promise.all(projects.map(async (p) => ({ ...p, hyp: await hypothesesOf(p.id) })));
 
   const all = rows.flatMap((r) => r.hyp?.items ?? []);
   const profits = rows.map((r) => r.analyticsSnapshots[0]?.profit7d).filter((n): n is number => n != null);
@@ -79,7 +79,7 @@ export default async function WeekPage() {
     { n: String(all.filter((h) => h.stage === "testing" || h.stage === "measuring").length), label: "ставки в работе" },
     { n: String(overdue), label: "вердикт просрочен", color: overdue ? "var(--yellow)" : undefined },
   ];
-  const changes = rows.flatMap((r) => (r.tuning?.history ?? []).filter((c) => new Date(c.date) >= weekAgo).map((c) => ({ r, c })));
+  const changes = rows.flatMap((r) => r.tuningChanges.map((c) => ({ r, c })));
   const noRevenue = rows.filter((r) => r.revenueManualMonthly == null && r.analyticsSnapshots[0]?.revenue7d == null);
 
   return (
@@ -179,7 +179,7 @@ export default async function WeekPage() {
         <section className="flex flex-col gap-2">
           <H2>Цикл поменял настройку</H2>
           {changes.map(({ r, c }) => (
-            <TuningRow key={r.id + c.date + c.param} projectId={r.id} change={c} project={r.name} />
+            <TuningRow key={c.id} projectId={r.id} change={c} project={r.name} />
           ))}
           {noRevenue.map((r) => (
             <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ background: "#3a3322" }}>

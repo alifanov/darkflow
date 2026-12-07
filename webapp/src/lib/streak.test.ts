@@ -17,4 +17,6 @@ assert.equal(decide({ ...base, status: "dismissed", streak: 5 }), "dismissed");
 assert.equal(decide({ ...base, kind: "incident" }), "file-task");
 assert.equal(decide({ ...base, kind: "defect", task: { status: "approved" } }), "linked");
 assert.equal(decide({ ...base, kind: "defect", task: { status: "closed" } }), "file-task"); // regression
+assert.equal(decide({ ...base, streak: 2, runs: 2 }), "candidate"); // obsRuns tuned down
+assert.equal(decide({ ...base, streak: 3, runs: 4 }), "wait");
 console.log("streak.test: ok");

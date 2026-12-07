@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { readTuning } from "@/lib/project-docs";
 import { TodayRow } from "@/components/TodayRow";
 import { TuningRow } from "@/components/TuningRevertButton";
 import { effectiveRoutines } from "@/lib/routines";
@@ -102,6 +101,7 @@ export default async function RetroPage() {
         localPath: true,
         modules: true,
         routineConfigs: true,
+        tuningChanges: { where: { at: { gte: weekAgo }, revertedAt: null, actor: { not: "owner" } }, orderBy: { at: "desc" }, select: { id: true, param: true, from: true, to: true, why: true } },
         tasks: {
           where: { status: "closed", closedAt: { gte: weekAgo } },
           orderBy: { closedAt: "desc" },
@@ -122,10 +122,8 @@ export default async function RetroPage() {
 
   const done = await Promise.all(
     projects.map(async (p) => {
-      const tuning = await readTuning(p.localPath);
       return {
         ...p,
-        tuning: (tuning?.history ?? []).filter((c) => new Date(c.date) >= weekAgo),
         tasks: p.tasks.map((t) => ({
           ...t,
           result: resultOf(t.hypothesis ? { stage: t.hypothesis.stage, until: t.hypothesis.until?.toISOString().slice(0, 10) } : undefined),
@@ -267,7 +265,7 @@ export default async function RetroPage() {
               </span>
             </Link>
           ))}
-          {done.flatMap((p) => p.tuning.map((c) => <TuningRow key={p.id + c.date + c.param} projectId={p.id} change={c} project={p.name} />))}
+          {done.flatMap((p) => p.tuningChanges.map((c) => <TuningRow key={c.id} projectId={p.id} change={c} project={p.name} />))}
           {pending.length + past.length === 0 && (
             <span className="text-sm" style={{ color: "var(--muted)" }}>
               Правок пока не было.

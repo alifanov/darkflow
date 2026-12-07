@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { effectiveRoutines } from "@/lib/routines";
+import { valuesOf } from "@/lib/tuning";
 
 export async function GET(req: NextRequest) {
   const repoUrl = req.nextUrl.searchParams.get("repoUrl");
@@ -12,6 +13,7 @@ export async function GET(req: NextRequest) {
     where: { repoUrl },
     select: {
       id: true,
+      tuning: true,
       name: true,
       slug: true,
       domain: true,
@@ -73,6 +75,8 @@ export async function GET(req: NextRequest) {
     settingsUpdatedAt: project.settingsUpdatedAt?.toISOString() ?? null,
     // Global pause switch — the worker skips every agent run and merge while true.
     globalPaused: settings?.paused ?? false,
+    // Loop tuning (lib/tuning.ts): every parameter, defaults filled in — config.json .tuning.
+    tuning: valuesOf(project.tuning),
     routines,
   });
 }
