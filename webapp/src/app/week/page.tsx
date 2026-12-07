@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { readHypotheses, readTuning, type Hypothesis, type Stage } from "@/lib/project-docs";
+import { readTuning, type Hypothesis, type Stage } from "@/lib/project-docs";
+import { hypothesesOf } from "@/lib/hypotheses";
 import { TuningRow } from "@/components/TuningRevertButton";
 
 export const dynamic = "force-dynamic";
@@ -23,14 +24,14 @@ function label(h: Hypothesis): string {
   return clause.length <= 48 ? clause : `${clause.slice(0, 48).replace(/\s+\S*$/, "")}…`;
 }
 
-type OpenTask = { title: string; body: string | null; status: string; gate: string | null; heldReason: string | null; verifyFails: number };
+type OpenTask = { title: string; body: string | null; status: string; gate: string | null; heldReason: string | null; verifyFails: number; hypothesis: { key: string } | null };
 const waits = (t: OpenTask) => t.status === "needs-human" || (t.status === "proposed" && !!t.gate && !t.heldReason);
 
 // The flag on a bet card: what its open task needs, or that its window is over.
 function flagOf(h: Hypothesis, tasks: OpenTask[], today: string): { text: string; tone: "warn" | "done" } | null {
   if (VERDICT[h.stage]) return { text: VERDICT[h.stage], tone: "done" };
   if (h.until && h.until < today) return { text: "просрочено", tone: "warn" };
-  const mine = tasks.filter((t) => `${t.title}\n${t.body ?? ""}`.includes(h.id));
+  const mine = tasks.filter((t) => t.hypothesis?.key === h.id);
   const fails = Math.max(0, ...mine.map((t) => t.verifyFails));
   if (fails >= 2) return { text: `ревью ×${fails}`, tone: "warn" };
   if (mine.some(waits)) return { text: "ждёт тебя", tone: "warn" };
@@ -62,12 +63,12 @@ export default async function WeekPage() {
       analyticsSnapshots: { orderBy: { capturedAt: "desc" }, take: 1, select: { profit7d: true, revenue7d: true } },
       tasks: {
         where: { status: { not: "closed" } },
-        select: { title: true, body: true, status: true, gate: true, heldReason: true, verifyFails: true },
+        select: { title: true, body: true, status: true, gate: true, heldReason: true, verifyFails: true, hypothesis: { select: { key: true } } },
       },
     },
   });
   const shipped = await prisma.task.count({ where: { project: { active: true }, status: "closed", closedAt: { gte: weekAgo } } });
-  const rows = await Promise.all(projects.map(async (p) => ({ ...p, hyp: await readHypotheses(p.localPath), tuning: await readTuning(p.localPath) })));
+  const rows = await Promise.all(projects.map(async (p) => ({ ...p, hyp: await hypothesesOf(p.id), tuning: await readTuning(p.localPath) })));
 
   const all = rows.flatMap((r) => r.hyp?.items ?? []);
   const profits = rows.map((r) => r.analyticsSnapshots[0]?.profit7d).filter((n): n is number => n != null);
@@ -113,9 +114,9 @@ export default async function WeekPage() {
                 {r.name}
               </Link>
             </H2>
-            {!r.hyp ? (
+            {!items.length ? (
               <p className="text-sm" style={{ color: "var(--muted)" }}>
-                {r.localPath ? "Снимка ставок ещё нет — его пишет plan-hypotheses (раз в неделю)." : "Не задана папка проекта — снимок ставок негде прочитать."}
+                Ставок и наблюдений пока нет — их заводят аудиты (df obs / df hyp), кандидатов ранжирует plan-hypotheses.
               </p>
             ) : (
               <div className="grid grid-cols-1 gap-4 rounded-2xl p-4 md:grid-cols-4" style={{ border: "1px solid var(--border)" }}>

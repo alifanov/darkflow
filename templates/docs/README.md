@@ -3,7 +3,7 @@
 Two things live here, and they behave differently:
 
 - **`state/`** — how things are **right now**. Overwritten in place; there is one current answer,
-  not a history of answers. Product, spec, the architecture map, the hypothesis ledger.
+  not a history of answers. Product, spec, the architecture map.
 - **`logs/`** — what **happened**. One document per day, appended to, never rewritten.
 
 Plus a few cross-cutting **process** files.
@@ -42,7 +42,6 @@ gaps as drift (the `docs-audit` routine follows the same rule).
 | `state/product/positioning.md` | product · quarterly | Positioning, value prop, competitive landscape |
 | `state/product/pricing.md` | product · as changed | Pricing tiers, billing |
 | `state/product/metrics.md` | product · monthly | North-star metrics + analytics event **definitions** |
-| `state/hypotheses.md` | product · as tracked | Central hypothesis ledger: bet → evidence → verdict |
 | `state/product/glossary.md` | product · as changed | Domain terms and entities |
 | `state/arch.md` | spec · on system change | System map: stack, modules, entry points, integrations **+ `## Decisions`** |
 | `state/spec/flows/*.md` | spec · weekly | User-flow descriptions (`TEMPLATE.md` inside) |

@@ -45,10 +45,10 @@ What the CLI does and does not do:
 ## Step 1.5 — Verdicts on your own hypotheses (before anything new)
 
 Run the **verdict step** from `docs/agent-workflow.md` → *Hypotheses: fields, measurement, verdict*
-for every entry in `docs/state/hypotheses.md` whose *Owner audit* is `analytics-review` and whose
-`testing until` / `measuring until` date is today or earlier. Measure the **Metric** with the same `~/.darkflow/openpanel` queries as Step 2, over a window of the same length as the baseline; A/B bets compare the `variant` property (`docs/ab-test.md`).
+for every entry of `~/.darkflow/df hyp list --stage open` whose *Owner audit* is `analytics-review` and whose
+`until` date is today or earlier. Measure the **Metric** with the same `~/.darkflow/openpanel` queries as Step 2, over a window of the same length as the baseline; A/B bets compare the `variant` property (`docs/ab-test.md`).
 
-Nothing due → skip this step silently. Every verdict → one line in Closed and one pointer line in
+Nothing due → skip this step silently. Every verdict → `df hyp set` and one pointer line in
 today's log section. A `refuted` bet whose change costs something to keep → rollback task,
 `--status approved`.
 
@@ -137,10 +137,10 @@ A step that dropped on the day a commit touching that page landed is a **causal 
 commit, its date and the step in the finding. A commit that touched nothing on that path is not a
 lead, however good the timing looks.
 
-**The hypothesis ledger** — `docs/state/hypotheses.md`, read before anything is proposed:
+**The hypotheses** — `~/.darkflow/df hyp list --stage all`, read before anything is proposed:
 
-- **Open bets** (`tracking`, `testing until …`, `measuring until …`) on a step that moved this window → update the entry's
-  evidence counter and state which way the data went. That is what the ledger is for.
+- **Open bets** (`testing`, `measuring`) on a step that moved this window → add a dated
+  `df hyp set H-NNN --notes-append "…"` stating which way the data went.
 - **Closed bets** (`confirmed`, `refuted`, `abandoned`) → a refuted bet does not return as a
   finding without *new* data. And when the funnel now contradicts a `confirmed` one, that
   contradiction is the headline, ahead of any fresh observation.
@@ -152,23 +152,13 @@ nothing to create in OpenPanel from here.
 
 ## Step 5 — Findings → recommendations → delivery
 
-**Threshold.** Check the streak before proposing anything (*Observation → task* in
-`.darkflow.d/claude.md`):
-
-```bash
-~/.darkflow/df runs analytics-review --limit 5     # how many times this routine actually ran
-rg -l '^## Analytics' docs/logs/                   # which days carried the observation
-```
-**Windows must not overlap.** This routine runs **weekly**, so each run reads its own 7 days and
-three runs in a row are three separate weeks. A streak counted on overlapping windows (daily runs
-each re-reading the same 7 days) counts one observation several times — never do that; if runs
-were closer than 7 days apart, count only those whose windows do not overlap.
-
-A finding below the threshold goes to `docs/state/hypotheses.md` and the daily log, not into a
-recommendation. Read that ledger first — a refuted bet does not come back without new data.
+**Threshold.** Report each finding with `~/.darkflow/df obs seen <key> --kind … --title … --note "<the number>"`
+(*Observation → task* in `.darkflow.d/claude.md`; reuse a key from `df obs list`) and act on the
+decision it prints: `file-task` → file below with `--obs <key>`; `linked` → #N already covers it;
+`wait` → daily log only; `candidate` → a hypothesis candidate.
 A **cheap, reversible** change (copy, a title, a CTA label — one revert undoes it, no money) needs
-no streak: propose it from the first observation as a hypothesis with Metric, Baseline and an
-`until` date. The streak is for expensive changes.
+no streak: open it from the first observation as a hypothesis (`df hyp create`) with Metric,
+Baseline and `--until`. The streak is for expensive changes.
 
 **Blocked by an experiment.** If a hypothesis is `measuring` on the same funnel surface (or a
 pre-registered experiment is open there), acting now destroys the measurement: say so, name its
@@ -227,7 +217,7 @@ A **defect** (a broken step, an error, a regression — reversible, outside the 
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source openpanel \
-  --priority <critical|high|medium|low> --status <approved|proposed> --body "$(cat <<'EOF'
+  --priority <critical|high|medium|low> --status <approved|proposed> [--obs <key>] [--hyp H-NNN] --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

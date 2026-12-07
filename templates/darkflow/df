@@ -85,6 +85,7 @@ usage:
   df task view <n>
   df task create --title T [--body B] [--priority critical|high|medium|low] [--source S] [--status S] [--action reply|fix] [--needs-human] [--after ISO-DATE]
                  [--gate money|public-words|data|legal|system-rules|direction] [--ask "one-line question for the owner"]
+                 [--obs key1,key2] (observations it fixes)  [--hyp H-012] (the hypothesis it is a step of)
   df task set-status <n> <status> [--reason R]   (proposed|approved|in-progress|in-review|needs-human|closed)
   df task set-pr <n> <PR URL>        the task's pull request (fix-issues, right after opening it)
   df task event <n> <kind> [--note N]  (worker-only: verify-pass|verify-fail|forbidden|merged|deploy-pass|deploy-fail|reverted)
@@ -95,6 +96,18 @@ usage:
   df task snooze <n> <ISO-DATE|clear>
   df task comment <n> --body B
   df task close <n>
+  df obs seen <key> --kind incident|defect|signal --title T [--note N] [--source S]
+                 record one sighting; prints: <decision> <key> streak=N sources=M [task=#N] [hyp=H-…]
+                 decision: file-task | linked | wait | candidate | promoted | dismissed
+  df obs list [--status open|promoted|dismissed|all] [--kind K]
+  df obs dismiss <key> [--reason R]
+  df hyp list [--stage open|testing|measuring|confirmed|refuted|abandoned|all]
+  df hyp view <H-…>
+  df hyp create --bet B [--name N] [--metric M] [--baseline B] [--method M] [--surface S] [--owner-audit R]
+                 [--min-data D] [--rollback R] [--stage testing|measuring] [--until DATE] [--source S] [--notes N] [--obs k1,k2]
+                 prints the new key (H-012)
+  df hyp set <H-…> [--stage S] [--until DATE] [--before B] [--after A] [--money N] [--notes-append N] [--<any create flag>]
+                 a verdict is --stage confirmed|refuted|abandoned
   df runs <routine|all> [--limit N]    recent runs (time, routine, cost, summary), newest first
   df profit [--days N]                 profit snapshot per day, newest first
 EOF
@@ -125,6 +138,90 @@ if [[ "${1:-}" == "profit" ]]; then
   done
   _api GET "/api/projects/profit?repoUrl=${REPO_Q}&days=$(_urlencode "$days")" \
     | jq -r '["day","revenue7d","ads","other","fixed","profit7d","tokens$"], (.[] | [.day, .revenue7d, .adsSpend7d, .otherSpend7d, .fixedCosts7d, .profit7d, .costUsd7d] | map(. // "—")) | @tsv'
+  exit 0
+fi
+
+# `df obs …` — observations: facts a routine saw (docs/agent-workflow.md → Observations).
+if [[ "${1:-}" == "obs" ]]; then
+  [[ $# -ge 2 ]] || usage
+  sub="$2"; shift 2
+  case "$sub" in
+    seen)
+      key="${1:?key required}"; shift
+      payload=$(jq -n --arg r "$REPO_URL" --arg k "$key" '{repoUrl:$r, key:$k}')
+      while [[ $# -gt 0 ]]; do
+        case "$1" in
+          --kind|--title|--note|--source) payload=$(jq -c --arg f "${1#--}" --arg v "$2" '. + {($f): $v}' <<<"$payload"); shift 2 ;;
+          *) usage ;;
+        esac
+      done
+      _api POST "/api/observations" "$payload" \
+        | jq -r '"\(.decision) \(.key) streak=\(.streak) sources=\(.sources)" + (if .task then " task=#\(.task)" else "" end) + (if .hypothesis then " hyp=\(.hypothesis)" else "" end)'
+      ;;
+    list)
+      qs="repoUrl=${REPO_Q}"
+      while [[ $# -gt 0 ]]; do
+        case "$1" in --status|--kind) qs+="&${1#--}=$(_urlencode "$2")"; shift 2 ;; *) usage ;; esac
+      done
+      _api GET "/api/observations?${qs}" \
+        | jq -r '.[] | "\(.key) [\(.kind), \(.status)] seen=\(._count.sightings) last=\(.lastSeen[:10])"
+            + (if .task then " → #\(.task.number) (\(.task.status))" else "" end)
+            + (if .hypothesis then " → \(.hypothesis.key) (\(.hypothesis.stage))" else "" end) + ": \(.title)"'
+      ;;
+    dismiss)
+      key="${1:?key required}"; shift; reason=""
+      while [[ $# -gt 0 ]]; do
+        case "$1" in --reason) reason="$2"; shift 2 ;; *) usage ;; esac
+      done
+      _api POST "/api/observations/dismiss" "$(jq -n --arg r "$REPO_URL" --arg k "$key" --arg why "$reason" '{repoUrl:$r, key:$k} + (if $why != "" then {reason:$why} else {} end)')" >/dev/null
+      ;;
+    *) usage ;;
+  esac
+  exit 0
+fi
+
+# `df hyp …` — hypotheses: bets with a metric, a window and a verdict. The server owns the ledger
+# (there is no docs/state/hypotheses.md any more); the key (H-012) is given on create.
+_hyp_payload() {  # --kebab-flag value … → JSON body (camelCase keys)
+  local p='{}' f
+  while [[ $# -gt 0 ]]; do
+    [[ "$1" == --* && $# -ge 2 ]] || usage
+    case "$1" in
+      --owner-audit) f=ownerAudit ;; --min-data) f=minData ;; --money) f=moneySpent ;; --notes-append) f=notesAppend ;;
+      --name|--bet|--metric|--baseline|--method|--surface|--rollback|--stage|--until|--source|--notes|--obs|--before|--after) f="${1#--}" ;;
+      *) usage ;;
+    esac
+    p=$(jq -c --arg f "$f" --arg v "$2" '. + {($f): $v}' <<<"$p"); shift 2
+  done
+  printf '%s' "$p"
+}
+if [[ "${1:-}" == "hyp" ]]; then
+  [[ $# -ge 2 ]] || usage
+  sub="$2"; shift 2
+  case "$sub" in
+    list)
+      stage="all"
+      while [[ $# -gt 0 ]]; do
+        case "$1" in --stage) stage="$2"; shift 2 ;; *) usage ;; esac
+      done
+      _api GET "/api/hypotheses?repoUrl=${REPO_Q}&stage=$(_urlencode "$stage")" \
+        | jq -r '.[] | "\(.key) [\(.stage)\(if .until then " until \(.until[:10])" else "" end)] \(.name // "")\(if .name then " — " else "" end)\(.bet)"
+            + (if (.tasks | length) > 0 then " (tasks: \([.tasks[] | "#\(.number)"] | join(" ")))" else "" end)'
+      ;;
+    view)
+      _api GET "/api/hypotheses/$(_urlencode "${1:?key required}")?repoUrl=${REPO_Q}"
+      ;;
+    create)
+      body=$(_hyp_payload "$@")
+      jq -e '.bet // empty' >/dev/null <<<"$body" || { echo "df: --bet is required" >&2; exit 1; }
+      _api POST "/api/hypotheses" "$(jq -c --arg r "$REPO_URL" '. + {repoUrl:$r}' <<<"$body")" | jq -r '.key'
+      ;;
+    set)
+      key="${1:?key required}"; shift
+      _api PATCH "/api/hypotheses/$(_urlencode "$key")?repoUrl=${REPO_Q}" "$(_hyp_payload "$@")" >/dev/null
+      ;;
+    *) usage ;;
+  esac
   exit 0
 fi
 
@@ -162,9 +259,11 @@ case "$sub" in
     ;;
 
   create)
-    title="" body="" priority="medium" source="manual" status="" action="" after="" gate="" ask=""
+    title="" body="" priority="medium" source="manual" status="" action="" after="" gate="" ask="" obs="" hyp=""
     while [[ $# -gt 0 ]]; do
       case "$1" in
+        --obs) obs="$2"; shift 2 ;;
+        --hyp) hyp="$2"; shift 2 ;;
         --gate) gate="$2"; shift 2 ;;
         --ask) ask="$2"; shift 2 ;;
         --title) title="$2"; shift 2 ;;
@@ -182,8 +281,10 @@ case "$sub" in
     payload=$(jq -n \
       --arg repoUrl "$REPO_URL" --arg title "$title" --arg body "$body" \
       --arg priority "$priority" --arg source "$source" --arg status "$status" --arg action "$action" \
-      --arg after "$after" --arg gate "$gate" --arg ask "$ask" '
+      --arg after "$after" --arg gate "$gate" --arg ask "$ask" --arg obs "$obs" --arg hyp "$hyp" '
       {repoUrl:$repoUrl, title:$title, priority:$priority, source:$source}
+      + (if $obs != "" then {obs:$obs} else {} end)
+      + (if $hyp != "" then {hyp:$hyp} else {} end)
       + (if $gate != "" then {gate:$gate} else {} end)
       + (if $ask != "" then {ask:$ask} else {} end)
       + (if $body != "" then {body:$body} else {} end)

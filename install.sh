@@ -1139,40 +1139,47 @@ and never rewrite yesterday's file.
 One file a day beats one file per routine per day: the whole day is read at once, and a routine
 that found nothing leaves no trace at all instead of a file saying "nothing found".
 
-**A clean run appends nothing.** No section, no heading, no "no issues this run". That silence
-is what makes the threshold below work.
+**A clean run appends nothing.** No section, no heading, no "no issues this run".
 
-Logs are never rotated. A file a day is small, and moving old ones away would break the streak
-count — the history the threshold reads is exactly the history that would have been archived.
+Logs are never rotated. A file a day is small.
 
 ### Observation → task
 
-Two different things arrive at this decision, and they are not treated the same.
+Every finding a routine sees is reported to the Dark Flow database, not counted from logs:
+
+```bash
+~/.darkflow/df obs list                                  # reuse an existing key for the same thing
+~/.darkflow/df obs seen <key> --kind incident|defect|signal --title "…" [--note "<evidence seen>"]
+   # prints: <decision> <key> streak=N sources=M [task=#N] [hyp=H-…]
+```
+
+`key` is a stable fingerprint (`signoz:POST /api/checkout 500`, `gsc:/pricing ctr-drop`); a new
+spelling of the same thing defeats dedupe. Report every finding on every run — a clean run
+reports nothing, and the server counts the streak from runs, so silence breaks it by itself.
 
 **An incident** — something is broken *right now*: the site is down, a deploy failed, an error is
-firing in production, a dependency has a known exploit. File it on **first sight**, `--status
+firing in production, a dependency has a known exploit. Filed on **first sight**, `--status
 approved`, so `fix-issues` takes it on the next tick. No threshold, no waiting.
 
-**An observation** — something that might be worth improving: a metric drifting, a page getting
-slower, a pattern that looks wrong. File it only once it has shown up in **3 consecutive runs**,
-or in **2 independent sources** on the same run. Anything less is noise; a one-off number is a
-one-off number.
+**A defect** — the product misbehaves, the fix is reversible.
+**A signal** — something that might be worth improving: a metric drifting, a page getting slower.
+It becomes a task or a hypothesis only past the threshold (3 runs in a row, or 2 independent
+sources in a day); a one-off number is a one-off number.
+
+The decision `df obs seen` prints says what to do:
+
+- `file-task` — create the task now: `df task create … --obs <key>`.
+- `linked` — task #N already covers it; do not file again.
+- `wait` — a signal below the threshold; nothing beyond the daily log.
+- `candidate` — a signal over the threshold: a hypothesis candidate, opened by an owner audit or
+  picked by `plan-hypotheses`.
+- `promoted` — already a hypothesis's evidence. `dismissed` — noise; never file it.
 
 **Except the cheap and reversible** — a title, a text, a meta tag, a CTA label: one revert undoes
 it and it costs no money. Act on it from the **first** observation as a hypothesis with a metric
 and a due date (`docs/agent-workflow.md` → *Hypotheses: fields, measurement, verdict*); its
-verdict filters out the noise. The 3-run threshold is for changes that are expensive to make or
+verdict filters out the noise. The threshold is for changes that are expensive to make or
 to undo.
-
-Counting is over *runs*, not over log files. A clean run writes no section, so:
-
-```bash
-~/.darkflow/df runs <routine> --limit 5   # how many times this routine actually ran, and when
-rg -l '^## <Section>' docs/logs/          # which days carried the observation
-```
-
-A run that left no section **breaks the streak** — it is evidence the thing was not there, not a
-gap in the record.
 
 **Status: `approved` by default, `proposed` only for the gates.** An incident or a defect (the
 product misbehaves, the fix is reversible, outside `.darkflow.d/forbidden-paths`) is filed

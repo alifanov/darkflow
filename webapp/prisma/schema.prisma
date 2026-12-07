@@ -54,6 +54,8 @@ model Project {
   commits            Commit[]
   alerts             ProjectAlert[]
   emails             Email[]
+  observations       Observation[]
+  hypotheses         Hypothesis[]
 }
 
 model Email {
@@ -107,6 +109,11 @@ model Task {
   scheduledFor    DateTime?
   // The task's pull request (fix-issues sets it; verify-task reviews and merges it).
   prUrl           String?
+  // The bet this task is a step of (`df task create --hyp H-012`).
+  hypothesisId    String?
+  hypothesis      Hypothesis? @relation(fields: [hypothesisId], references: [id], onDelete: SetNull)
+  // The incident/defect observations this task fixes (`df task create --obs <key>`).
+  observations    Observation[]
   // Lifecycle timestamps. createdAt is set once on POST /api/tasks; closedAt
   // is set when status transitions to "closed". Nullable for old rows imported
   // before this field existed.
@@ -290,4 +297,71 @@ model Settings {
   // tick — no new agent runs, no merges; probes keep running but file no tasks.
   paused         Boolean   @default(false)
   pausedAt       DateTime?
+}
+
+// Something a routine (or an email) saw — a fact, not a bet. Deduped by `key`; every sighting
+// is a row, so the "3 runs in a row / 2 sources" threshold is counted, not remembered.
+// incident/defect → a task on first sight; signal → a hypothesis candidate once over the threshold.
+model Observation {
+  id           String   @id @default(cuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // Dedupe fingerprint chosen by the routine: "signoz:POST /api/checkout 500", "funnel:signup-drop".
+  key          String
+  kind         String   // incident | defect | signal
+  title        String
+  status       String   @default("open") // open | promoted | dismissed
+  taskId       String?
+  task         Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  hypothesisId String?
+  hypothesis   Hypothesis? @relation(fields: [hypothesisId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  lastSeen     DateTime @default(now())
+  sightings    ObservationSighting[]
+
+  @@unique([projectId, key])
+  @@index([projectId, status])
+}
+
+model ObservationSighting {
+  id            String      @id @default(cuid())
+  observationId String
+  observation   Observation @relation(fields: [observationId], references: [id], onDelete: Cascade)
+  source        String      // routine name, "mailbox", or "agent"
+  runId         String?     // RoutineLog.runId — what makes "in a row" countable
+  note          String?     // the number seen, an email Message-ID
+  at            DateTime    @default(now())
+
+  @@index([observationId, at])
+}
+
+// A bet: change X, metric Y moves within a window, then a verdict. Replaces docs/state/hypotheses.md.
+model Hypothesis {
+  id         String    @id @default(cuid())
+  projectId  String
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  key        String    // H-012 — sequential per project, given by the server, never reused
+  name       String?   // 2–4 words for the Week board
+  bet        String
+  stage      String    @default("testing") // testing | measuring | confirmed | refuted | abandoned
+  until      DateTime? // testing: expected deploy; measuring: end of the window
+  metric     String?
+  baseline   String?
+  method     String?   // before/after | A/B
+  surface    String?   // one measuring hypothesis per surface
+  ownerAudit String?   // routine that gives the verdict
+  minData    String?
+  rollback   String?
+  before     String?   // metric at the verdict: before → after
+  after      String?
+  moneySpent Float?
+  source     String?
+  notes      String?   // evidence and reasoning, free text (imported markdown lands here)
+  createdAt  DateTime  @default(now())
+  closedAt   DateTime?
+  tasks        Task[]
+  observations Observation[]
+
+  @@unique([projectId, key])
+  @@index([projectId, stage])
 }

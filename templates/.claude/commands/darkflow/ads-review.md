@@ -10,10 +10,10 @@ Load the project config (contract in `.darkflow.d/claude.md` → *Project config
 ## Step 1.5 — Verdicts on your own hypotheses (before anything new)
 
 Run the **verdict step** from `docs/agent-workflow.md` → *Hypotheses: fields, measurement, verdict*
-for every entry in `docs/state/hypotheses.md` whose *Owner audit* is `ads-review` and whose
-`testing until` / `measuring until` date is today or earlier. Judge **per campaign** on conversions and cost per conversion against the baseline window. A campaign under test is stopped by the spend threshold (spend with no conversions), not by a run count.
+for every entry of `~/.darkflow/df hyp list --stage open` whose *Owner audit* is `ads-review` and whose
+`until` date is today or earlier. Judge **per campaign** on conversions and cost per conversion against the baseline window. A campaign under test is stopped by the spend threshold (spend with no conversions), not by a run count.
 
-Nothing due → skip this step silently. Every verdict → one line in Closed and one pointer line in
+Nothing due → skip this step silently. Every verdict → `df hyp set` and one pointer line in
 today's log section. A `refuted` bet whose change costs something to keep → rollback task,
 `--status approved`.
 
@@ -135,7 +135,7 @@ result, and the observation threshold counts on it (see `.darkflow.d/claude.md`)
 
 ### Hypotheses
 
-<one pointer line per bet: H-NNN + evidence status — the entry itself lives in docs/state/hypotheses.md (see agent-workflow.md)>
+<one pointer line per bet: H-NNN + evidence status — the bet itself is in the database: `df hyp view H-NNN`>
 
 ### Recommendations
 

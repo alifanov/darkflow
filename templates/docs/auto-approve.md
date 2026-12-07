@@ -41,7 +41,7 @@ for a stuck task: `df task needs-human <n> --ask "Paste the GitHub App delivery 
 
 1. **It has a reason to exist now:** it is an **incident** (broken right now), a **defect** (the
    product misbehaves — see the table above), a step of a hypothesis in `testing`
-   (`docs/state/hypotheses.md`), or a category from the allowlist below.
+   (`df hyp list`), or a category from the allowlist below.
 2. **One revert undoes it.** No migration that changes or deletes data.
 3. **It stays out of the forbidden zones:** prices and billing, authentication and access, legal
    texts, outgoing emails and publications, the rules of the system itself (this file,

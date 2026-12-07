@@ -30,7 +30,7 @@ The daily-log section remains the source of truth; the task = the work artifact.
 - **Changing a user flow** → `state/spec/flows/` (checkout, auth, onboarding, etc.)
 - **Product / marketing decisions** → `state/product/positioning.md` + `state/product/product.md` + `state/product/pricing.md`
 - **Working with analytics events / metrics** → `state/product/metrics.md` (not guessing event names)
-- **Creating tasks from analytics / ads / GSC findings** → `state/hypotheses.md` (don't re-file refuted bets)
+- **Creating tasks from analytics / ads / GSC findings** → `~/.darkflow/df hyp list --stage all` (don't re-file refuted bets)
 - **Before a major architectural change** → `state/arch.md` — the current map, and its `## Decisions` table (check the change doesn't contradict a decision already recorded there)
 - **Context on "what's working / broken right now"** → the last 2–3 files in `logs/`
 
@@ -68,7 +68,7 @@ section — one heading per source, in whatever order they run:
 Rules:
 
 - **Create the file if it is missing; never rewrite a section someone else wrote**, and never touch yesterday's file.
-- **A clean run appends nothing.** No section, no "all clear" line. Silence is the clean result — and the observation threshold in `.darkflow.d/claude.md` counts on it: a run that left no section breaks the streak.
+- **A clean run appends nothing.** No section, no "all clear" line. Silence is the clean result
 - Interviews, feedback and session recordings are **source material**, not a daily observation. Put what they *changed* into the relevant `state/` document (and file tasks from them); the raw recording itself does not live in `docs/`.
 
 ### Section format
@@ -83,41 +83,41 @@ Enough to be re-read in a month, no more:
 
 ### Retention
 
-Logs are **not** rotated. A file a day is small, and moving old ones away would break the
-observation threshold: the history it counts against is exactly the history that would have been
-archived. Superseded *documents* go to `_archive/` — daily logs never do.
+Logs are **not** rotated; a file a day is small. Superseded *documents* go to `_archive/` — daily logs never do.
 
-### From observations to hypotheses
+### Observations
 
-Not every anomaly immediately becomes a task. Before creating one, verify the signal is strong enough.
-
-**Threshold for creating a task** (the full rule, incidents included, is in `.darkflow.d/claude.md` → *Observation → task*):
-
-- **An incident** — broken right now — is filed on **first sight**, `--status approved`. No threshold.
-- **An observation** needs the same thing in **3 consecutive runs** of one routine, OR **2 independent sources** in the same window.
-
-Counting is over *runs*, not over files. A clean run appends no section at all, so the daily logs
-alone cannot tell "ran 3 times, saw it every time" from "ran 10 times, saw it 3 times":
+An observation is a fact a routine saw ("I see X") — not a bet. Every finding is reported to the
+Dark Flow database through `~/.darkflow/df`; the server counts the streak, so nothing is counted
+from logs.
 
 ```bash
-~/.darkflow/df runs <routine> --limit 5   # when this routine actually ran
-rg -l '^## <Section>' logs/               # which of those days carried the observation
+~/.darkflow/df obs list                                    # open observations — reuse an existing key
+~/.darkflow/df obs seen <key> --kind incident|defect|signal --title "…" [--note "<number / evidence seen>"] [--source S]
+   # prints: <decision> <key> streak=N sources=M [task=#N] [hyp=H-…]
+~/.darkflow/df obs dismiss <key> [--reason R]
 ```
 
-A run that left no section **breaks the streak**.
+- **`key`** is a stable fingerprint you choose: `signoz:POST /api/checkout 500`, `funnel:signup-drop`, `gsc:/pricing ctr-drop`, `mail:<topic-slug>`. Run `df obs list` first and **reuse the existing key** for the same thing — a new spelling defeats dedupe.
+- **Report every finding on every run.** A clean run reports nothing; the server counts the streak from runs, so silence breaks it by itself. The routine's identity and run id are sent by the worker.
+- **`kind`**: `incident` = broken right now (site down, failed deploy, error firing, known exploit) · `defect` = the product misbehaves, the fix is reversible · `signal` = might be worth improving (a metric drifting, a page slower).
 
-**Where hypotheses live** — the central ledger `state/hypotheses.md` (create it from the format described inside on first use). One entry per bet with a stable ID (`H-NNN`), status (`tracking` → `testing` → `confirmed`/`refuted`/`abandoned`) and links to the daily logs that support it. The logs stay the raw evidence; the ledger is the current state. **Read the ledger before creating tasks from findings** — a refuted hypothesis must not come back as a task without new data.
+The printed decision says what to do:
 
-**How to record a pre-threshold hypothesis:**
+| Decision | Do |
+|---|---|
+| `file-task` | Create the task now: `df task create … --obs <key>`. Status per `docs/auto-approve.md`; an incident stays `critical` + `approved` on first sight |
+| `linked` | A task (#N) already covers it. Do not file again; comment on #N only with genuinely new information |
+| `wait` | A signal below the threshold. Nothing beyond the daily log |
+| `candidate` | A signal over the threshold (3 runs in a row, or 2 sources in a day) — a hypothesis candidate. An owner audit may open a hypothesis for it; otherwise `plan-hypotheses` picks candidates weekly from `df obs list` |
+| `promoted` | Already a hypothesis's evidence |
+| `dismissed` | Marked as noise. Never file it |
 
-1. Add or refresh its entry in `state/hypotheses.md` — append today's log link to Evidence, update the counter.
-2. In your section of the daily log, keep hypotheses to one pointer line per bet:
+**A cheap, reversible change** — a title, a text, a meta tag, a CTA label: one revert undoes it and it costs no money — is acted on from the **first** observation, as a hypothesis. The verdict filters out the noise, so waiting three runs only delays it.
 
-```markdown
-- **H-004**: conversion drop on /checkout — evidence 2/3, see `state/hypotheses.md`
-```
+Read `df hyp list --stage all` before creating tasks from findings — a refuted hypothesis must not come back as a task without new data.
 
-**When the threshold is reached:** create the task, set the ledger entry to `testing` with a link to task #N, and include a `Based on:` line in the task body linking the supporting logs. Every task keeps a documented evidence trail.
+Hypotheses (a bet with a metric, a window and a verdict; stages `testing` → `measuring` → `confirmed` / `refuted` / `abandoned`) live in the Dark Flow database, reached only through `~/.darkflow/df hyp list|view|create|set`; a task that is a step of a bet carries `--hyp H-NNN`. Never read or write a hypotheses file in the repo.
 
 ### What to update in other layers
 
@@ -125,7 +125,7 @@ A run that left no section **breaks the streak**.
 - **Changed the system shape** (new service, integration, stack swap) → `state/arch.md`.
 - **New targeting segments / audience shift** → `state/product/product.md` (audience section) or `state/product/positioning.md`.
 - **New SEO targets (keywords, pages), sitemap strategy change** → a line in `## Decisions` of `state/arch.md`; record results in the `## SEO` section of the daily log.
-- **Decision that constrains future work** (architecture, stack, strategy — anything that forbids or prescribes future changes) → a line in `## Decisions` of `state/arch.md`: what we decided, why, where it shows. Ordinary data verdicts (experiment confirmed/refuted, campaign turned off) stay in the Closed table of `state/hypotheses.md` — not a decision.
+- **Decision that constrains future work** (architecture, stack, strategy — anything that forbids or prescribes future changes) → a line in `## Decisions` of `state/arch.md`: what we decided, why, where it shows. Ordinary data verdicts (experiment confirmed/refuted, campaign turned off) are recorded as the hypothesis's verdict (`df hyp set`) — not a decision.
 
 `logs/` = observations over time. `state/` = how things are right now, and (in `arch.md`) why. Don't mix layers.
 

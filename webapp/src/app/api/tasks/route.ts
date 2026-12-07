@@ -5,6 +5,7 @@ import { isTaskStatus, TASK_STATUSES } from "@/lib/task-status";
 import { GATES, isGate } from "@/lib/gates";
 import { createWithNextNumber } from "@/lib/tasks";
 import { callerOf } from "@/lib/task-events";
+import { keyList } from "@/lib/observations";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,9 @@ interface CreateTaskBody {
   // Only set by the one-time GitHub Issues import script, to preserve history.
   comments?: { author?: string; body?: string; createdAt?: string }[];
   createdAt?: string;
+  // Observation keys this task fixes ("k1,k2") and the hypothesis it is a step of ("H-012").
+  obs?: string;
+  hyp?: string;
 }
 
 
@@ -53,6 +57,12 @@ export async function POST(req: NextRequest) {
   });
   if (!project) {
     return NextResponse.json({ error: "project not found for repoUrl" }, { status: 404 });
+  }
+  const hyp = body.hyp?.trim()
+    ? await prisma.hypothesis.findUnique({ where: { projectId_key: { projectId: project.id, key: body.hyp.trim() } }, select: { id: true } })
+    : null;
+  if (body.hyp?.trim() && !hyp) {
+    return NextResponse.json({ error: `hypothesis ${body.hyp} not found — df hyp list` }, { status: 400 });
   }
 
   const priority = body.priority ?? "medium";
@@ -124,7 +134,12 @@ export async function POST(req: NextRequest) {
     scheduledFor: body.scheduledFor ? new Date(body.scheduledFor) : null,
     comments: body.comments?.length ? (body.comments as unknown as Prisma.InputJsonValue) : undefined,
     createdAt: body.createdAt ? new Date(body.createdAt) : new Date(),
+    hypothesisId: hyp?.id ?? null,
   }, callerOf(req), heldReason);
+  const obs = keyList(body.obs);
+  if (obs.length) {
+    await prisma.observation.updateMany({ where: { projectId: project.id, key: { in: obs } }, data: { taskId: task.id, status: "promoted" } });
+  }
 
   return NextResponse.json({ number: task.number, id: task.id, status: task.status, ...(downgraded && { downgraded }) });
 }

@@ -18,7 +18,7 @@ Load the project config (contract in `.darkflow.d/claude.md` → *Project config
 ~/.darkflow/df profit --days 14
 ```
 
-Plus `docs/state/hypotheses.md` (Closed: refuted / abandoned this week), `docs/state/tuning.md`,
+Plus `~/.darkflow/df hyp list --stage all` (refuted / abandoned this week), `docs/state/tuning.md`,
 and the previous `## Retro` section in `docs/logs/`. Open a session transcript only for one
 concrete failure you need to understand — never as a sweep.
 
@@ -26,7 +26,7 @@ concrete failure you need to understand — never as a sweep.
 
 | Metric | How |
 |---|---|
-| Hypotheses confirmed / verdicts | Closed rows with a date in the last 7 days |
+| Hypotheses confirmed / verdicts | `df hyp list --stage all` — verdicts dated in the last 7 days |
 | Cost per shipped task | sum of run costs ÷ tasks closed this week |
 | Review fail rate | `verify-task` **fail** comments ÷ all verify-task verdicts |
 | Escalations | tasks that moved to `needs-human` this week, grouped by reason |

@@ -19,10 +19,10 @@ Load the project config (contract in `.darkflow.d/claude.md` → *Project config
 ## Step 1.5 — Verdicts on your own hypotheses (before anything new)
 
 Run the **verdict step** from `docs/agent-workflow.md` → *Hypotheses: fields, measurement, verdict*
-for every entry in `docs/state/hypotheses.md` whose *Owner audit* is `seo-check` and whose
-`testing until` / `measuring until` date is today or earlier. Measure with `searchConsole_query_analytics` filtered to the bet's page or query group. **Early signal at 7–10 days** after deploy: is the page indexed (it has impressions) and does it get its first clicks — a page with zero impressions at day 10 is a discovery problem, not a content verdict. Impressions and position are weak signals; the **final verdict is on clicks** at the end of the 28-day window.
+for every entry of `~/.darkflow/df hyp list --stage open` whose *Owner audit* is `seo-check` and whose
+`until` date is today or earlier. Measure with `searchConsole_query_analytics` filtered to the bet's page or query group. **Early signal at 7–10 days** after deploy: is the page indexed (it has impressions) and does it get its first clicks — a page with zero impressions at day 10 is a discovery problem, not a content verdict. Impressions and position are weak signals; the **final verdict is on clicks** at the end of the 28-day window.
 
-Nothing due → skip this step silently. Every verdict → one line in Closed and one pointer line in
+Nothing due → skip this step silently. Every verdict → `df hyp set` and one pointer line in
 today's log section. A `refuted` bet whose change costs something to keep → rollback task,
 `--status approved`.
 

@@ -11,6 +11,33 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.68.0] — 2026-12-07
+
+### Web UI
+- **Observations and hypotheses in the DB.** `Observation` (a fact a routine saw: incident / defect / signal, deduped
+  by `key`) with one `ObservationSighting` per run; `Hypothesis` (a bet: metric, window, verdict) with server-given
+  `H-NNN` keys; `Task.hypothesisId`. Migration `20261207150000_add_observations_hypotheses` is additive.
+- The «3 runs in a row / 2 sources» threshold is counted by the server from sightings and `RoutineLog.runId`; a clean
+  run breaks the streak by itself. A repeat of an open incident links to its task; after the task closed it is a
+  regression and files a new one.
+- «Неделя» and «Разбор цикла» read the DB; «Наблюдаем» shows open signal observations. Bet ↔ task by relation, not
+  by a `Based on:` regex. `hypotheses-overdue` is computed by ingest.
+- One-time import: `cd webapp && node scripts/import-hypotheses.mjs [--dry]` — `hypotheses.json` + markdown text
+  into `notes`; `tracking` entries become signal observations; tasks linked by `Based on:`. Idempotent.
+
+### CLI
+- `df obs seen|list|dismiss`, `df hyp list|view|create|set`, `df task create --obs <keys> --hyp <H-…>`.
+
+### Worker
+- The `hypotheses.md` grep for overdue verdicts is gone (the webapp does it). `mailbox-check` may run `df obs seen/list`.
+
+### Workflow / Updated routine
+- `agent-workflow.md`: new *Observations* section; hypotheses through `df hyp`, no `tracking` stage, no
+  `hypotheses.json` snapshot. `install.sh` «Observation → task» rewritten to the `df obs` flow (no `rg -l` counting).
+- `analytics-review`, `plan-hypotheses`, `ads-review`, `seo-check`, `retro`, `mailbox-check` (complaints → observations),
+  `observability-check`, `docs-audit`, `verify-task`, `auto-approve.md`, docs READMEs.
+- `templates/docs/state/hypotheses.md` removed — projects no longer keep a hypotheses ledger file.
+
 ## [4.67.1] — 2026-12-07
 
 ### Web UI

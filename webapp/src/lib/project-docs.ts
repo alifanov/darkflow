@@ -4,8 +4,8 @@ import { promisify } from "node:util";
 import path from "node:path";
 
 // JSON snapshots the routines write next to the markdown ledgers in a project's checkout
-// (docs/state/hypotheses.json, docs/state/tuning.json). The markdown stays the source of
-// truth for agents; the Web UI reads only these. Format: templates/docs/agent-workflow.md →
+// (docs/state/tuning.json). The markdown stays the source of truth for agents; the Web UI reads only
+// this. Hypotheses moved to the DB (lib/hypotheses.ts); their types stay here for the boards. Format: templates/docs/agent-workflow.md →
 // "Snapshots for the Web UI".
 
 export type Stage = "tracking" | "testing" | "measuring" | "confirmed" | "refuted" | "abandoned";
@@ -55,5 +55,4 @@ async function readJson<T extends { updatedAt: string }>(localPath: string | nul
   return fromGit.updatedAt > fromDisk.updatedAt ? fromGit : fromDisk;
 }
 
-export const readHypotheses = (localPath: string | null) => readJson<HypothesesSnapshot>(localPath, "hypotheses.json");
 export const readTuning = (localPath: string | null) => readJson<TuningSnapshot>(localPath, "tuning.json");

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { readHypotheses, readTuning, type Hypothesis } from "@/lib/project-docs";
+import { readTuning } from "@/lib/project-docs";
 import { TodayRow } from "@/components/TodayRow";
 import { TuningRow } from "@/components/TuningRevertButton";
 import { effectiveRoutines } from "@/lib/routines";
@@ -12,7 +12,7 @@ const STEPS = ["Неделя работы", "Считает метрики", "И
 const day = (d: Date | string) => new Date(d).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 const when = (d: Date) => d.toLocaleString("ru-RU", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 // What a shipped task led to, in owner words: its bet's state, else plain «готово».
-function resultOf(h: Hypothesis | undefined): { text: string; color: string } {
+function resultOf(h: { stage: string; until?: string | null } | undefined): { text: string; color: string } {
   if (!h) return { text: "готово", color: "#9be3b9" };
   if (h.stage === "confirmed") return { text: "подтвердилось", color: "#9be3b9" };
   if (h.stage === "refuted") return { text: "не сработало", color: "var(--red)" };
@@ -105,7 +105,7 @@ export default async function RetroPage() {
         tasks: {
           where: { status: "closed", closedAt: { gte: weekAgo } },
           orderBy: { closedAt: "desc" },
-          select: { id: true, number: true, title: true, body: true },
+          select: { id: true, number: true, title: true, hypothesis: { select: { name: true, bet: true, stage: true, until: true } } },
         },
       },
     }),
@@ -122,15 +122,14 @@ export default async function RetroPage() {
 
   const done = await Promise.all(
     projects.map(async (p) => {
-      const [hyp, tuning] = await Promise.all([readHypotheses(p.localPath), readTuning(p.localPath)]);
-      const byId = new Map((hyp?.items ?? []).map((h) => [h.id, h] as [string, Hypothesis]));
+      const tuning = await readTuning(p.localPath);
       return {
         ...p,
         tuning: (tuning?.history ?? []).filter((c) => new Date(c.date) >= weekAgo),
-        tasks: p.tasks.map((t) => {
-          const id = /Based on:[^\n]*?\b(H-\d+)/i.exec(t.body ?? "")?.[1];
-          return { ...t, result: resultOf(id ? byId.get(id) : undefined) };
-        }),
+        tasks: p.tasks.map((t) => ({
+          ...t,
+          result: resultOf(t.hypothesis ? { stage: t.hypothesis.stage, until: t.hypothesis.until?.toISOString().slice(0, 10) } : undefined),
+        })),
       };
     }),
   );

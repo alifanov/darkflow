@@ -103,7 +103,6 @@ docs/
 │
 ├── state/                   ← HOW THINGS ARE RIGHT NOW — overwritten in place
 │   ├── arch.md              ← system map + ## Decisions (why it is shaped this way)
-│   ├── hypotheses.md        ← bet → evidence → verdict ledger
 │   ├── product/             ← what, why, for whom — quarterly
 │   └── spec/                ← flows, screens, data model — weekly
 │

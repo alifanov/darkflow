@@ -14,7 +14,7 @@ Load the project config (contract in `.darkflow.d/claude.md` → *Project config
 - Profit: `~/.darkflow/df profit --days 28` — one snapshot a day: revenue, ads, one-off spend,
   fixed costs, `profit7d`, tokens. Compare the same weekday a week apart. Fewer than two weeks of
   profit (no revenue hook, a new project) → say so and plan on the funnel alone.
-- `docs/state/hypotheses.md` — Active and Closed.
+- `~/.darkflow/df hyp list --stage all` — open and closed bets.
 - The funnel: the latest `## Analytics` section in `docs/logs/`.
 - `docs/state/product/` — product, positioning, pricing, metrics; `.darkflow.d/constraints.md`;
   the `## Decisions` table in `docs/state/arch.md`.
@@ -35,7 +35,7 @@ verdicts, and stop. Direction (positioning, pricing, audience) is the owner's (g
 
 Collect every candidate with its **source** written next to it:
 
-1. **Audit observations** — `tracking` entries in `docs/state/hypotheses.md`.
+1. **Audit observations** — `~/.darkflow/df obs list --kind signal`: the ones whose last `obs seen` decision was `candidate`.
 2. **Customer email** — open and recently closed `source:mailbox` / `source:user-feedback` tasks
    (`df task list --source user-feedback --state all`): repeated questions, bug patterns, feature asks.
 3. **The owner's ideas** — `docs/state/product/ideas.md`. These go **ahead of the queue**: an
@@ -53,21 +53,17 @@ traffic only large effects are measurable.
 **Limits:** at most **3** bets in `testing` + `measuring` at once (bottom of the funnel: **1**).
 Open bets already at the limit → create nothing new; say which verdict frees the slot and when.
 
-For each pick, write the hypothesis into `docs/state/hypotheses.md` with every required field
-(`docs/agent-workflow.md` → *Hypotheses: fields, measurement, verdict*): Metric, Baseline, Method,
-Surface, Owner audit, Minimum data, Rollback, Money spent ($0), Source, and the status
-`testing until <expected deploy date>`. Then file its task(s):
+For each pick, `~/.darkflow/df hyp create` it with every required field
+(`docs/agent-workflow.md` → *Hypotheses: fields, measurement, verdict*): `--metric`, `--baseline`,
+`--method`, `--surface`, `--owner-audit`, `--min-data`, `--rollback`, `--source`, `--stage testing
+--until <expected deploy date>`, and `--obs <keys>` for the observations behind it. Then file its task(s):
 
 - within the six rules of `docs/auto-approve.md` → `--status approved`;
 - about price, a paid channel, a publication on the owner's behalf, or anything in a forbidden
   zone → `--status proposed`, and say so.
 
 Every task carries `## Problem`, `## Plan`, `## Acceptance criteria` (checkable by a reviewer
-without you), and `Based on: H-NNN`.
-
-Then rewrite `docs/state/hypotheses.json` from the ledger — every entry, active and closed
-(format: `docs/agent-workflow.md` → *Snapshots for the Web UI*). Do it even when you picked
-nothing: the Web UI's «Неделя» screen shows the bets from this file only.
+without you), and are created with `--hyp H-NNN`.
 
 ## Step 5 — Output
 

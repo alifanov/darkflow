@@ -75,7 +75,16 @@ model TaskEvent {
 
 **Готово:** в `retro/page.tsx` нет ни одного `contains`/`startsWith` по тексту.
 
-## Фаза B — наблюдения и гипотезы в БД (4.68)
+## Фаза B — наблюдения и гипотезы в БД (4.68) ✅
+
+Сделано 2026-12-07. `Observation` + `ObservationSighting` + `Hypothesis`, `Task.hypothesisId`; `df obs seen|list|dismiss`,
+`df hyp list|view|create|set`, `df task create --obs --hyp`. Порог считает сервер (`lib/streak.ts` + `streak.test.ts`).
+Импорт `webapp/scripts/import-hypotheses.mjs` (идемпотентный): на копии боевой БД secscanner 11 гипотез + 9
+`tracking` → наблюдения, pageradar 26 + 46, 5 задач привязано по `Based on:`. Алерт `hypotheses-overdue` считает
+ingest из БД. Шаблоны: `agent-workflow.md` (разделы Observations / Hypotheses), `install.sh` (Observation → task),
+owner-аудиты, `plan-hypotheses`, `retro`, `mailbox-check` — через `df obs`/`df hyp`; `hypotheses.md` удалён из
+шаблонов. Не сделано: остальные аудиты (observability, uptime, seo, security…) зовут `df obs` только через общий
+текст `agent-workflow.md`/`claude.md`, без явного шага в своей команде.
 
 ```prisma
 model Hypothesis {

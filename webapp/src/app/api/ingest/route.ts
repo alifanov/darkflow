@@ -268,6 +268,23 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // A hypothesis past its testing/measuring date has missed its verdict — flagged from the DB
+  // (the worker used to grep docs/state/hypotheses.md for this).
+  if (body.alerts !== undefined) {
+    const overdue = await prisma.hypothesis.findMany({
+      where: { projectId: project.id, stage: { in: ["testing", "measuring"] }, until: { lt: new Date() } },
+      orderBy: { until: "asc" },
+      select: { key: true, stage: true, until: true },
+    });
+    if (overdue.length)
+      body.alerts.push({
+        key: "hypotheses-overdue",
+        severity: "warning",
+        title: "Hypotheses past their verdict date",
+        details: `Past their verdict date: ${overdue.map((h) => `${h.key} (${h.stage}, due ${h.until!.toISOString().slice(0, 10)})`).join(", ")}. The owner audit gives the verdict on its next run (df hyp list --stage open).`,
+      });
+  }
+
   if (body.alerts !== undefined) {
     const incomingKeys = body.alerts.map((a) => a.key);
     await prisma.projectAlert.deleteMany({
