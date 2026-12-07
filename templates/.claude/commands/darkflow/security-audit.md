@@ -43,16 +43,10 @@ Derive a stable identifier per alert — it is what dedup in Step 4 matches on:
 
 ## Step 4 — Deduplicate, then file
 
-Read **every** task in the project, not just this routine's own:
-
-```bash
-~/.darkflow/df task list --state all --format compact
-```
-
 The same weakness reaches two audits from two directions — a missing rate limit is a security
-finding *and* an architecture one — and filtering by `--source` would let it land twice. Skip a
-finding when it matches an existing task **or** one a human already closed without a merged fix
-(rejected). Re-file only when a previously-fixed problem has demonstrably regressed.
+finding *and* an architecture one — so dedupe by observation, which is shared across routines, not by `--source`.
+
+**Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `vuln:<package>@<advisory-id>` / `sec:<file>:<rule>`. A known-exploited vulnerability or a live leaked secret is an `incident` (stays `critical` + `approved`); other alerts and code-review findings are `defect`. `low` findings are not reported — they never become tasks. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files; add `--obs <key>` to `df task create`.
 
 One task per surviving finding:
 
@@ -92,7 +86,7 @@ For a secret-scanning finding, reference the location only — never paste the s
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source <vulnerability-report|security-review> \
-  --priority <critical|high|medium> --status <approved|proposed> --body "$(cat <<'EOF'
+  --priority <critical|high|medium> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

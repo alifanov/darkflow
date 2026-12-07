@@ -63,15 +63,9 @@ For every flow, at both widths, record what actually happened at each step:
 
 ## Step 5 — Deduplicate, then file
 
-Read **every** task in the project, not just this routine's own:
+`check-design` and this routine see the same screens, so dedupe by observation (shared across routines), not by `--source`.
 
-```bash
-~/.darkflow/df task list --state all --format compact
-```
-
-`check-design` and this routine see the same screens; filtering by `--source` would file the same
-problem twice. Skip anything already tracked **or** already dismissed (closed without a merged
-fix — rejected). Re-file only when a previously-fixed problem has demonstrably regressed.
+**Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `ux:<flow> <step>`. A broken step, error or dead end is a `defect`; friction, copy or layout weakness is a `signal`. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files (a `signal` `candidate` becomes a hypothesis or is left for `plan-hypotheses`, not a task); add `--obs <key>` to `df task create`.
 
 - `--source ux`, `--status` by the rule below
 - Priority:
@@ -101,7 +95,7 @@ step 3 unreachable on mobile (390px)", "Add error state to signup form on invali
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source ux \
-  --priority <high|medium> --status <approved|proposed> --body "$(cat <<'EOF'
+  --priority <high|medium> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

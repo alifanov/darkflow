@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
 import { OWNER, updateTask } from "@/lib/task-events";
 
 // Same as close, but the event says the owner turned the proposal down (retro counts these).
+// The observations behind it become noise: a closed task otherwise reads as a regression and the
+// next sighting would file the declined task again.
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ ref: string }> }) {
   const { ref: id } = await params;
   const task = await updateTask({ id }, { status: "closed" }, OWNER, "rejected");
-  return task ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Task not found" }, { status: 404 });
+  if (!task) return NextResponse.json({ error: "Task not found" }, { status: 404 });
+  await prisma.observation.updateMany({ where: { taskId: id }, data: { status: "dismissed" } });
+  return NextResponse.json({ ok: true });
 }

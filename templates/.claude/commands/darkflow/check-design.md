@@ -35,17 +35,9 @@ error, a missing empty state you can only reach by using the app) belong to `che
 
 ## Step 5 — Deduplicate, then file
 
-Read **every** task in the project, not just this routine's own:
+Design, UX, performance and build audits all reach the same slow page from different angles, so dedupe by observation (shared across routines), not by `--source`. A performance finding already covered by `build-optimization` is theirs, not yours.
 
-```bash
-~/.darkflow/df task list --state all --format compact
-```
-
-Design, UX, performance and build audits all reach the same slow page from different angles;
-filtering by `--source` would file it two or three times. Skip anything already tracked **or**
-already dismissed (closed without a merged fix — rejected). Re-file only when a previously-fixed
-problem has demonstrably regressed. A performance finding already covered by `build-optimization`
-is theirs, not yours.
+**Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `design:<page> <issue>`. A broken or unreadable screen, or a failed production-readiness item, is a `defect`; polish and quality-dimension scores are `signal`. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files (a `signal` `candidate` becomes a hypothesis or is left for `plan-hypotheses`, not a task); add `--obs <key>` to `df task create`.
 
 - `--source design`, `--status` by the rule below
 - Priority:
@@ -74,7 +66,7 @@ is theirs, not yours.
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source design \
-  --priority <high|medium> --status <approved|proposed> --body "$(cat <<'EOF'
+  --priority <high|medium> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

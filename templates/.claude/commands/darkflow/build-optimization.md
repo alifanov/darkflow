@@ -79,7 +79,7 @@ Rank opportunities by: **impact** (time saved per run × runs/week) vs **effort*
 
 ## Step 4 — Create tasks for opportunities
 
-Create a task for each significant, independent optimization. Group trivially related changes into one task (e.g., "Add .dockerignore and fix layer ordering" → one task). Do not create tasks for findings already tracked or already dismissed — run `~/.darkflow/df task list --source build --state all` and skip any optimization that matches an existing task **or** one a human already closed without a merged fix (rejected). Re-file only if a previously-fixed problem has demonstrably regressed.
+Create a task for each significant, independent optimization. Group trivially related changes into one task (e.g., "Add .dockerignore and fix layer ordering" → one task). **Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `build:<stage> <issue>`. A broken pipeline step or failing build is a `defect`; slow or wasteful steps are a `signal`. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files; a `signal` `candidate` is filed as below; add `--obs <key>` to `df task create`.
 
 - `--source build`, priority by impact:
   - `high` — large, safe time savings (e.g., 5+ min per CI run, or image 2× smaller)
@@ -108,7 +108,7 @@ Create with:
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source build \
-  --priority <high|medium> --status <approved|proposed> --body "$(cat <<'EOF'
+  --priority <high|medium> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

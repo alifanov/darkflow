@@ -39,6 +39,8 @@ the project's `minPriority` floor** — the floor decides what gets filed, not y
 create` is rejected (`priority <x> below project minPriority <y>`), keep the honest priority,
 record the finding under Hypotheses in the snapshot, and surface the rejection in the output.
 
+**Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `ads:<campaign> <issue>`. Broken tracking, disapproved ads or a stopped campaign are a `defect`; CPA/ROAS/CTR drift and wasted spend are a `signal`. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files; a `signal` `candidate` is filed as below; add `--obs <key>` to `df task create`.
+
 **Task format (required):**
 
 - **Title**: action-oriented verb — "Pause wasted-spend keyword X", "Increase budget on campaign Y", "Add negative keyword Z" — never just a description of the observation
@@ -59,7 +61,7 @@ record the finding under Hypotheses in the snapshot, and surface the rejection i
 Create with:
 ```bash
 ~/.darkflow/df task create --title "<title>" --source ads \
-  --priority <critical|high|medium|low> --status proposed --body "$(cat <<'EOF'
+  --priority <critical|high|medium|low> --status proposed --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

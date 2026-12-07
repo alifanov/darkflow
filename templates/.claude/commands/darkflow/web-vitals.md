@@ -59,13 +59,9 @@ A metric is **poor** if it exceeds the last column. If **no** metric is poor →
 
 ### Step 4b — File a task if any metric is poor
 
-First check for an already-open web-vitals task to avoid duplicates:
-```bash
-~/.darkflow/df task list --source web-vitals --state open
-```
-If an open task already covers the same poor metric, add a comment with the new run's numbers instead of opening a duplicate.
+**Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `vitals:<url> <metric>`. A metric in the «poor» band is a `defect`; a `needs-improvement` metric is a `signal` (reported, not filed unless `candidate`). Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files; add `--obs <key>` to `df task create`. `linked` → comment the new run's numbers on #N.
 
-Otherwise create a task (priority `high` if LCP/CLS/TBT — the Core Web Vitals and their proxy — are poor, else `medium`):
+Create a task (priority `high` if LCP/CLS/TBT — the Core Web Vitals and their proxy — are poor, else `medium`):
 
 - `--source web-vitals --priority <high|medium> --status approved` — a metric in the «poor» band is a defect (`docs/auto-approve.md`); a fix touching a forbidden zone is `--status proposed`
 - Title: e.g. "Web Vitals: LCP 5.2s on / (poor, target ≤2.5s)"
@@ -98,7 +94,7 @@ Otherwise create a task (priority `high` if LCP/CLS/TBT — the Core Web Vitals 
 Create with:
 ```bash
 ~/.darkflow/df task create --title "<title>" --source web-vitals \
-  --priority <high|medium> --body "$(cat <<'EOF'
+  --priority <high|medium> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

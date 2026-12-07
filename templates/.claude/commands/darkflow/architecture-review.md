@@ -58,16 +58,9 @@ fallow is deterministic but context-blind, and the review can over-reach. Filter
 
 Rank survivors by **impact** × **confidence**.
 
-Then deduplicate against **every** task in the project, not just this routine's own:
+Then dedupe by observation — shared across routines, so a leaky module boundary seen by this audit and a security one lands once:
 
-```bash
-~/.darkflow/df task list --state all --format compact
-```
-
-Filtering by `--source` would let the same problem land twice from two audits — a leaky module
-boundary is an architecture finding *and* often a security one. Skip anything already tracked
-**or** already dismissed (closed without a merged fix — rejected). Re-file only when a
-previously-fixed problem has demonstrably regressed.
+**Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `arch:<module> <smell>`. A concrete bug (import cycle that breaks the build, a real mislayering with a failure) is a `defect`; dead code, duplication and style-level smells are a `signal`. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files; a `signal` `candidate` is filed as below; add `--obs <key>` to `df task create`.
 
 ## Step 5 — File tasks
 
@@ -105,7 +98,7 @@ One task per significant, independent, high-confidence finding. Group trivially 
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source arch-review \
-  --priority <high|medium> --status <approved|proposed> --body "$(cat <<'EOF'
+  --priority <high|medium> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

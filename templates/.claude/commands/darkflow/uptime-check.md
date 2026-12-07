@@ -71,13 +71,9 @@ If `.darkflow.d/uptime-probe.sh` exists and is executable, run it from the proje
 
 Only when status is **down**:
 
-First check for an already-open uptime task to avoid duplicates:
-```bash
-~/.darkflow/df task list --source uptime --state open
-```
-If an open uptime task already describes the same outage, add a comment with the new timestamp/details instead of opening a duplicate.
+Report it first: `~/.darkflow/df obs list` once, then `~/.darkflow/df obs seen uptime:<check> --kind incident --title "<title>" --note "<observed>"` (`<check>` = the failed check: `dns`, `connection`, `http_5xx`, `http_4xx`, `empty_body`, `error_page`, `probe`; reuse an existing key). A site down is always an `incident`. Decision per `docs/agent-workflow.md` → *Observations*: `linked` → comment the new timestamp/details on that task (#N), do not open another; `file-task` → create it with `--obs uptime:<check>`.
 
-Otherwise create the task **auto-approved** so `fix-issues` acts immediately:
+Create the task **auto-approved** so `fix-issues` acts immediately:
 
 - `--source uptime --priority critical --status approved`
 - Title: action-oriented — e.g. "Site down: <host> returns 502" / "Site down: <host> DNS does not resolve" / "Site down: <host> serves empty page"
@@ -102,7 +98,7 @@ Otherwise create the task **auto-approved** so `fix-issues` acts immediately:
 Create with:
 ```bash
 ~/.darkflow/df task create --title "<title>" --source uptime \
-  --priority critical --status approved --body "$(cat <<'EOF'
+  --priority critical --status approved --obs uptime:<check> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

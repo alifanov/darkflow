@@ -83,8 +83,8 @@ model TaskEvent {
 `tracking` → наблюдения, pageradar 26 + 46, 5 задач привязано по `Based on:`. Алерт `hypotheses-overdue` считает
 ingest из БД. Шаблоны: `agent-workflow.md` (разделы Observations / Hypotheses), `install.sh` (Observation → task),
 owner-аудиты, `plan-hypotheses`, `retro`, `mailbox-check` — через `df obs`/`df hyp`; `hypotheses.md` удалён из
-шаблонов. Не сделано: остальные аудиты (observability, uptime, seo, security…) зовут `df obs` только через общий
-текст `agent-workflow.md`/`claude.md`, без явного шага в своей команде.
+шаблонов. 4.69.0: явный шаг `df obs seen` во всех 12 аудитах (ключ, kind на находку), их проверки дублей по списку задач
+заменены; отклонённая владельцем задача помечает свои наблюдения `dismissed` (иначе — регрессия и повтор).
 
 ```prisma
 model Hypothesis {
@@ -158,7 +158,7 @@ model ObservationSighting {
 | B5 | Алерт «просрочено» считает webapp из БД; awk в воркере удалить |
 | B6 | «Неделя»/«Разбор цикла» читают БД; `readHypotheses` из `project-docs.ts` удалить |
 
-## Фаза C — tuning в БД (4.69)
+## Фаза C — tuning в БД (4.70)
 
 ```prisma
 // Project: + tuning Json?   // { "<param>": value } — только отличия от дефолтов
@@ -181,7 +181,7 @@ model TuningChange {
 сервер проверяет границы и «один параметр в неделю». Откат владельцем — одна запись, без агента.
 `tuning.md`/`tuning.json`, `tuning-revert`-задача и `readTuning` удаляются.
 
-## Фаза D — удаление (4.70) — ⚠️ DROP, отдельное подтверждение
+## Фаза D — удаление (4.71) — ⚠️ DROP, отдельное подтверждение
 
 - `SecurityStatus`, `ArchitectureStatus`, `Commit`, `WorkerStatus` — только пишутся, не читаются.
   Убрать запись в ingest/heartbeat и блоки в воркере (`security.json`, `architecture.json`, `git log`).

@@ -40,7 +40,7 @@ If a recent commit changed code in an area whose docs were not touched, that is 
 Create a task for each significant mismatch. Group trivially related mismatches into one task (e.g. "Sync data-model.md with 3 new fields") rather than one task per field.
 
 - `--source docs`, priority by impact (`high` = docs actively misleading agents/devs, `medium` = stale). **Cosmetic / minor drift → do NOT create a task** — list it in the snapshot only
-- Do not create tasks for drift already tracked or already dismissed — run `~/.darkflow/df task list --source docs --state all` and skip any drift that matches an existing task **or** one a human already closed without a merged fix (rejected). Re-file only if a previously-fixed drift has demonstrably regressed.
+- **Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `docs:<file> <drift>`. Docs that actively mislead (wrong command, removed feature still documented) are a `defect`; stale or incomplete docs are a `signal`. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files; a `signal` `candidate` is filed as below; add `--obs <key>` to `df task create`.
 - Do not create tasks for missing/stub files that were never written — list those in the snapshot only
 
 **Task format (required):**
@@ -64,7 +64,7 @@ Create with:
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source docs \
-  --priority <high|medium> --status <approved|proposed> --body "$(cat <<'EOF'
+  --priority <high|medium> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

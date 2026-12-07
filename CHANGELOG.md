@@ -11,6 +11,19 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.69.0] — 2026-12-07
+
+### Updated routine
+- Every task-filing audit reports findings with `df obs seen` before filing: observability-check, uptime-check,
+  security-audit, seo-check, check-ux, check-design, web-vitals, build-optimization, architecture-review,
+  coolify-check-deployment, docs-audit, ads-review. Each names its key convention (`signoz:…`, `uptime:<check>`,
+  `vuln:<pkg>@<advisory>`, `seo:<url> <issue>`, …) and which findings are incident / defect / signal. Their
+  duplicate scans over the task list are replaced by the server's decision; tasks are filed with `--obs <key>`.
+
+### Web UI
+- Rejecting a task marks its observations `dismissed`, so the next sighting does not re-file what the owner declined
+  (a closed-as-fixed task still reads as a regression).
+
 ## [4.68.0] — 2026-12-07
 
 ### Web UI

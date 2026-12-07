@@ -339,6 +339,8 @@ do not "just mention" them.**
 | **Page length / "add more words"** | "The length of the content alone doesn't matter for ranking purposes" |
 | **The robots.txt nit that scanners rate "high"** | verified live on 4 of 7 sites, costs nothing |
 
+**Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `seo:<url> <issue>` / `gsc:<url> <issue>`. A broken page (noindex or canonical error on a live page, 4xx/5xx in the sitemap, broken structured data) is a `defect`; a GSC drift (CTR, position, impressions) or an on-page weakness is a `signal`. A cheap, reversible edit (title, meta, copy) is acted on from the first observation as a hypothesis. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files; a `signal` `candidate` is filed as below; add `--obs <key>` to `df task create`.
+
 For each real issue found, file a task (format below) with `--source seo`. Prefer a small number of high-impact, specific tasks over an exhaustive nitpick list — group trivial same-type findings (e.g. "Add meta descriptions to 6 blog pages") into one task.
 
 ### Task format (required, both sources)
@@ -384,7 +386,7 @@ A **defect** (a broken step, an error, a regression — reversible, outside the 
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source <gsc|seo> \
-  --priority <critical|high|medium|low> --status <approved|proposed> --body "$(cat <<'EOF'
+  --priority <critical|high|medium|low> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"
