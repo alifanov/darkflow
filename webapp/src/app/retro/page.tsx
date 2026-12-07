@@ -35,12 +35,13 @@ function H2({ children }: { children: React.ReactNode }) {
 async function loopNumbers(from: Date, to: Date) {
   const span = { gte: from, lt: to };
   const active = { project: { active: true } };
+  const ev = (kind: string | string[]) => ({ task: active, at: span, kind: typeof kind === "string" ? kind : { in: kind } });
   const [shipped, reviewed, passed, reverts, profit] = await Promise.all([
     prisma.task.count({ where: { ...active, status: "closed", closedAt: span } }),
-    prisma.routineLog.count({ where: { ...active, timestamp: span, routine: "verify-task", summary: { startsWith: "verify-task — #" } } }),
-    prisma.routineLog.count({ where: { ...active, timestamp: span, routine: "verify-task", summary: { contains: ": pass" } } }),
-    // The «Откатить» button files these (api/tasks/[ref]/revert).
-    prisma.task.count({ where: { ...active, createdAt: span, OR: [{ title: { startsWith: "Откатить #" } }, { title: { startsWith: "Revert #" } }] } }),
+    prisma.taskEvent.count({ where: ev(["verify-pass", "verify-fail"]) }),
+    prisma.taskEvent.count({ where: ev("verify-pass") }),
+    // Both the worker's live-check revert and the owner's «Откатить».
+    prisma.taskEvent.count({ where: ev("reverted") }),
     prisma.project.findMany({ where: { active: true }, select: { analyticsSnapshots: { orderBy: { capturedAt: "desc" }, take: 1, select: { profit7d: true } } } }),
   ]);
   const profits = profit.map((p) => p.analyticsSnapshots[0]?.profit7d).filter((n): n is number => n != null);
@@ -52,15 +53,20 @@ async function loopNumbers(from: Date, to: Date) {
 // pattern when retro starts naming a new recurring failure.
 async function repeats(since: Date) {
   const active = { project: { active: true } };
-  const [reviews, forbidden, errors] = await Promise.all([
-    prisma.task.findMany({ where: { ...active, verifyFails: { gte: 2 }, updatedAt: { gte: since } }, select: { number: true } }),
-    prisma.routineLog.findMany({ where: { ...active, timestamp: { gte: since }, summary: { contains: "forbidden paths" } }, select: { summary: true } }),
-    prisma.routineLog.groupBy({ by: ["routine"], where: { ...active, timestamp: { gte: since }, summary: { contains: "exit:" } }, _count: true }),
+  const numbers = (kind: string) =>
+    prisma.taskEvent
+      .findMany({ where: { kind, task: active, at: { gte: since } }, select: { task: { select: { number: true } } } })
+      .then((es) => es.map((e) => e.task.number));
+  const [failed, forbidden, errors] = await Promise.all([
+    numbers("verify-fail"),
+    numbers("forbidden"),
+    prisma.routineLog.groupBy({ by: ["routine"], where: { ...active, timestamp: { gte: since }, outcome: "fail" }, _count: true }),
   ]);
-  const refs = (xs: string[]) => [...new Set(xs)].slice(0, 4).join(" ");
+  const twice = [...new Set(failed.filter((n, i) => failed.indexOf(n) !== i))];
+  const refs = (xs: number[]) => [...new Set(xs)].slice(0, 4).map((n) => `#${n}`).join(" ");
   return [
-    { n: reviews.length, t: "Ревью не прошло дважды", refs: refs(reviews.map((r) => `#${r.number}`)) },
-    { n: forbidden.length, t: "Остановка у запретной зоны", refs: refs(forbidden.map((f) => /#\d+/.exec(f.summary)?.[0] ?? "")) },
+    { n: twice.length, t: "Ревью не прошло дважды", refs: refs(twice) },
+    { n: forbidden.length, t: "Остановка у запретной зоны", refs: refs(forbidden) },
     ...errors.map((e) => ({ n: e._count, t: `${e.routine} падал с ошибкой`, refs: "" })),
   ]
     .filter((r) => r.n >= 2)

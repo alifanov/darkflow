@@ -45,10 +45,14 @@ _api() {
   local method="$1" path="$2" data="${3:-}" base
   base=$(_webapp_url)
   [[ -n "$base" ]] || { echo "df: webapp_url not set in ${GLOBAL_CFG}" >&2; exit 1; }
+  # Who acts and in which run — the worker exports these (worker | routine:<name>, a run id);
+  # the server stores them on the task's events. Outside the worker: "agent", no run.
+  local -a who=(-H "X-Darkflow-Actor: ${DARKFLOW_ACTOR:-agent}")
+  [[ -n "${DARKFLOW_RUN_ID:-}" ]] && who+=(-H "X-Darkflow-Run: ${DARKFLOW_RUN_ID}")
   if [[ -n "$data" ]]; then
-    curl -fsS -m 20 -X "$method" "${base}${path}" -H "Content-Type: application/json" -d "$data"
+    curl -fsS -m 20 -X "$method" "${base}${path}" "${who[@]}" -H "Content-Type: application/json" -d "$data"
   else
-    curl -fsS -m 20 -X "$method" "${base}${path}"
+    curl -fsS -m 20 -X "$method" "${base}${path}" "${who[@]}"
   fi
 }
 
@@ -81,7 +85,9 @@ usage:
   df task view <n>
   df task create --title T [--body B] [--priority critical|high|medium|low] [--source S] [--status S] [--action reply|fix] [--needs-human] [--after ISO-DATE]
                  [--gate money|public-words|data|legal|system-rules|direction] [--ask "one-line question for the owner"]
-  df task set-status <n> <status>     (proposed|approved|in-progress|in-review|needs-human|closed)
+  df task set-status <n> <status> [--reason R]   (proposed|approved|in-progress|in-review|needs-human|closed)
+  df task set-pr <n> <PR URL>        the task's pull request (fix-issues, right after opening it)
+  df task event <n> <kind> [--note N]  (worker-only: verify-pass|verify-fail|forbidden|merged|deploy-pass|deploy-fail|reverted)
   df task set-verify-fails <n> <k>   (worker-only: consecutive verify-task fails)
   df task set-priority <n> <critical|high|medium|low>
   df task set-action <n> reply|fix
@@ -196,8 +202,28 @@ case "$sub" in
     ;;
 
   set-status)
-    n=$(_task_number "${1:-}"); status="${2:?status required}"
-    _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" "$(jq -n --arg s "$status" '{status:$s}')" >/dev/null
+    n=$(_task_number "${1:-}"); status="${2:?status required}"; shift 2
+    reason=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in --reason) reason="$2"; shift 2 ;; *) usage ;; esac
+    done
+    _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" \
+      "$(jq -n --arg s "$status" --arg r "$reason" '{status:$s} + (if $r != "" then {reason:$r} else {} end)')" >/dev/null
+    ;;
+
+  set-pr)
+    n=$(_task_number "${1:-}"); url="${2:?PR URL required}"
+    _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" "$(jq -n --arg u "$url" '{prUrl:$u}')" >/dev/null
+    ;;
+
+  event)
+    n=$(_task_number "${1:-}"); kind="${2:?kind required}"; shift 2
+    note=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in --note) note="$2"; shift 2 ;; *) usage ;; esac
+    done
+    _api POST "/api/tasks/${n}/event?repoUrl=${REPO_Q}" \
+      "$(jq -n --arg k "$kind" --arg nt "$note" '{kind:$k} + (if $nt != "" then {note:$nt} else {} end)')" >/dev/null
     ;;
 
   set-priority)

@@ -11,6 +11,36 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.67.0] — 2026-12-07
+
+### Web UI
+- **Task history (`TaskEvent`)** — every status change, and every review verdict, merge, live check,
+  forbidden-zone stop, revert and «Не согласен», is a row: kind, from → to, who (`owner` / `worker` /
+  `routine:<name>` / `agent`), run id, note. Migration `20261207130000_add_task_events` is additive.
+- **«Разбор цикла» counts from rows** — reviews, passes, reverts, forbidden stops from events; a
+  routine «падал с ошибкой» from `RoutineLog.outcome`. No more matching `": pass"`, `"exit:"` or
+  «Откатить #» in text.
+- **Task page timeline** shows the events (who did what), falling back to created/closed for older tasks.
+- `Task.prUrl`; the owner's «Откатить» links it in the revert task.
+
+### Worker
+- Exports `DARKFLOW_ACTOR=worker`, and `routine:<name>` for an agent run; `DARKFLOW_RUN_ID` per run.
+- `RoutineLog` rows carry `outcome` (ok / fail / skipped) and `runId`.
+- verify-task reads the PR from `prUrl` (falls back to the `Landed:` comment) and records
+  verify-pass/fail, forbidden, merged, deploy-pass/fail and reverted events.
+- **Restart the worker** after `/darkflow:self-update` — the script changed.
+
+### CLI
+- `df` sends `X-Darkflow-Actor` / `X-Darkflow-Run`. New: `df task set-pr <n> <url>`,
+  `df task event <n> <kind> [--note]`, `df task set-status <n> <s> [--reason R]`; `df task view`
+  includes `events`.
+
+### Updated routine
+- `fix-issues`: records the PR with `df task set-pr` before `in-review`.
+
+### Workflow
+- `tasks.md`: the `pr` landing step and task events.
+
 ## [4.66.0] — 2026-12-07
 
 ### Web UI

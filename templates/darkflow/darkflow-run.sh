@@ -32,6 +32,9 @@ DF_BIN="${GLOBAL_DIR}/df"                          # task CLI — talks to /api/
 # differently with a human present (asking instead of deciding) reads this
 # instead of probing for AskUserQuestion and catching the failure.
 export DARKFLOW_HEADLESS=1
+# df tags every task change with who made it (TaskEvent.actor). Mechanical work done by this
+# script is "worker"; an agent run overrides it with routine:<name> (run_routine).
+export DARKFLOW_ACTOR=worker
 
 # ── Engine credentials ────────────────────────────────────────────────────────
 # launchd does NOT source ~/.zshrc, so the interactive login token the user's
@@ -1225,8 +1228,16 @@ link_worktree_inputs() {
   done < <(find "$src" -maxdepth 4 \( -name .git -o -name node_modules \) -prune -o -type f \( -name '.env' -o -name '.env.local' \) -print 2>/dev/null || true)
 }
 
+# One RoutineLog row per run, tagged with the run id (TaskEvent.runId links the tasks it touched)
+# and an outcome: ok | fail | skipped.
+plog() {
+  local o="$1" j="$2"
+  PENDING_LOGS+=("$(jq -c --arg o "$o" --arg r "${DARKFLOW_RUN_ID:-}" '. + {outcome: $o} + (if $r != "" then {runId: $r} else {} end)' <<<"$j" 2>/dev/null || printf '%s' "$j")")
+}
+
 run_routine() {
   local name="$1" model="$2" permission_mode="$3" engine="${4:-claude}"
+  local -x DARKFLOW_RUN_ID="${name}-$(date +%s)-${RANDOM}"
   local now exit_code=0
   local -a perm_args
 
@@ -1279,7 +1290,7 @@ run_routine() {
       skip_now=$(now_epoch)
       write_state "$name" "$(( skip_now - skip_now % 60 ))"
       skip_ts=$(date -u +%FT%TZ)
-      PENDING_LOGS+=("{\"routine\":\"${name}\",\"summary\":\"skipped ${name} — no approved tasks\",\"timestamp\":\"${skip_ts}\"}")
+      plog skipped "{\"routine\":\"${name}\",\"summary\":\"skipped ${name} — no approved tasks\",\"timestamp\":\"${skip_ts}\"}"
       return 0
     fi
   fi
@@ -1292,7 +1303,7 @@ run_routine() {
     local cw_now; cw_now=$(now_epoch)
     write_state "$name" "$(( cw_now - cw_now % 60 ))"
     local cw_ts; cw_ts=$(date -u +%FT%TZ)
-    PENDING_LOGS+=("{\"routine\":\"${name}\",\"summary\":\"${_CI_SUMMARY} (no agent run)\",\"timestamp\":\"${cw_ts}\"}")
+    plog ok "{\"routine\":\"${name}\",\"summary\":\"${_CI_SUMMARY} (no agent run)\",\"timestamp\":\"${cw_ts}\"}"
     log "DONE   ${name} — ${_CI_SUMMARY} (no agent run)"
     return 0
   fi
@@ -1304,7 +1315,7 @@ run_routine() {
     local hk_now; hk_now=$(now_epoch)
     write_state "$name" "$(( hk_now - hk_now % 60 ))"
     local hk_ts; hk_ts=$(date -u +%FT%TZ)
-    PENDING_LOGS+=("{\"routine\":\"${name}\",\"summary\":\"${_HK_SUMMARY} (no agent run)\",\"timestamp\":\"${hk_ts}\"}")
+    plog ok "{\"routine\":\"${name}\",\"summary\":\"${_HK_SUMMARY} (no agent run)\",\"timestamp\":\"${hk_ts}\"}"
     log "DONE   ${name} — ${_HK_SUMMARY} (no agent run)"
     return 0
   fi
@@ -1319,7 +1330,7 @@ run_routine() {
     write_state "$name" "$(( vt_now - vt_now % 60 ))"
     log "DONE   ${name} — ${_VERIFY_SUMMARY}"
     local vt_ts; vt_ts=$(date -u +%FT%TZ)
-    PENDING_LOGS+=("$(jq -cn --arg s "${name} — ${_VERIFY_SUMMARY}" --arg t "$vt_ts" '{routine:"verify-task", summary:$s, timestamp:$t}')")
+    plog ok "$(jq -cn --arg s "${name} — ${_VERIFY_SUMMARY}" --arg t "$vt_ts" '{routine:"verify-task", summary:$s, timestamp:$t}')"
     return 0
   fi
 
@@ -1328,7 +1339,7 @@ run_routine() {
     if [[ "$name" == "coolify-check-deployment" ]]; then coolify_preflight && _pre_ok=0; else observability_preflight && _pre_ok=0; fi
     if (( _pre_ok == 0 )); then
       local pf_now; pf_now=$(now_epoch); write_state "$name" "$(( pf_now - pf_now % 60 ))"
-      PENDING_LOGS+=("$(jq -cn --arg s "skipped ${name} — ${_PRE_SUMMARY} (cheap probe, no agent run)" --arg t "$(date -u +%FT%TZ)" --arg r "$name" '{routine:$r, summary:$s, timestamp:$t}')")
+      plog skipped "$(jq -cn --arg s "skipped ${name} — ${_PRE_SUMMARY} (cheap probe, no agent run)" --arg t "$(date -u +%FT%TZ)" --arg r "$name" '{routine:$r, summary:$s, timestamp:$t}')"
       log "SKIP   ${name} — ${_PRE_SUMMARY} (cheap probe, no agent run)"
       return 0
     fi
@@ -1346,7 +1357,7 @@ run_routine() {
       local up_now; up_now=$(now_epoch)
       write_state "$name" "$(( up_now - up_now % 60 ))"
       local up_ts; up_ts=$(date -u +%FT%TZ)
-      PENDING_LOGS+=("{\"routine\":\"${name}\",\"summary\":\"${_UPTIME_SUMMARY} (cheap probe, no agent run)\",\"timestamp\":\"${up_ts}\"}")
+      plog ok "{\"routine\":\"${name}\",\"summary\":\"${_UPTIME_SUMMARY} (cheap probe, no agent run)\",\"timestamp\":\"${up_ts}\"}"
       log "SKIP   ${name} — ${_UPTIME_SUMMARY} (cheap probe, no agent run)"
       return 0
     fi
@@ -1361,7 +1372,7 @@ run_routine() {
       local mb_now; mb_now=$(now_epoch)
       write_state "$name" "$(( mb_now - mb_now % 60 ))"
       local mb_ts; mb_ts=$(date -u +%FT%TZ)
-      PENDING_LOGS+=("{\"routine\":\"${name}\",\"summary\":\"${_MAILBOX_SUMMARY} (cheap probe, no agent run)\",\"timestamp\":\"${mb_ts}\"}")
+      plog "$($_MAILBOX_CONFIG_ERROR && echo fail || echo ok)" "{\"routine\":\"${name}\",\"summary\":\"${_MAILBOX_SUMMARY} (cheap probe, no agent run)\",\"timestamp\":\"${mb_ts}\"}"
       if $_MAILBOX_CONFIG_ERROR; then
         log "ERROR  ${name} — ${_MAILBOX_SUMMARY}"
       else
@@ -1431,7 +1442,7 @@ run_routine() {
     # Codex's stdout is already human-readable, so we store it verbatim.
     local _cmd_file="${USER_CMD_DIR}/${name}.md"
     if [[ -f "$_cmd_file" ]]; then
-      ( cd "$_run_dir" && run_in_pgid codex exec --model "${model}" \
+      ( cd "$_run_dir" && export DARKFLOW_ACTOR="routine:${name}" && run_in_pgid codex exec --model "${model}" \
           --dangerously-bypass-approvals-and-sandbox \
           -- "$(cat "$_cmd_file")" ) > "$_stream_file" || exit_code=$?
     else
@@ -1444,7 +1455,7 @@ run_routine() {
     # assistant text (.result) plus usage metrics (.total_cost_usd, .usage.*).
     # We persist cost + total tokens per run so the web UI can show which
     # routine consumes the most of the account's limits.
-    ( cd "$_run_dir" && run_in_pgid claude -p "/darkflow:${name}" --model "${model}" "${perm_args[@]}" \
+    ( cd "$_run_dir" && export DARKFLOW_ACTOR="routine:${name}" && run_in_pgid claude -p "/darkflow:${name}" --model "${model}" "${perm_args[@]}" \
         --output-format json ) > "$_stream_file" || exit_code=$?
     local _raw; _raw=$(cat "$_stream_file") || _raw=""
     if jq -e . >/dev/null 2>&1 <<< "$_raw"; then
@@ -1496,7 +1507,7 @@ run_routine() {
   local ts; ts=$(date -u +%FT%TZ)
   local output_json
   output_json=$(jq -Rsa '.' <<< "$agent_output")
-  PENDING_LOGS+=("{\"routine\":\"${name}\",\"summary\":\"ran ${name} — ${status_str}\",\"output\":${output_json}${_model_json}${_cost_json}${_tokens_json},\"timestamp\":\"${ts}\"}")
+  plog "$([[ "$exit_code" == 0 ]] && echo ok || echo fail)" "{\"routine\":\"${name}\",\"summary\":\"ran ${name} — ${status_str}\",\"output\":${output_json}${_model_json}${_cost_json}${_tokens_json},\"timestamp\":\"${ts}\"}"
 
   return $exit_code
 }
@@ -1638,6 +1649,7 @@ ${checks}" >/dev/null 2>&1; fi
     fi
     local report; report=$(jq -r '[.criteria[]? | "- [\(.result)] \(.criterion) — \(.evidence // "")"] | join("\n")' <<<"$verdict")
     if [[ "$(jq -r '.verdict' <<<"$verdict")" == "pass" ]]; then
+      "$DF_BIN" task event "$n" deploy-pass >/dev/null 2>&1
       "$DF_BIN" task comment "$n" --body "Post-deploy check on ${site}: **pass**.
 
 ${report}" >/dev/null 2>&1
@@ -1651,12 +1663,15 @@ ${report}" >/dev/null 2>&1
 
 ${report}" 2>/dev/null | grep -oE 'https://github\.com/[^ ]+/pull/[0-9]+' | tail -1) && [[ -n "$rev_url" ]] \
        && (cd "$PROJECT_ROOT" && { gh pr merge "$rev_url" --squash --delete-branch || gh pr merge "$rev_url" --merge --delete-branch; } >/dev/null 2>&1); then
+      "$DF_BIN" task event "$n" deploy-fail >/dev/null 2>&1
+      "$DF_BIN" task event "$n" reverted --note "$rev_url" >/dev/null 2>&1
       "$DF_BIN" task comment "$n" --body "Post-deploy check on ${site}: **fail** — reverted (${rev_url}). Back to fix-issues with the failures below.
 
 ${report}" >/dev/null 2>&1
       "$DF_BIN" task set-status "$n" approved >/dev/null 2>&1
       _POST_DEPLOY_SUMMARY+="#${n} live FAIL → reverted; "
     else
+      "$DF_BIN" task event "$n" deploy-fail >/dev/null 2>&1
       "$DF_BIN" task comment "$n" --body "Post-deploy check on ${site}: **fail**, and the automatic revert of ${pr} did not go through — revert by hand.
 
 ${report}" >/dev/null 2>&1
@@ -1685,9 +1700,10 @@ verify_task() {
   [[ -n "$task" ]] || { _VERIFY_SUMMARY="no in-review tasks"; return 0; }
   n=$(jq -r '.number' <<<"$task")
 
-  # The PR is the last pull-request URL fix-issues left in the comments ("Landed: <PR URL>").
+  # The PR: prUrl (fix-issues sets it with `df task set-pr`); before 4.67 only the last
+  # pull-request URL in the comments ("Landed: <PR URL>").
   local pr
-  pr=$(jq -r '[(.comments // [])[] | .body | scan("https://github\\.com/[^ )>\\]]+/pull/[0-9]+")] | last // empty' <<<"$task")
+  pr=$(jq -r '.prUrl // ([(.comments // [])[] | .body | scan("https://github\\.com/[^ )>\\]]+/pull/[0-9]+")] | last) // empty' <<<"$task")
   if [[ -z "$pr" ]]; then
     "$DF_BIN" task comment "$n" --body "verify-task: no pull-request link in the comments — cannot review. fix-issues must leave \`Landed: <PR URL>\`." >/dev/null 2>&1
     "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
@@ -1718,6 +1734,7 @@ verify_task() {
     hits=""
   fi
   if [[ -n "$hits" ]]; then
+    "$DF_BIN" task event "$n" forbidden --note "$hits" >/dev/null 2>&1
     "$DF_BIN" task comment "$n" --body "verify-task: the PR changes paths in a forbidden zone (\`.darkflow.d/forbidden-paths\`) — not merged, a human decides.
 PR: ${pr}
 
@@ -1785,7 +1802,7 @@ $(sed 's/^/- /' <<<"$hits")" >/dev/null 2>&1
   semaphore_release
 
   local ts; ts=$(date -u +%FT%TZ)
-  PENDING_LOGS+=("{\"routine\":\"verify-task\",\"summary\":\"reviewed #${n}\",\"output\":$(jq -Rsa '.' <<<"$raw"),\"model\":\"${engine}:${model}\",\"timestamp\":\"${ts}\"}")
+  plog ok "{\"routine\":\"verify-task\",\"summary\":\"reviewed #${n}\",\"output\":$(jq -Rsa '.' <<<"$raw"),\"model\":\"${engine}:${model}\",\"timestamp\":\"${ts}\"}"
 
   if [[ -z "$verdict_json" ]]; then
     _VERIFY_SUMMARY="#${n}: no verifier verdict (${engine}) — not merged, will retry"; return 0
@@ -1798,7 +1815,10 @@ $(sed 's/^/- /' <<<"$hits")" >/dev/null 2>&1
                  + (if (.reasons // []) | length > 0 then "\n\nReasons:\n" + ([.reasons[] | "- " + .] | join("\n")) else "" end)
                  + (if (.post_deploy // []) | length > 0 then "\n\nCheck on the live site after deploy:\n" + ([.post_deploy[] | "- " + .] | join("\n")) else "" end)' <<<"$verdict_json")
 
+  "$DF_BIN" task event "$n" "$([[ "$verdict" == pass ]] && echo verify-pass || echo verify-fail)" --note "${engine}:${model}" >/dev/null 2>&1
+
   if [[ "$verdict" == "pass" && "$forbidden" == "true" ]]; then
+    "$DF_BIN" task event "$n" forbidden --note "reviewer: $(jq -r '.forbidden_reason // ""' <<<"$verdict_json")" >/dev/null 2>&1
     "$DF_BIN" task comment "$n" --body "verify-task (${engine}:${model}): **pass, but the diff touches a forbidden zone** — $(jq -r '.forbidden_reason // ""' <<<"$verdict_json"). Not merged: a human decides.
 PR: ${pr}
 
@@ -1810,6 +1830,7 @@ ${report}" >/dev/null 2>&1
   if [[ "$verdict" == "pass" ]]; then
     local merge_err
     if merge_err=$(cd "$PROJECT_ROOT" && { gh pr merge "$pr" --squash --delete-branch 2>&1 || gh pr merge "$pr" --merge --delete-branch 2>&1; }); then
+      "$DF_BIN" task event "$n" merged --note "$pr" >/dev/null 2>&1
       # A `## Plan (multi-run)` task with steps left ("Progress: K/N", K < N) goes back to
       # the queue for its next block of steps; only the last block closes it.
       local progress

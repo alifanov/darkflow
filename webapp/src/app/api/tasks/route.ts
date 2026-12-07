@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { isTaskStatus, TASK_STATUSES } from "@/lib/task-status";
 import { GATES, isGate } from "@/lib/gates";
 import { createWithNextNumber } from "@/lib/tasks";
+import { callerOf } from "@/lib/task-events";
 
 export const dynamic = "force-dynamic";
 
@@ -123,7 +124,7 @@ export async function POST(req: NextRequest) {
     scheduledFor: body.scheduledFor ? new Date(body.scheduledFor) : null,
     comments: body.comments?.length ? (body.comments as unknown as Prisma.InputJsonValue) : undefined,
     createdAt: body.createdAt ? new Date(body.createdAt) : new Date(),
-  });
+  }, callerOf(req), heldReason);
 
   return NextResponse.json({ number: task.number, id: task.id, status: task.status, ...(downgraded && { downgraded }) });
 }
@@ -168,6 +169,7 @@ export async function GET(req: NextRequest) {
       action: true,
       scheduledFor: true,
       comments: true,
+      prUrl: true,
       createdAt: true,
       closedAt: true,
       updatedAt: true,

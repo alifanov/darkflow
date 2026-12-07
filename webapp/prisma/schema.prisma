@@ -105,6 +105,8 @@ model Task {
   ask             String?
   // Snooze: fix-issues does not pick the task up before this moment. Null = no delay.
   scheduledFor    DateTime?
+  // The task's pull request (fix-issues sets it; verify-task reviews and merges it).
+  prUrl           String?
   // Lifecycle timestamps. createdAt is set once on POST /api/tasks; closedAt
   // is set when status transitions to "closed". Nullable for old rows imported
   // before this field existed.
@@ -112,13 +114,37 @@ model Task {
   closedAt        DateTime?
   updatedAt       DateTime  @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  events  TaskEvent[]
 
   @@unique([projectId, number])
   @@index([status])
   @@index([projectId, status])
   @@index([createdAt])
   @@index([closedAt])
+}
+
+// What happened to a task, by whom — the loop's own record, so retro and the Autopilot screen
+// count from rows instead of matching text in logs and titles.
+model TaskEvent {
+  id     String   @id @default(cuid())
+  taskId String
+  task   Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  // created | status | verify-pass | verify-fail | forbidden | merged | deploy-pass | deploy-fail
+  // | reverted | disputed
+  kind   String
+  from   String?  // status before (created/status)
+  to     String?  // status after
+  // owner (Web UI) | worker | routine:<name> (an agent run) | agent (df outside the worker)
+  actor  String
+  // The worker's id for one routine run (RoutineLog.runId) — which run did this.
+  runId  String?
+  note   String?
+  at     DateTime @default(now())
+
+  @@index([taskId, at])
+  @@index([kind, at])
+  @@index([runId])
 }
 
 model AnalyticsSnapshot {
@@ -176,11 +202,16 @@ model RoutineLog {
   model       String?
   costUsd     Float?
   totalTokens Int?
+  // ok | fail (agent exited non-zero) | skipped (nothing to do). Null = before 4.67.
+  outcome     String?
+  // Set by the worker per run; TaskEvent.runId links the tasks this run touched.
+  runId       String?
   timestamp   DateTime @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId, timestamp(sort: Desc)])
+  @@index([runId])
 }
 
 model RoutineConfig {

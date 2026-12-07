@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createWithNextNumber } from "@/lib/tasks";
+import { OWNER } from "@/lib/task-events";
 
 // The owner clicked «Откатить» on a retro tuning change. That click IS the gate-5 decision
 // (system rules), so the task goes straight to `approved` — fix-issues edits tuning.md.
@@ -22,6 +23,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const task = await createWithNextNumber(id, {
     title, body, status: "approved", priority: "medium", source: "owner", gate: "system-rules", createdAt: new Date(),
-  });
+  }, OWNER);
   return NextResponse.json({ number: task.number });
 }

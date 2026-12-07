@@ -125,7 +125,11 @@ is not a criterion yet, so the check lives on the criterion itself.
    ~/.darkflow/df task comment <N> --body "Starting implementation. Branch: <branch-name>"
    ```
 
-4. **When done** — commits (direct push, or PR referencing "Task #N" if `mergeStrategy=pr`), then `~/.darkflow/df task close <N>` — the task moves to closed (done).
+4. **When done** — with `mergeStrategy=direct`: commits, pushes, `~/.darkflow/df task close <N>`. With `pr`: opens a PR referencing "Task #N", records it with `~/.darkflow/df task set-pr <N> <PR URL>` and sets `in-review` — the worker reviews and merges.
+
+Every status change is kept as an event on the task (who, when, from → to; add `--reason "..."` to
+`set-status` to say why), next to the worker's review, merge, live-check and revert events —
+`df task view <N>` shows them under `events`. Retro counts from these, not from comment text.
 
 ### Human
 

@@ -51,11 +51,38 @@ function Chip({ tone, children }: { tone: keyof typeof CHIP; children: React.Rea
 // Agents comment under their routine name; the owner writes as "owner".
 const isOwner = (a?: string) => !a || a === "owner" || a === "human";
 
+type Ev = { kind: string; from: string | null; to: string | null; actor: string; note: string | null };
+const EVENT_RU: Record<string, string> = {
+  "verify-pass": "ревью прошло",
+  "verify-fail": "ревью не прошло",
+  forbidden: "остановка у запретной зоны",
+  merged: "PR влит",
+  "deploy-pass": "проверка на живом сайте прошла",
+  "deploy-fail": "проверка на живом сайте не прошла",
+  reverted: "откачено",
+  disputed: "не согласен",
+};
+const who = (a: string) => (a === "owner" ? "Ты" : a === "worker" ? "Воркер" : a === "agent" ? "Агент" : a.replace(/^routine:/, ""));
+const st = (s: string | null) => (s ? (STATUS_LABEL_RU[s] ?? s) : "—");
+function eventText(e: Ev) {
+  const what =
+    e.kind === "created" ? `создал → ${st(e.to)}` : e.kind === "status" ? `${st(e.from)} → ${st(e.to)}` : (EVENT_RU[e.kind] ?? e.kind);
+  return `${who(e.actor)}: ${what}${e.note ? ` · ${e.note.split("\n")[0].slice(0, 120)}` : ""}`;
+}
+const eventDot = (e: Ev) =>
+  e.actor === "owner"
+    ? "var(--yellow)"
+    : /fail|forbidden|reverted/.test(e.kind)
+      ? "var(--red)"
+      : /pass|merged/.test(e.kind) || e.to === "closed"
+        ? "var(--green)"
+        : "var(--muted)";
+
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const issue = await prisma.task.findUnique({
     where: { id },
-    include: { project: { select: { name: true, repoUrl: true } } },
+    include: { project: { select: { name: true, repoUrl: true } }, events: { orderBy: { at: "asc" } } },
   });
   if (!issue) notFound();
 
@@ -66,8 +93,16 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const snoozed = issue.scheduledFor && issue.scheduledFor > new Date() ? issue.scheduledFor : null;
   const source = issue.source ? (ROUTINE_LABEL_RU[issue.source] ?? issue.source) : null;
 
+  // Lifecycle from TaskEvent (4.67+); older tasks have none and fall back to createdAt/closedAt.
+  type Row = { dot: string; t: Date | string; text: string };
+  const lifecycle: (Row | null)[] = issue.events.length
+    ? issue.events.map((e) => ({ dot: eventDot(e), t: e.at, text: eventText(e) }))
+    : [
+        issue.createdAt && { dot: "var(--muted)", t: issue.createdAt, text: issue.source ? `Создана: ${issue.source}` : "Создана" },
+        issue.closedAt && { dot: "var(--green)", t: issue.closedAt, text: "Закрыта" },
+      ];
   const history = [
-    issue.createdAt && { dot: "var(--muted)", t: issue.createdAt, text: issue.source ? `Создана: ${issue.source}` : "Создана" },
+    ...lifecycle,
     ...comments
       .filter((c) => c.createdAt)
       .map((c) => ({
@@ -75,8 +110,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         t: c.createdAt!,
         text: `${isOwner(c.author) ? "Ты" : c.author}: ${firstLine(c.body)}`,
       })),
-    issue.closedAt && { dot: "var(--green)", t: issue.closedAt, text: "Закрыта" },
-  ].filter(Boolean) as { dot: string; t: Date | string; text: string }[];
+  ]
+    .filter((h): h is Row => h !== null)
+    .sort((a, b) => +new Date(a.t) - +new Date(b.t));
 
   return (
     <div className="mx-auto flex max-w-[780px] flex-col gap-7">

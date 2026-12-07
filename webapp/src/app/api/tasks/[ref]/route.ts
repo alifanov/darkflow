@@ -3,13 +3,18 @@ import { prisma } from "@/lib/prisma";
 import { isTaskStatus, TASK_STATUSES } from "@/lib/task-status";
 import { parseTaskNumber } from "@/lib/task-number";
 import { GATES, isGate } from "@/lib/gates";
+import { callerOf, updateTask } from "@/lib/task-events";
+import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
 async function findTask(repoUrl: string, number: number) {
   const project = await prisma.project.findUnique({ where: { repoUrl }, select: { id: true } });
   if (!project) return null;
-  return prisma.task.findUnique({ where: { projectId_number: { projectId: project.id, number } } });
+  return prisma.task.findUnique({
+    where: { projectId_number: { projectId: project.id, number } },
+    include: { events: { orderBy: { at: "asc" }, select: { kind: true, from: true, to: true, actor: true, note: true, at: true } } },
+  });
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ ref: string }> }) {
@@ -40,6 +45,9 @@ interface PatchTaskBody {
   verifyFails?: number;
   gate?: string | null;
   ask?: string | null;
+  prUrl?: string | null;
+  // Why the status changed — stored on the `status` event.
+  reason?: string;
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ref: string }> }) {
@@ -71,16 +79,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
     return NextResponse.json({ error: "project not found for repoUrl" }, { status: 404 });
   }
 
-  const data: Record<string, unknown> = {};
-  if (body.status !== undefined) {
-    data.status = body.status;
-    if (body.status === "closed") data.closedAt = new Date();
-  }
+  const data: Prisma.TaskUpdateInput = {};
+  if (body.status !== undefined) data.status = body.status;
   if (body.priority !== undefined) data.priority = body.priority;
   if (body.needsHuman === true) data.status = "needs-human";
   if (body.action !== undefined) data.action = body.action;
   if (body.gate !== undefined) data.gate = body.gate;
   if (body.ask !== undefined) data.ask = body.ask?.trim() || null;
+  if (body.prUrl !== undefined) data.prUrl = body.prUrl?.trim() || null;
   if (body.scheduledFor !== undefined) data.scheduledFor = body.scheduledFor ? new Date(body.scheduledFor) : null;
   if (body.verifyFails !== undefined) {
     if (!Number.isInteger(body.verifyFails) || body.verifyFails < 0) {
@@ -89,13 +95,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
     data.verifyFails = body.verifyFails;
   }
 
-  try {
-    const task = await prisma.task.update({
-      where: { projectId_number: { projectId: project.id, number: n } },
-      data,
-    });
-    return NextResponse.json(task);
-  } catch {
-    return NextResponse.json({ error: "task not found" }, { status: 404 });
-  }
+  const task = await updateTask({ projectId_number: { projectId: project.id, number: n } }, data, callerOf(req), body.reason);
+  return task ? NextResponse.json(task) : NextResponse.json({ error: "task not found" }, { status: 404 });
 }

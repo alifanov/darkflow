@@ -38,6 +38,8 @@ interface IngestLog {
   model?: string;
   costUsd?: number;
   totalTokens?: number;
+  outcome?: string;
+  runId?: string;
   timestamp?: string;
 }
 
@@ -216,6 +218,8 @@ export async function POST(req: NextRequest) {
         model: l.model ?? null,
         costUsd: l.costUsd ?? null,
         totalTokens: l.totalTokens ?? null,
+        outcome: l.outcome ?? null,
+        runId: l.runId ?? null,
         timestamp: l.timestamp ? new Date(l.timestamp) : new Date(),
       })),
     });

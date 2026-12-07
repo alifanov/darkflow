@@ -33,7 +33,13 @@ Prisma удалила бы таблицу). Отрепетирована на к
 `/api/tasks/[ref]/*`: сегмент `[ref]` — номер (с `repoUrl`, для `df`) или `id` (для UI). Хостовая сборка
 (`make web`, `web-screen`, `web-launchd`) теперь делает `prisma migrate deploy` перед `pnpm build`.
 
-## Фаза A — история задачи, выкатка, связь запусков (4.67)
+## Фаза A — история задачи, выкатка, связь запусков (4.67) ✅
+
+Сделано 2026-12-07. Отличие от плана: вместо `RoutineLog.taskId` — `runId` в `RoutineLog` и в
+`TaskEvent`: воркер выдаёт id каждому запуску, `df` шлёт его заголовком. Связь «запуск ↔ задачи»
+получается для всех рутин (кто какие задачи создал и двигал), а не только для verify-task. Флаги
+`verifyFails`/`disputed`/`autoApproved`/`heldReason` пока остаются — фаза D. Лента на странице задачи
+строится из событий. Старые задачи событий не имеют — «Разбор цикла» за прошлые недели покажет нули.
 
 Почти целиком на сервере: все смены статуса уже идут через 3 места (PATCH `/api/tasks/[n]`,
 POST `/api/tasks`, `/api/tasks/[ref]/*`), воркер — только через `df`.
@@ -53,7 +59,7 @@ model TaskEvent {
   @@index([kind, at])
 }
 // Task: + prUrl String?  (вместо поиска «Landed:» в комментариях)
-// RoutineLog: + taskId String?, + outcome String?  // ok | fail | limit | skipped
+// RoutineLog: + runId String?, + outcome String?  // ok | fail | skipped
 ```
 
 | # | Шаг | Файлы |

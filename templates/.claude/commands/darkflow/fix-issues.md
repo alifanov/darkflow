@@ -233,7 +233,7 @@ Then hand it on:
 
 | Strategy | Next |
 |---|---|
-| `pr` | `~/.darkflow/df task set-status $n in-review`, then `git checkout <branch>` back to the base branch. The reviewer merges; with `Progress: K/N` and steps left it returns the task to `approved` itself |
+| `pr` | `~/.darkflow/df task set-pr $n <PR URL>` (the reviewer reads the PR from here), `~/.darkflow/df task set-status $n in-review`, then `git checkout <branch>` back to the base branch. The reviewer merges; with `Progress: K/N` and steps left it returns the task to `approved` itself |
 | `direct` | `~/.darkflow/df task close $n` — **only when no unchecked step is left**. With steps still open, leave the status alone: `approved` is what brings the task back on the next tick |
 
 Language for task comments and output: the `language` value from `.darkflow.d/state/config.json`. Code and everything shipped inside the product stays in English regardless of this value.
