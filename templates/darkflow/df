@@ -96,10 +96,10 @@ usage:
   df task snooze <n> <ISO-DATE|clear>
   df task comment <n> --body B
   df task close <n> [--as done|duplicate] [--reason R]   (rejected = the owner's button in the Web UI)
-  df obs seen <key> --kind incident|defect|signal --title T [--note N] [--source S]
+  df obs seen <key> --kind incident|defect|signal --title T [--note N] [--source S] [--area product|tech]
                  record one sighting; prints: <decision> <key> streak=N sources=M [task=#N] [hyp=H-…]
                  decision: file-task | linked | wait | candidate | promoted | dismissed
-  df obs list [--status open|promoted|dismissed|all] [--kind K]
+  df obs list [--status open|promoted|dismissed|all] [--kind K] [--area product|tech]
   df obs dismiss <key> [--reason R]
   df hyp list [--stage open|testing|measuring|confirmed|refuted|abandoned|all]
   df hyp view <H-…>
@@ -154,7 +154,7 @@ if [[ "${1:-}" == "obs" ]]; then
       payload=$(jq -n --arg r "$REPO_URL" --arg k "$key" '{repoUrl:$r, key:$k}')
       while [[ $# -gt 0 ]]; do
         case "$1" in
-          --kind|--title|--note|--source) payload=$(jq -c --arg f "${1#--}" --arg v "$2" '. + {($f): $v}' <<<"$payload"); shift 2 ;;
+          --kind|--title|--note|--source|--area) payload=$(jq -c --arg f "${1#--}" --arg v "$2" '. + {($f): $v}' <<<"$payload"); shift 2 ;;
           *) usage ;;
         esac
       done
@@ -164,10 +164,10 @@ if [[ "${1:-}" == "obs" ]]; then
     list)
       qs="repoUrl=${REPO_Q}"
       while [[ $# -gt 0 ]]; do
-        case "$1" in --status|--kind) qs+="&${1#--}=$(_urlencode "$2")"; shift 2 ;; *) usage ;; esac
+        case "$1" in --status|--kind|--area) qs+="&${1#--}=$(_urlencode "$2")"; shift 2 ;; *) usage ;; esac
       done
       _api GET "/api/observations?${qs}" \
-        | jq -r '.[] | "\(.key) [\(.kind), \(.status)] seen=\(._count.sightings) last=\(.lastSeen[:10])"
+        | jq -r '.[] | "\(.key) [\(.kind)\(if .area then "/\(.area)" else "" end), \(.status)] seen=\(._count.sightings) last=\(.lastSeen[:10])"
             + (if .task then " → #\(.task.number) (\(.task.status))" else "" end)
             + (if .hypothesis then " → \(.hypothesis.key) (\(.hypothesis.stage))" else "" end) + ": \(.title)"'
       ;;

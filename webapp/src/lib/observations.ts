@@ -6,20 +6,30 @@ import { decide, streakOf, type Kind } from "@/lib/streak";
 export const KINDS = ["incident", "defect", "signal"] as const;
 export const isKind = (k: unknown): k is Kind => typeof k === "string" && (KINDS as readonly string[]).includes(k);
 
+// Area: product = users, money, growth (funnel, conversion, demand, acquisition, UX);
+// tech = code, infra, performance, security. Orthogonal to kind.
+export const AREAS = ["product", "tech"] as const;
+export type Area = (typeof AREAS)[number];
+export const isArea = (a: unknown): a is Area => typeof a === "string" && (AREAS as readonly string[]).includes(a);
+// No --area given: the routine that saw it decides. ponytail: a name list, add routines here as they appear.
+const PRODUCT_SOURCES = new Set(["analytics-review", "ads-review", "seo-check", "check-ux", "check-design", "mailbox", "mailbox-check", "plan-hypotheses", "retro"]);
+const areaOf = (source: string): Area => (PRODUCT_SOURCES.has(source) ? "product" : "tech");
+
 // The routine that saw it: routine:<name> → <name>; a sighting without a routine is the caller.
 const sourceOf = (by: Caller, explicit?: string) => explicit?.trim() || by.actor.replace(/^routine:/, "");
 
 // `df obs seen`: record one sighting and answer what to do next (see decide()).
 export async function recordSighting(
   projectId: string,
-  input: { key: string; kind: Kind; title: string; note?: string; source?: string },
+  input: { key: string; kind: Kind; title: string; note?: string; source?: string; area?: Area },
   by: Caller,
 ) {
   const source = sourceOf(by, input.source);
   const obs = await prisma.observation.upsert({
     where: { projectId_key: { projectId, key: input.key } },
-    create: { projectId, key: input.key, kind: input.kind, title: input.title },
-    update: { kind: input.kind, title: input.title, lastSeen: new Date() },
+    create: { projectId, key: input.key, kind: input.kind, title: input.title, area: input.area ?? areaOf(source) },
+    // An existing area is kept unless given explicitly — a manual reclassification sticks.
+    update: { kind: input.kind, title: input.title, lastSeen: new Date(), ...(input.area && { area: input.area }) },
     include: { task: { select: { number: true, status: true } }, hypothesis: { select: { key: true } } },
   });
   await prisma.observationSighting.create({ data: { observationId: obs.id, source, runId: by.runId, note: input.note?.slice(0, 2000) ?? null } });

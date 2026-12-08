@@ -93,7 +93,7 @@ from logs.
 
 ```bash
 ~/.darkflow/df obs list                                    # open observations — reuse an existing key
-~/.darkflow/df obs seen <key> --kind incident|defect|signal --title "…" [--note "<number / evidence seen>"] [--source S]
+~/.darkflow/df obs seen <key> --kind incident|defect|signal --title "…" [--note "<number / evidence seen>"] [--source S] [--area product|tech]
    # prints: <decision> <key> streak=N sources=M [task=#N] [hyp=H-…]
 ~/.darkflow/df obs dismiss <key> [--reason R]
 ```
@@ -101,6 +101,7 @@ from logs.
 - **`key`** is a stable fingerprint you choose: `signoz:POST /api/checkout 500`, `funnel:signup-drop`, `gsc:/pricing ctr-drop`, `mail:<topic-slug>`. Run `df obs list` first and **reuse the existing key** for the same thing — a new spelling defeats dedupe.
 - **Report every finding on every run.** A clean run reports nothing; the server counts the streak from runs, so silence breaks it by itself. The routine's identity and run id are sent by the worker.
 - **`kind`**: `incident` = broken right now (site down, failed deploy, error firing, known exploit) · `defect` = the product misbehaves, the fix is reversible · `signal` = might be worth improving (a metric drifting, a page slower).
+- **`area`** (optional): `product` = users, money, growth (funnel, conversion, demand, acquisition, UX) · `tech` = code, infra, performance, security. Omitted → set from the reporting routine (analytics, ads, SEO, UX, design, mailbox → `product`; the rest → `tech`). Pass it when your finding is the other one — e.g. analytics-review seeing a 5xx on checkout is `tech`.
 
 The printed decision says what to do:
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { KINDS } from "@/lib/observations";
+import { AREAS, KINDS } from "@/lib/observations";
 import { STATUS_LABEL_RU } from "@/lib/task-status";
 import { FilterRow, Pill, when } from "@/components/Filters";
 
@@ -10,14 +10,16 @@ export const dynamic = "force-dynamic";
 const LIMIT = 300;
 const KIND_RU: Record<string, string> = { incident: "инцидент", defect: "дефект", signal: "сигнал" };
 const KIND_TONE: Record<string, "red" | "amber" | "cyan"> = { incident: "red", defect: "amber", signal: "cyan" };
+const AREA_RU: Record<string, string> = { product: "продукт", tech: "техника" };
 const OBS_STATUSES = ["open", "promoted", "dismissed"] as const;
 const STATUS_RU: Record<string, string> = { open: "открыто", promoted: "в работе", dismissed: "отклонено" };
 
-export default async function ObservationsPage({ searchParams }: { searchParams: Promise<{ project?: string; kind?: string; status?: string }> }) {
+export default async function ObservationsPage({ searchParams }: { searchParams: Promise<{ project?: string; kind?: string; area?: string; status?: string }> }) {
   const params = await searchParams;
   const where: Prisma.ObservationWhereInput = {};
   if (params.project) where.projectId = params.project;
   if (params.kind) where.kind = params.kind;
+  if (params.area) where.area = params.area === "none" ? null : params.area;
   if (params.status) where.status = params.status;
 
   const [projects, items, total] = await Promise.all([
@@ -47,6 +49,7 @@ export default async function ObservationsPage({ searchParams }: { searchParams:
       <div className="flex flex-col gap-2">
         <FilterRow path="/observations" params={params} name="project" label="Проект" options={projects.map((p) => ({ value: p.id, label: p.name }))} />
         <FilterRow path="/observations" params={params} name="kind" label="Тип" options={KINDS.map((k) => ({ value: k, label: KIND_RU[k] }))} />
+        <FilterRow path="/observations" params={params} name="area" label="Область" options={[...AREAS.map((a) => ({ value: a, label: AREA_RU[a] })), { value: "none", label: "не размечено" }]} />
         <FilterRow path="/observations" params={params} name="status" label="Статус" options={OBS_STATUSES.map((s) => ({ value: s, label: STATUS_RU[s] }))} />
       </div>
 
@@ -64,6 +67,7 @@ export default async function ObservationsPage({ searchParams }: { searchParams:
                 </span>
               )}
               <Pill tone={KIND_TONE[o.kind]}>{KIND_RU[o.kind] ?? o.kind}</Pill>
+              {o.area && <Pill>{AREA_RU[o.area] ?? o.area}</Pill>}
               <span className="min-w-0 flex-1 truncate">{o.title}</span>
               <span className="font-mono text-xs" style={{ color: "var(--muted)" }} title="Сколько раз видели">
                 {o._count.sightings}×

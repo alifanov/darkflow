@@ -264,6 +264,8 @@ model Observation {
   // Dedupe fingerprint chosen by the routine: "signoz:POST /api/checkout 500", "funnel:signup-drop".
   key          String
   kind         String // incident | defect | signal
+  // product (users, money, growth, UX) | tech (code, infra, performance, security). Null = not classified.
+  area         String?
   title        String
   status       String                @default("open") // open | promoted | dismissed
   taskId       String?

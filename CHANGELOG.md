@@ -11,6 +11,14 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.77.0] — 2026-12-09
+
+### Added
+- `Observation.area` — `product` (users, money, growth, UX) | `tech` (code, infra, performance, security),
+  orthogonal to `kind` (ADD COLUMN, nullable). `df obs seen --area`, `df obs list --area`; omitted → set from the
+  reporting routine (analytics/ads/SEO/UX/design/mailbox → product, the rest → tech); an existing area is never
+  overwritten implicitly, so a manual reclassification sticks. «Наблюдения» screen: «Область» filter + badge.
+
 ## [4.76.0] — 2026-12-08
 
 ### Added
