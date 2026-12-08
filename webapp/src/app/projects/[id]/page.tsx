@@ -158,8 +158,8 @@ export default async function ProjectPage({
             fixedCostsMonthly: project.fixedCostsMonthly ?? null,
             revenueManualMonthly: project.revenueManualMonthly ?? null,
             autoApproveWeekly: project.autoApproveWeekly,
-            obsTool: project.obsTool ?? null,
-            obsUrl: project.obsUrl ?? null,
+            observabilityTool: project.observabilityTool ?? null,
+            observabilityUrl: project.observabilityUrl ?? null,
             settingsUpdatedAt: project.settingsUpdatedAt ?? null,
             adsEnabled: routines.find((r) => r.name === "ads-review")?.enabled ?? false,
             adsModules: {

@@ -33,7 +33,7 @@ export default async function TodayPage() {
     prisma.task.findMany({ where: { ...active, status: "proposed", heldReason: null }, select, orderBy: { number: "desc" } }),
     prisma.task.findMany({ where: { ...active, status: "needs-human" }, select, orderBy: { number: "desc" } }),
     prisma.task.findMany({ where: { ...active, status: "proposed", heldReason: { not: null } }, select, orderBy: { number: "desc" } }),
-    prisma.task.count({ where: { ...active, status: "closed", closedAt: { gte: weekAgo } } }),
+    prisma.task.count({ where: { ...active, resolution: "done", closedAt: { gte: weekAgo } } }),
     prisma.task.findMany({ where: { project: { active: false }, status: { in: ["proposed", "needs-human"] } }, select: { ...select, status: true }, orderBy: { number: "desc" } }),
   ]);
 

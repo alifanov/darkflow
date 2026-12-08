@@ -37,8 +37,9 @@ model Project {
   // Weekly cap on tasks a routine may create straight into `approved` (docs/auto-approve.md).
   // Incidents (priority critical) are not counted. Changed only by a human.
   autoApproveWeekly    Int       @default(5)
-  obsTool              String?
-  obsUrl               String?
+  // Observability tool (SigNoz, Sentry…) and its URL — not to be confused with Observation.
+  observabilityTool    String?
+  observabilityUrl     String?
   darkflowVersion      String?
   lastSyncedAt         DateTime?
   settingsUpdatedAt    DateTime?
@@ -83,7 +84,11 @@ model Task {
   // proposed | approved | in-progress | in-review | needs-human | closed
   // in-review = PR open + CI green, waiting for /darkflow:verify-task (the worker merges on pass).
   status       String        @default("proposed")
-  priority     String?
+  // Why a closed task is closed: done | rejected (the owner said no) | duplicate. Null while open.
+  // Metrics («отгружено») count only `done`.
+  resolution   String?
+  priority     String? // critical | high | medium | low
+  // The topic the finding came from (signoz, design, seo, manual…) — not a routine name.
   source       String?
   action       String?
   comments     Json?
@@ -136,7 +141,7 @@ model TaskEvent {
   taskId String
   task   Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
   // created | status | verify-pass | verify-fail | forbidden | merged | deploy-pass | deploy-fail
-  // | reverted | disputed
+  // | reverted | disputed | regressed (its observation was seen again after it closed; note = key)
   kind   String
   from   String? // status before (created/status)
   to     String? // status after
@@ -277,7 +282,7 @@ model ObservationSighting {
   id            String      @id @default(cuid())
   observationId String
   observation   Observation @relation(fields: [observationId], references: [id], onDelete: Cascade)
-  source        String // routine name, "mailbox", or "agent"
+  source        String // who saw it: a routine name, "mailbox", or "agent" (unlike Task.source, a topic)
   runId         String? // RoutineLog.runId — what makes "in a row" countable
   note          String? // the number seen, an email Message-ID
   at            DateTime    @default(now())
@@ -285,7 +290,6 @@ model ObservationSighting {
   @@index([observationId, at])
 }
 
-// A bet: change X, metric Y moves within a window, then a verdict. Replaces docs/state/hypotheses.md.
 // One change of a loop tuning parameter (lib/tuning.ts): retro makes at most one a week inside the
 // bounds; the owner reverts it from the Web UI with one click.
 model TuningChange {
@@ -304,6 +308,8 @@ model TuningChange {
   @@index([projectId, at])
 }
 
+// A bet: change X, metric Y moves within a window, then a verdict. Replaces docs/state/hypotheses.md.
+// "Enough data for a verdict" is the project's tuning (minDataVisit/Activation/Payment), not a field here.
 model Hypothesis {
   id           String        @id @default(cuid())
   projectId    String

@@ -95,7 +95,7 @@ usage:
   df task needs-human <n> [--ask "what exactly the agent needs from the owner"]
   df task snooze <n> <ISO-DATE|clear>
   df task comment <n> --body B
-  df task close <n>
+  df task close <n> [--as done|duplicate] [--reason R]   (rejected = the owner's button in the Web UI)
   df obs seen <key> --kind incident|defect|signal --title T [--note N] [--source S]
                  record one sighting; prints: <decision> <key> streak=N sources=M [task=#N] [hyp=H-…]
                  decision: file-task | linked | wait | candidate | promoted | dismissed
@@ -399,8 +399,13 @@ case "$sub" in
     ;;
 
   close)
-    n=$(_task_number "${1:-}")
-    _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" '{"status":"closed"}' >/dev/null
+    n=$(_task_number "${1:-}"); shift
+    as=""; reason=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in --as) as="$2"; shift 2 ;; --reason) reason="$2"; shift 2 ;; *) usage ;; esac
+    done
+    _api PATCH "/api/tasks/${n}?repoUrl=${REPO_Q}" \
+      "$(jq -n --arg a "$as" --arg r "$reason" '{status:"closed"} + (if $a != "" then {resolution:$a} else {} end) + (if $r != "" then {reason:$r} else {} end)')" >/dev/null
     ;;
 
   *) usage ;;

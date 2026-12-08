@@ -43,7 +43,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       orderBy: { timestamp: "desc" },
     }),
     prisma.task.findMany({
-      where: { status: "closed", closedAt: { gte: since } },
+      where: { resolution: "done", closedAt: { gte: since } },
       select: { number: true, title: true, closedAt: true, projectId: true },
       orderBy: { closedAt: "desc" },
     }),

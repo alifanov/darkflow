@@ -29,12 +29,19 @@ export const eventOp = (
   });
 
 // The one way to change a task: a status change also writes a `status` event (same transaction)
-// and stamps closedAt. Returns null when the task does not exist.
+// and stamps closedAt + resolution (default "done"); reopening clears both. Returns null when the
+// task does not exist.
 export async function updateTask(where: Prisma.TaskWhereUniqueInput, data: Prisma.TaskUpdateInput, by: Caller, note?: string | null) {
   const before = await prisma.task.findUnique({ where, select: { id: true, status: true } });
   if (!before) return null;
   const to = typeof data.status === "string" ? data.status : undefined;
-  if (to === "closed") data.closedAt = new Date();
+  if (to === "closed") {
+    data.closedAt = new Date();
+    data.resolution ??= "done";
+  } else if (to !== undefined) {
+    data.closedAt = null;
+    data.resolution = null;
+  }
   const changed = to !== undefined && to !== before.status;
   const [task] = await prisma.$transaction([
     prisma.task.update({ where: { id: before.id }, data }),

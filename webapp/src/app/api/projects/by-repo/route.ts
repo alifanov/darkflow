@@ -25,8 +25,8 @@ export async function GET(req: NextRequest) {
       minPriority: true,
       modules: true,
       maxConcurrent: true,
-      obsTool: true,
-      obsUrl: true,
+      observabilityTool: true,
+      observabilityUrl: true,
       settingsUpdatedAt: true,
       routineConfigs: {
         orderBy: { name: "asc" },
@@ -70,8 +70,8 @@ export async function GET(req: NextRequest) {
     minPriority: project.minPriority,
     modules: project.modules,
     maxConcurrent: project.maxConcurrent,
-    obsTool: project.obsTool,
-    obsUrl: project.obsUrl,
+    observabilityTool: project.observabilityTool,
+    observabilityUrl: project.observabilityUrl,
     settingsUpdatedAt: project.settingsUpdatedAt?.toISOString() ?? null,
     // Global pause switch — the worker skips every agent run and merge while true.
     globalPaused: settings?.paused ?? false,

@@ -57,8 +57,8 @@ interface IngestBody {
   language?: string;
   mergeStrategy?: string;
   modules?: string[];
-  obsTool?: string;
-  obsUrl?: string;
+  observabilityTool?: string;
+  observabilityUrl?: string;
   darkflowVersion?: string;
   analytics?: IngestAnalytics;
   logs?: IngestLog[];
@@ -92,8 +92,8 @@ export async function POST(req: NextRequest) {
       language: body.language ?? "English",
       mergeStrategy: body.mergeStrategy ?? "pr",
       modules: body.modules ?? [],
-      obsTool: body.obsTool || null,
-      obsUrl: body.obsUrl || null,
+      observabilityTool: body.observabilityTool || null,
+      observabilityUrl: body.observabilityUrl || null,
       darkflowVersion: body.darkflowVersion || null,
       lastSyncedAt: new Date(),
     },

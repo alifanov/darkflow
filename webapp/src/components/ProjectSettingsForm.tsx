@@ -45,8 +45,8 @@ interface Props {
     fixedCostsMonthly: number | null;
     revenueManualMonthly: number | null;
     autoApproveWeekly: number;
-    obsTool: string | null;
-    obsUrl: string | null;
+    observabilityTool: string | null;
+    observabilityUrl: string | null;
     settingsUpdatedAt: Date | null;
     adsEnabled: boolean;
     adsModules: { on: string[]; off: string[] };
@@ -139,8 +139,8 @@ export function ProjectSettingsForm({ projectId, initialValues: iv }: Props) {
     fixedCostsMonthly: iv.fixedCostsMonthly != null ? String(iv.fixedCostsMonthly) : "",
     revenueManual: iv.revenueManualMonthly != null,
     revenueManualMonthly: iv.revenueManualMonthly != null ? String(iv.revenueManualMonthly) : "",
-    obsTool: iv.obsTool ?? "",
-    obsUrl: iv.obsUrl ?? "",
+    observabilityTool: iv.observabilityTool ?? "",
+    observabilityUrl: iv.observabilityUrl ?? "",
     ads: iv.adsEnabled,
     constraints: iv.constraints,
   });
@@ -172,8 +172,8 @@ export function ProjectSettingsForm({ projectId, initialValues: iv }: Props) {
         maxConcurrent: parseInt(v.maxConcurrent, 10) || 3,
         fixedCostsMonthly: v.fixedCostsMonthly.trim() === "" ? null : Number(v.fixedCostsMonthly),
         revenueManualMonthly: v.revenueManual && v.revenueManualMonthly.trim() !== "" ? Number(v.revenueManualMonthly) : null,
-        obsTool: v.obsTool || null,
-        obsUrl: v.obsUrl || null,
+        observabilityTool: v.observabilityTool || null,
+        observabilityUrl: v.observabilityUrl || null,
         ...(v.ads !== iv.adsEnabled && {
           modules: v.ads ? iv.adsModules.on : iv.adsModules.off,
           routines: [{ name: "ads-review", enabled: v.ads }],
@@ -417,8 +417,8 @@ export function ProjectSettingsForm({ projectId, initialValues: iv }: Props) {
                 id="s-obs-tool"
                 className={`${FIELD} max-w-[180px] cursor-pointer`}
                 style={FIELD_STYLE}
-                value={v.obsTool}
-                onChange={(e) => set("obsTool")(e.target.value)}
+                value={v.observabilityTool}
+                onChange={(e) => set("observabilityTool")(e.target.value)}
               >
                 <option value="SigNoz">SigNoz</option>
                 <option value="Datadog">Datadog</option>
@@ -427,9 +427,9 @@ export function ProjectSettingsForm({ projectId, initialValues: iv }: Props) {
               </select>
             </Row>
             <Row label="Адрес" id="s-obs-url">
-              <input id="s-obs-url" className={FIELD} style={FIELD_STYLE} value={v.obsUrl} onChange={(e) => set("obsUrl")(e.target.value)} placeholder="https://…" />
+              <input id="s-obs-url" className={FIELD} style={FIELD_STYLE} value={v.observabilityUrl} onChange={(e) => set("observabilityUrl")(e.target.value)} placeholder="https://…" />
             </Row>
-            {v.obsTool && (
+            {v.observabilityTool && (
               <div className="flex flex-wrap items-center gap-2.5 text-sm">
                 {iv.lastObsCheck ? (
                   <span className="flex flex-1 items-center gap-2" style={{ color: "#c9d0da" }}>

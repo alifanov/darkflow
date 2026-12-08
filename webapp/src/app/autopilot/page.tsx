@@ -27,7 +27,7 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
   if (!p) return <p style={{ color: "var(--muted)" }}>Проектов нет.</p>;
 
   const done = await prisma.task.findMany({
-    where: { projectId: p.id, autoApproved: true, status: "closed", closedAt: { gte: new Date(Date.now() - 30 * 86_400_000) } },
+    where: { projectId: p.id, autoApproved: true, resolution: "done", closedAt: { gte: new Date(Date.now() - 30 * 86_400_000) } },
     orderBy: { closedAt: "desc" },
     take: 20,
     select: { id: true, number: true, title: true, disputed: true, closedAt: true },

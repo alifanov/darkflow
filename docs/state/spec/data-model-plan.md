@@ -199,4 +199,19 @@ model TuningChange {
   Убрать запись в ingest/heartbeat и блоки в воркере (`security.json`, `architecture.json`, `git log`).
 - `Task.verifyFails`, `disputed`, `heldReason`, `autoApproved` → вычисляются из `TaskEvent`
   (только после того, как фаза A проработала неделю и UI переведён).
-- `Task.comments` остаётся — для общения; системные записи уже в событиях.
+- `Task.comments` (Json) → события `kind: "comment"` (решение владельца 2026-12-08: одна лента истории, не
+  две). Перенос старых комментариев — миграцией, вместе с остальной частью 2.
+
+## Сверка конфликтов модели (4.72, 2026-12-08)
+
+Аудит схемы против живой БД и кода. Сделано:
+
+- `Task.resolution` (done | rejected | duplicate): `closed` больше не значит «сделано». «Отгружено» на главной,
+  неделе, ретро, «Автопилоте» и в активности считает только `done`. `df task close <n> --as duplicate`.
+  Старые закрытые → `done` (отклонения до 4.67 неотличимы).
+- `Project.obsTool/obsUrl` → `observabilityTool/observabilityUrl` (RENAME): «obs» читалось как Observation.
+- Повторное наблюдение после закрытой задачи пишет на старую задачу событие `regressed` (связь не теряется).
+- `priority` проверяется API (critical|high|medium|low); единственное `p2` → `medium`.
+- Порог «хватает данных» — только tuning (`minData*`); `Hypothesis.minData` и `Hypothesis.source` пусты во
+  всех 37 гипотезах — к удалению вместе с `Task.url` (DROP, отдельное подтверждение).
+- Отложено в часть 2 фазы D: счётчики Task из событий, `comments` → события.

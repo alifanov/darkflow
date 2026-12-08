@@ -36,7 +36,7 @@ async function loopNumbers(from: Date, to: Date) {
   const active = { project: { active: true } };
   const ev = (kind: string | string[]) => ({ task: active, at: span, kind: typeof kind === "string" ? kind : { in: kind } });
   const [shipped, reviewed, passed, reverts, profit] = await Promise.all([
-    prisma.task.count({ where: { ...active, status: "closed", closedAt: span } }),
+    prisma.task.count({ where: { ...active, resolution: "done", closedAt: span } }),
     prisma.taskEvent.count({ where: ev(["verify-pass", "verify-fail"]) }),
     prisma.taskEvent.count({ where: ev("verify-pass") }),
     // Both the worker's live-check revert and the owner's «Откатить».
@@ -103,7 +103,7 @@ export default async function RetroPage() {
         routineConfigs: true,
         tuningChanges: { where: { at: { gte: weekAgo }, revertedAt: null, actor: { not: "owner" } }, orderBy: { at: "desc" }, select: { id: true, param: true, from: true, to: true, why: true } },
         tasks: {
-          where: { status: "closed", closedAt: { gte: weekAgo } },
+          where: { resolution: "done", closedAt: { gte: weekAgo } },
           orderBy: { closedAt: "desc" },
           select: { id: true, number: true, title: true, hypothesis: { select: { name: true, bet: true, stage: true, until: true } } },
         },

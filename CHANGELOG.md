@@ -11,6 +11,19 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.73.0] — 2026-12-08
+
+### Webapp
+- `Task.resolution` (done | rejected | duplicate): a rejected task no longer counts as shipped. Home, Week, Retro,
+  Autopilot and Activity count only `done`. Reject sets `rejected`; `df task close <n> --as duplicate [--reason R]`.
+  Existing closed tasks backfilled to `done`. The task page shows the resolution.
+- `Project.obsTool/obsUrl` renamed to `observabilityTool/observabilityUrl` (RENAME, no data loss) — "obs" read as
+  Observation. `/by-repo` serves the new keys; the worker and installer read them. **Restart the worker** (`make reload`).
+- An observation seen again after its task closed writes a `regressed` event on the old task instead of losing the link.
+- `priority` is validated on create/update (critical | high | medium | low); the one stray `p2` → `medium`.
+- Schema comments: `Task.source` (a topic) vs `ObservationSighting.source` (who saw it); the Hypothesis comment back
+  above its model.
+
 ## [4.72.0] — 2026-12-08
 
 ### Updated routine

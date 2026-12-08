@@ -182,8 +182,8 @@ darkflow_val() {
     merge_strategy)     jqexpr='.mergeStrategy' ;;
     min_priority)       jqexpr='.minPriority' ;;
     max_concurrent)     jqexpr='.maxConcurrent' ;;
-    obs_tool)           jqexpr='.obsTool' ;;
-    obs_url)            jqexpr='.obsUrl' ;;
+    obs_tool)           jqexpr='.observabilityTool' ;;
+    obs_url)            jqexpr='.observabilityUrl' ;;
     modules)            jqexpr='(.modules // []) | join(",")' ;;
     worktree)           jqexpr='.worktree' ;;
     *)                  echo "$default"; return ;;

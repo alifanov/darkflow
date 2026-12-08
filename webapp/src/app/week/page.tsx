@@ -67,7 +67,7 @@ export default async function WeekPage() {
       },
     },
   });
-  const shipped = await prisma.task.count({ where: { project: { active: true }, status: "closed", closedAt: { gte: weekAgo } } });
+  const shipped = await prisma.task.count({ where: { project: { active: true }, resolution: "done", closedAt: { gte: weekAgo } } });
   const rows = await Promise.all(projects.map(async (p) => ({ ...p, hyp: await hypothesesOf(p.id) })));
 
   const all = rows.flatMap((r) => r.hyp?.items ?? []);

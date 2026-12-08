@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isTaskStatus, TASK_STATUSES } from "@/lib/task-status";
+import { isPriority, isResolution, isTaskStatus, PRIORITY_LABEL_RU, RESOLUTION_LABEL_RU, TASK_STATUSES } from "@/lib/task-status";
 import { parseTaskNumber } from "@/lib/task-number";
 import { GATES, isGate } from "@/lib/gates";
 import { callerOf, updateTask } from "@/lib/task-events";
@@ -46,6 +46,8 @@ interface PatchTaskBody {
   gate?: string | null;
   ask?: string | null;
   prUrl?: string | null;
+  // With status "closed": done (default) | rejected | duplicate.
+  resolution?: string;
   // Why the status changed — stored on the `status` event.
   reason?: string;
 }
@@ -73,6 +75,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
   if (body.gate != null && !isGate(body.gate)) {
     return NextResponse.json({ error: `gate must be one of: ${Object.keys(GATES).join(", ")}` }, { status: 400 });
   }
+  if (body.priority !== undefined && !isPriority(body.priority)) {
+    return NextResponse.json({ error: `priority must be one of: ${Object.keys(PRIORITY_LABEL_RU).join(", ")}` }, { status: 400 });
+  }
+  if (body.resolution !== undefined && (body.status !== "closed" || !isResolution(body.resolution))) {
+    return NextResponse.json({ error: `resolution goes with status closed: ${Object.keys(RESOLUTION_LABEL_RU).join(", ")}` }, { status: 400 });
+  }
 
   const project = await prisma.project.findUnique({ where: { repoUrl }, select: { id: true } });
   if (!project) {
@@ -81,6 +89,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
 
   const data: Prisma.TaskUpdateInput = {};
   if (body.status !== undefined) data.status = body.status;
+  if (body.resolution !== undefined) data.resolution = body.resolution;
   if (body.priority !== undefined) data.priority = body.priority;
   if (body.needsHuman === true) data.status = "needs-human";
   if (body.action !== undefined) data.action = body.action;

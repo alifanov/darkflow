@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { tuningOf } from "@/lib/tuning";
-import type { Caller } from "@/lib/task-events";
+import { eventOp, type Caller } from "@/lib/task-events";
 import { decide, streakOf, type Kind } from "@/lib/streak";
 
 export const KINDS = ["incident", "defect", "signal"] as const;
@@ -42,8 +42,14 @@ export async function recordSighting(
   const streak = streakOf(runs.map((r) => r.runId!), new Set(mine.map((s) => s.runId!)), by.runId);
   const decision = decide({ kind: input.kind, status: obs.status, task: obs.task, hypothesis: !!obs.hypothesis, streak, sources: today.length, runs: (await tuningOf(projectId)).obsRuns });
 
-  // Seen again after its task closed: a regression. Unlink, so the new task can take it.
-  if (decision === "file-task" && obs.task) await prisma.observation.update({ where: { id: obs.id }, data: { taskId: null, status: "open" } });
+  // Seen again after its task closed: a regression. Unlink, so the new task can take it; the old
+  // task keeps a `regressed` event, so the link is not lost (retro counts these).
+  if (decision === "file-task" && obs.taskId) {
+    await prisma.$transaction([
+      prisma.observation.update({ where: { id: obs.id }, data: { taskId: null, status: "open" } }),
+      eventOp(obs.taskId, "regressed", by, { note: obs.key }),
+    ]);
+  }
 
   return {
     decision,

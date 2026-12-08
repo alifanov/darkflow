@@ -229,8 +229,8 @@ read_config() {
     merge_strategy)     jqexpr='.mergeStrategy' ;;
     min_priority)       jqexpr='.minPriority' ;;
     modules)            jqexpr='(.modules // []) | join(",")' ;;
-    obs_tool)           jqexpr='.obsTool' ;;
-    obs_url)            jqexpr='.obsUrl' ;;
+    obs_tool)           jqexpr='.observabilityTool' ;;
+    obs_url)            jqexpr='.observabilityUrl' ;;
     *)                  echo "$default"; return ;;
   esac
   v=$(jq -r "${jqexpr} // empty" <<< "$_DF_CFG_JSON" 2>/dev/null)
@@ -605,13 +605,13 @@ register_project() {
     --arg language "$LANGUAGE" \
     --arg mergeStrategy "$MERGE_STRATEGY" \
     --arg version "$LATEST_VERSION" \
-    --arg obsTool "${OBS_TOOL:-}" \
-    --arg obsUrl "${OBS_URL:-}" \
+    --arg observabilityTool "${OBS_TOOL:-}" \
+    --arg observabilityUrl "${OBS_URL:-}" \
     --argjson modules "$modules_json" \
     '{repoUrl:$repoUrl, name:$name, localPath:$localPath, branch:$branch, language:$language,
       mergeStrategy:$mergeStrategy, modules:$modules, darkflowVersion:$version}
-     + (if $obsTool != "" then {obsTool:$obsTool} else {} end)
-     + (if $obsUrl  != "" then {obsUrl:$obsUrl}  else {} end)')
+     + (if $observabilityTool != "" then {observabilityTool:$observabilityTool} else {} end)
+     + (if $observabilityUrl  != "" then {observabilityUrl:$observabilityUrl}  else {} end)')
   if curl -fsS -m 10 -X POST "${wu}/api/ingest" -H 'Content-Type: application/json' -d "$payload" >/dev/null 2>&1; then
     success "Registered project in the Web UI (${wu})"
   else

@@ -49,8 +49,8 @@ interface SettingsPatchBody {
   fixedCostsMonthly?: number | null;
   revenueManualMonthly?: number | null;
   autoApproveWeekly?: number;
-  obsTool?: string | null;
-  obsUrl?: string | null;
+  observabilityTool?: string | null;
+  observabilityUrl?: string | null;
   routines?: RoutinePatch[];
 }
 
@@ -100,8 +100,8 @@ export async function PATCH(
           fixedCostsMonthly:
             typeof body.fixedCostsMonthly === "number" && body.fixedCostsMonthly >= 0 ? body.fixedCostsMonthly : null,
         }),
-        ...(body.obsTool !== undefined && { obsTool: body.obsTool }),
-        ...(body.obsUrl !== undefined && { obsUrl: body.obsUrl }),
+        ...(body.observabilityTool !== undefined && { observabilityTool: body.observabilityTool }),
+        ...(body.observabilityUrl !== undefined && { observabilityUrl: body.observabilityUrl }),
         settingsUpdatedAt: new Date(),
       },
     });
