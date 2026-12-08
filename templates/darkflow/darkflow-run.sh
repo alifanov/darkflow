@@ -1690,7 +1690,15 @@ verify_task() {
   _VERIFY_SUMMARY=""
   [[ "$(darkflow_val merge_strategy pr)" == "pr" ]] && command -v gh &>/dev/null && post_deploy_checks "$model"
   if [[ "$(darkflow_val merge_strategy pr)" != "pr" ]]; then
-    _VERIFY_SUMMARY="merge strategy is not pr — nothing to review"; return 0
+    # An in-review task here (left from before the project switched to direct) would wait
+    # forever: nothing reviews it and fix-issues only takes approved. Hand it to the owner.
+    local stuck n
+    stuck=$("$DF_BIN" task list --status in-review --state open 2>/dev/null | jq -r '.[].number' 2>/dev/null)
+    for n in $stuck; do
+      "$DF_BIN" task comment "$n" --body "verify-task: in-review, but the project merges directly — no review will run. Close it if it is done, or approve it again." >/dev/null 2>&1
+      "$DF_BIN" task set-status "$n" needs-human --reason "in-review under direct merge" >/dev/null 2>&1
+    done
+    _VERIFY_SUMMARY="merge strategy is not pr — nothing to review${stuck:+ ($(wc -w <<<"$stuck" | tr -d ' ') in-review → needs-human)}"; return 0
   fi
   if [[ ! -x "$DF_BIN" ]] || ! command -v gh &>/dev/null || ! command -v python3 &>/dev/null; then
     _VERIFY_SUMMARY="df, gh or python3 missing — skipped"; return 0

@@ -11,6 +11,16 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.74.1] — 2026-12-08
+
+### Fixed
+- `make reload` installs this checkout's worker, `df` and commands into `~/.darkflow` first (`install.sh
+  --self-update`), and restarts the worker last. Before, the worker restarted on the old scripts (4.71.1 after
+  4.74.0 was deployed — it still read `obsTool`), and its first tick hit the webapp mid-build: every project SKIP.
+- verify-task on a `direct`-merge project moves a leftover `in-review` task to `needs-human` with a comment —
+  nothing reviews it there and fix-issues only takes `approved` (secscanner #933 sat there since 2026-12-02).
+- Week screen: "ещё N — в docs/state/hypotheses.md" → `df hyp list` (the file is gone).
+
 ## [4.74.0] — 2026-12-08
 
 ### Webapp

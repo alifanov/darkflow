@@ -158,7 +158,7 @@ export default async function WeekPage() {
                       })}
                       {bets.length > SHOWN && (
                         <span className="text-xs" style={{ color: "var(--muted)" }}>
-                          ещё {bets.length - SHOWN} — в docs/state/hypotheses.md
+                          ещё {bets.length - SHOWN} — <code>df hyp list</code>
                         </span>
                       )}
                       {bets.length === 0 && (
