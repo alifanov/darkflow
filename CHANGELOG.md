@@ -18,6 +18,11 @@ Categories:
   would deploy (its `watch_paths` applied); a lag over 30 min is a `coolify:deploy-lag` incident → critical task.
   Catches a push webhook Coolify never received — the last deploy stays `finished`, so Step 3 can't see it.
 
+## [4.71.2] — 2026-12-08
+
+### Fixed
+- `webapp/tsconfig.tsbuildinfo` (TypeScript build cache) is no longer tracked — it changed on every build.
+
 ## [4.71.1] — 2026-12-08
 
 ### Fixed
