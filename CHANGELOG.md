@@ -11,6 +11,16 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.76.0] — 2026-12-08
+
+### Added
+- Web UI: three list screens in the sidebar — «Задачи» (`/tasks`, filters: project, status incl. «открытые»),
+  «Наблюдения» (`/observations`, filters: project, kind, status; a row expands to its sightings and links to the
+  task / hypothesis it became), «Гипотезы» (`/hypotheses`, filters: project, stage; a row expands to the bet's
+  fields, its tasks and observations). Filters are plain links (`?project=…&status=…`), no client state.
+- «Проекты»: a project card now opens its open tasks (`/tasks?project=<id>&status=open`); the task list links back
+  to the project page for routines, mail and settings.
+
 ## [4.75.0] — 2026-12-08
 
 ### Fixed

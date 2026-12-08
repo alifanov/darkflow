@@ -62,7 +62,7 @@ export default async function ProjectsPage() {
             return (
               <Link
                 key={p.id}
-                href={`/projects/${p.id}`}
+                href={`/tasks?project=${p.id}&status=open`}
                 className="flex flex-col gap-4 rounded-2xl px-5 py-5 transition-colors hover:brightness-110"
                 style={{ background: "var(--surface)", color: "var(--text)" }}
               >
