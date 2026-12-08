@@ -127,8 +127,8 @@ reached only through `~/.darkflow/df` — never in a file in the repo:
 ~/.darkflow/df hyp list [--stage open|testing|measuring|confirmed|refuted|abandoned|all]   # open = testing + measuring
 ~/.darkflow/df hyp view H-012
 ~/.darkflow/df hyp create --bet "…" [--name "2–4 words"] [--metric M] [--baseline B] [--method before/after|A/B]
-    [--surface S] [--owner-audit <routine>] [--rollback R] [--stage testing|measuring]
-    [--until YYYY-MM-DD] [--notes N] [--obs k1,k2]       # prints the new key; the server assigns H-NNN
+    [--surface S] [--owner-audit <routine>] [--min-data D] [--rollback R] [--stage testing|measuring]
+    [--until YYYY-MM-DD] [--source S] [--notes N] [--obs k1,k2]       # prints the new key; the server assigns H-NNN
 ~/.darkflow/df hyp set H-012 [--stage …] [--until …] [--before X] [--after Y] [--money N] [--notes-append "dated line"] [any create flag]
 ~/.darkflow/df task create … --hyp H-012      # a task that is a step of the bet
 ```
@@ -153,7 +153,7 @@ has passed, so a bet cannot sit in `testing` / `measuring` forever.
 | Method | `A/B` (see `docs/ab-test.md`) · `before/after` · `per page` (SEO) · `per campaign` (ads) |
 | Surface | The page / funnel step / campaign it acts on |
 | Owner audit | `analytics-review`, `seo-check` or `ads-review` — the routine that gives the verdict |
-| Minimum data | Events needed in **each** window before a verdict is allowed |
+| Minimum data | Events needed in **each** window before a verdict is allowed — this bet's own bar; omit it and the project's tuning minimum (below) applies |
 | Rollback | Revert commit, flag off, campaign back on |
 | Money spent | Ads, paid placements, other direct spend, USD. Tokens are not counted |
 | Source | Audit observation, customer email, owner's ideas file, `retro` |

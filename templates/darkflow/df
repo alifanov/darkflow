@@ -104,7 +104,7 @@ usage:
   df hyp list [--stage open|testing|measuring|confirmed|refuted|abandoned|all]
   df hyp view <H-…>
   df hyp create --bet B [--name N] [--metric M] [--baseline B] [--method M] [--surface S] [--owner-audit R]
-                 [--rollback R] [--stage testing|measuring] [--until DATE] [--notes N] [--obs k1,k2]
+                 [--min-data D] [--rollback R] [--stage testing|measuring] [--until DATE] [--source S] [--notes N] [--obs k1,k2]
                  prints the new key (H-012)
   df hyp set <H-…> [--stage S] [--until DATE] [--before B] [--after A] [--money N] [--notes-append N] [--<any create flag>]
                  a verdict is --stage confirmed|refuted|abandoned
@@ -190,8 +190,8 @@ _hyp_payload() {  # --kebab-flag value … → JSON body (camelCase keys)
   while [[ $# -gt 0 ]]; do
     [[ "$1" == --* && $# -ge 2 ]] || usage
     case "$1" in
-      --owner-audit) f=ownerAudit ;; --money) f=moneySpent ;; --notes-append) f=notesAppend ;;
-      --name|--bet|--metric|--baseline|--method|--surface|--rollback|--stage|--until|--notes|--obs|--before|--after) f="${1#--}" ;;
+      --owner-audit) f=ownerAudit ;; --min-data) f=minData ;; --money) f=moneySpent ;; --notes-append) f=notesAppend ;;
+      --name|--bet|--metric|--baseline|--method|--surface|--rollback|--stage|--until|--source|--notes|--obs|--before|--after) f="${1#--}" ;;
       *) usage ;;
     esac
     p=$(jq -c --arg f "$f" --arg v "$2" '. + {($f): $v}' <<<"$p"); shift 2

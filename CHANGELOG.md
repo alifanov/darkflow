@@ -11,6 +11,14 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.75.0] — 2026-12-08
+
+### Fixed
+- `Hypothesis.minData` and `Hypothesis.source` restored (ADD COLUMN; 4.74.0 dropped them). They were empty only
+  because the markdown import never mapped them — the hypothesis format requires both, and `plan-hypotheses`
+  passes `--min-data` / `--source`, which made `df hyp create` fail. Backfilled from the imported notes (2 bets);
+  `df` flags back. `minData` is the bet's own bar; the project's tuning `minData*` applies when it is empty.
+
 ## [4.74.1] — 2026-12-08
 
 ### Fixed

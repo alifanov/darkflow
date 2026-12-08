@@ -309,7 +309,6 @@ model TuningChange {
 }
 
 // A bet: change X, metric Y moves within a window, then a verdict. Replaces docs/state/hypotheses.md.
-// "Enough data for a verdict" is the project's tuning (minDataVisit/Activation/Payment), not a field here.
 model Hypothesis {
   id           String        @id @default(cuid())
   projectId    String
@@ -324,6 +323,11 @@ model Hypothesis {
   method       String? // before/after | A/B
   surface      String? // one measuring hypothesis per surface
   ownerAudit   String? // routine that gives the verdict
+  // This bet's own bar for a verdict ("1500 impressions, position moved ≤ 2"). Null = the project's
+  // tuning defaults (minDataVisit / minDataActivation / minDataPayment).
+  minData      String?
+  // Where the bet came from: an observation, a customer email, the owner's ideas file, retro.
+  source       String?
   rollback     String?
   before       String? // metric at the verdict: before → after
   after        String?
