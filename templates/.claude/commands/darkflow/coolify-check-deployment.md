@@ -44,6 +44,27 @@ coolify app deployments list APP_UUID
 
 If the latest deployment succeeded, output: `Coolify deployment OK — latest deploy succeeded.`
 
+## Step 4 — Is prod on the latest code commit?
+
+A push webhook Coolify never received leaves the last deploy `finished` while prod lags the base branch — Step 3 can't see it. Compare the last finished deploy with the last commit Coolify *would* deploy (its `watch_paths` filter applied). Uses `branch` from the config.
+
+```bash
+APP=APP_UUID; BR=<branch from config>
+deployed=$(coolify app deployments list $APP --format json 2>/dev/null | jq -r '[.[]|select(.status=="finished")][0].commit')
+git fetch -q origin $BR
+# last commit Coolify would deploy: watch_paths → git pathspecs ("!docs/**" → ":(glob,exclude)docs/**"; empty → ".")
+code=$(coolify app get $APP --format json 2>/dev/null \
+  | jq -j '(.watch_paths // "") | split("\n")[] | select(length>0) | (if startswith("!") then ":(glob,exclude)"+.[1:] else ":(glob)"+. end) + "\u0000"' \
+  | xargs -0 git log -1 --format=%H origin/$BR -- .)
+git merge-base --is-ancestor "$code" "$deployed" && echo "prod up to date" \
+  || echo "LAG: $code ($(git log -1 --format=%cI $code)) not deployed; prod on $deployed"
+```
+
+Never print `coolify app get` output whole — it carries the rendered compose with secrets; only pipe it through `jq`.
+
+- Up to date, or the lagging commit is < 30 min old (a deploy may be in flight) → nothing.
+- Lag > 30 min → `incident`: `~/.darkflow/df obs seen coolify:deploy-lag --kind incident --title "Prod lags <branch>: <short sha> not deployed"`; on `file-task` → `~/.darkflow/df task create --title "Prod lags <branch>: <short sha> not deployed" --source infra --priority critical --status approved --obs coolify:deploy-lag --body "<deployed sha, missing sha + age, likely a missed webhook>"`. Do not deploy it yourself.
+
 Language for all tasks and output: the `language` value from `.darkflow.d/state/config.json`.
 
 ## Guardrails

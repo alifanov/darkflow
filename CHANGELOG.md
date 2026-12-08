@@ -11,6 +11,13 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.72.0] — 2026-12-08
+
+### Updated routine
+- `coolify-check-deployment` Step 4: compares the last finished deploy with the last base-branch commit Coolify
+  would deploy (its `watch_paths` applied); a lag over 30 min is a `coolify:deploy-lag` incident → critical task.
+  Catches a push webhook Coolify never received — the last deploy stays `finished`, so Step 3 can't see it.
+
 ## [4.71.1] — 2026-12-08
 
 ### Fixed
