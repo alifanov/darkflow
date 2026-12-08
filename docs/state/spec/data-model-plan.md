@@ -212,6 +212,10 @@ model TuningChange {
 - `Project.obsTool/obsUrl` → `observabilityTool/observabilityUrl` (RENAME): «obs» читалось как Observation.
 - Повторное наблюдение после закрытой задачи пишет на старую задачу событие `regressed` (связь не теряется).
 - `priority` проверяется API (critical|high|medium|low); единственное `p2` → `medium`.
-- Порог «хватает данных» — только tuning (`minData*`); `Hypothesis.minData` и `Hypothesis.source` пусты во
-  всех 37 гипотезах — к удалению вместе с `Task.url` (DROP, отдельное подтверждение).
+- Порог «хватает данных» — только tuning (`minData*`). `Hypothesis.minData` и `Hypothesis.source` (пусты во
+  всех 37 гипотезах) удалены в 4.74 с подтверждения владельца; бэкап
+  `~/.darkflow/backups/2026-12-08-hypothesis-mindata-source.csv.gz`. `Task.url` оставлен (архив ссылок, решение владельца).
+- `RoutineLog` — хранение 90 дней (4.74, решение владельца): раз в неделю heartbeat удаляет старые запуски, кроме
+  последних 10 каждой рутины и тех, на которые ссылаются `TaskEvent`/`ObservationSighting`. Бэкап всей таблицы до
+  первой чистки: `~/.darkflow/backups/2026-12-08-routinelog-full.sql.gz` (восстановление проверено, 152 150 строк).
 - Отложено в часть 2 фазы D: счётчики Task из событий, `comments` → события.

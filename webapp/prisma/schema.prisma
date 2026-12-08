@@ -324,12 +324,10 @@ model Hypothesis {
   method       String? // before/after | A/B
   surface      String? // one measuring hypothesis per surface
   ownerAudit   String? // routine that gives the verdict
-  minData      String?
   rollback     String?
   before       String? // metric at the verdict: before → after
   after        String?
   moneySpent   Float?
-  source       String?
   notes        String? // evidence and reasoning, free text (imported markdown lands here)
   createdAt    DateTime      @default(now())
   closedAt     DateTime?

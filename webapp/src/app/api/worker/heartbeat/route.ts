@@ -1,6 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+// RoutineLog retention: runs older than 90 days (the longest window anything reads — /usage) go,
+// except each routine's last 10 runs (streaks of rare routines) and runs a TaskEvent or an
+// ObservationSighting points at. Weekly, piggybacked on the worker's heartbeat.
+// ponytail: in-memory timer — a webapp restart purges once more, harmless.
+let lastPurge = 0;
+const purgeRoutineLogs = () =>
+  prisma.$executeRaw`
+    DELETE FROM "RoutineLog" WHERE id IN (
+      SELECT id FROM (
+        SELECT id, "timestamp", "runId",
+               row_number() OVER (PARTITION BY "projectId", routine ORDER BY "timestamp" DESC) AS rn
+        FROM "RoutineLog"
+      ) r
+      WHERE rn > 10 AND "timestamp" < now() - interval '90 days'
+        AND (r."runId" IS NULL OR (
+          NOT EXISTS (SELECT 1 FROM "TaskEvent" e WHERE e."runId" = r."runId")
+          AND NOT EXISTS (SELECT 1 FROM "ObservationSighting" s WHERE s."runId" = r."runId")))
+    )`;
+
 export async function POST(req: NextRequest) {
   let body: { repoUrl?: string; status?: string; routine?: string | null; name?: string; darkflowVersion?: string };
   try {
@@ -47,6 +66,13 @@ export async function POST(req: NextRequest) {
       workerRoutine,
     },
   });
+
+  if (Date.now() - lastPurge > 7 * 86_400_000) {
+    lastPurge = Date.now();
+    void purgeRoutineLogs()
+      .then((n) => n && console.log(`routine-log retention: deleted ${n} rows`))
+      .catch((e) => console.error("routine-log retention failed", e));
+  }
 
   return NextResponse.json({ ok: true });
 }

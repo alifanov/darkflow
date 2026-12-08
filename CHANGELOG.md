@@ -11,6 +11,14 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.74.0] — 2026-12-08
+
+### Webapp
+- **DROP** `Hypothesis.minData` and `Hypothesis.source` — empty in every hypothesis; "enough data" is the project
+  tuning (`minData*`). `df hyp create/set` lose `--min-data` and `--source`. Backup in `~/.darkflow/backups/`.
+- `RoutineLog` retention: weekly (on the worker heartbeat) runs older than 90 days are deleted, except each
+  routine's last 10 and runs a TaskEvent or ObservationSighting points at. First pass: ~80k of 152k rows.
+
 ## [4.73.0] — 2026-12-08
 
 ### Webapp

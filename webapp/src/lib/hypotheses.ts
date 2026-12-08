@@ -6,7 +6,7 @@ export const VERDICTS = new Set(["confirmed", "refuted", "abandoned"]);
 export const isStage = (s: unknown): s is (typeof STAGES)[number] => typeof s === "string" && (STAGES as readonly string[]).includes(s);
 
 // Text fields a caller may set (`df hyp create/set --<flag>`), API name → column.
-export const TEXT_FIELDS = ["name", "bet", "metric", "baseline", "method", "surface", "ownerAudit", "minData", "rollback", "before", "after", "source", "notes"] as const;
+export const TEXT_FIELDS = ["name", "bet", "metric", "baseline", "method", "surface", "ownerAudit", "rollback", "before", "after", "notes"] as const;
 
 // Build the column values from a request body; rejects a bad stage/date with a message.
 export function hypothesisData(b: Record<string, unknown>): { data: Prisma.HypothesisUpdateInput } | { error: string } {

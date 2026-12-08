@@ -127,8 +127,8 @@ reached only through `~/.darkflow/df` — never in a file in the repo:
 ~/.darkflow/df hyp list [--stage open|testing|measuring|confirmed|refuted|abandoned|all]   # open = testing + measuring
 ~/.darkflow/df hyp view H-012
 ~/.darkflow/df hyp create --bet "…" [--name "2–4 words"] [--metric M] [--baseline B] [--method before/after|A/B]
-    [--surface S] [--owner-audit <routine>] [--min-data D] [--rollback R] [--stage testing|measuring]
-    [--until YYYY-MM-DD] [--source S] [--notes N] [--obs k1,k2]       # prints the new key; the server assigns H-NNN
+    [--surface S] [--owner-audit <routine>] [--rollback R] [--stage testing|measuring]
+    [--until YYYY-MM-DD] [--notes N] [--obs k1,k2]       # prints the new key; the server assigns H-NNN
 ~/.darkflow/df hyp set H-012 [--stage …] [--until …] [--before X] [--after Y] [--money N] [--notes-append "dated line"] [any create flag]
 ~/.darkflow/df task create … --hyp H-012      # a task that is a step of the bet
 ```
