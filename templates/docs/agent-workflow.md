@@ -15,7 +15,7 @@ If there are approved tasks matching the current context — take them first. Be
 **After a data run** — turn each recommendation that clears the threshold into a task:
 ```bash
 ~/.darkflow/df task create --title "..." \
-  --source <...> --priority <...> --status approved \
+  --source <...> --priority <...> --status proposed \
   --body "<context + link to the daily log + acceptance criteria>"
 ```
 The daily-log section remains the source of truth; the task = the work artifact.

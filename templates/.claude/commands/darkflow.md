@@ -14,7 +14,7 @@ Check the Dark Flow workflow status for this project and help the user manage it
    ```bash
    ~/.darkflow/df task list --status proposed --state open
    ```
-   Summarize what's waiting for human review (filed by hand or born from an email).
+   Summarize what's waiting for human review.
 
 4. **Report** — give a short health summary:
    - ✓/✗ docs/ structure present

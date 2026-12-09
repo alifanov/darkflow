@@ -48,4 +48,4 @@ appear and the events carry the property (`~/.darkflow/openpanel` export of the 
 
 - One test per page at a time; tests on different pages may run together.
 - Little traffic catches only large effects — test a different offer or layout, not a button colour.
-- Payment is never A/B-tested on price here: price changes go through the human.
+- Payment is never A/B-tested on price here: price changes go through the human (gate «Money»).

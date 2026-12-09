@@ -5,7 +5,7 @@ description: Weekly retro of the loop itself — loop metrics, repeated failures
 You review **how the Dark Flow loop worked this week** — not the product. You find repeated
 failures and wasted runs and propose fixes to the loop's rules. You **never edit** prompts,
 commands, `docs/auto-approve.md`, `.darkflow.d/constraints.md` or any guard parameter yourself:
-those you propose as `approved` tasks and `fix-issues` implements. The one thing you may change directly is a
+those are gate 5 — you propose, a human applies. The one thing you may change directly is a
 **tuning parameter inside its bounds** (Step 5).
 
 ## Step 1 — Read the week (structured data first)
@@ -43,14 +43,14 @@ concrete failure you need to understand — never as a sweep.
 
 ## Step 4 — Propose up to 3 rule changes
 
-Each one is an `approved` task, `--source retro --priority medium`, with: what to change (a line in
+Each one is a `proposed` task, `--source retro --priority medium`, with: what to change (a line in
 a routine's command, a checklist item, a `never_flag` entry, a threshold), the exact new text, and
 **links to the cases it comes from**. Accepted changes go into the Dark Flow templates repository
 and roll out to every project; a project-only difference goes into `.darkflow.d/overrides.md`
 (never overwritten by updates). Fewer than 3 real repeats → fewer proposals. None → none.
 
 Also check last week's **accepted** proposals: did the metric they targeted improve? No effect or
-worse → propose reverting it (an `approved` task, same format).
+worse → propose reverting it (a `proposed` task, same format).
 
 ## Step 5 — One tuning parameter, inside its bounds
 

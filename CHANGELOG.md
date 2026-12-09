@@ -11,6 +11,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.81.0] — 2026-12-09
+
+- **Workflow** — the six gates are back (revert of 4.80.0's gate removal, owner's decision): money, words on the owner's behalf, irreversible data, legal, the system's rules and direction are filed `proposed` with `--gate` and wait for the owner. Everything else stays `approved` with no weekly cap and no «ask everything» mode.
+- **DB** — the DROP of `Project.autoApproveWeekly` from 4.80.0 stays (applied by `make reload`).
+
 ## [4.80.0] — 2026-12-09
 
 - **Workflow** — the six gates are removed: every task a routine files is `approved` (owner's decision — a fully autonomous loop). `auto-approve.md` rewritten: no triage queue; what stops a risky change is execution — the forbidden-paths check before merge (→ `needs-human`), verify-task, CI. A step the agent cannot do (pay, sign, register) ends `needs-human`. Email-born tasks are still held as `proposed` by the API.

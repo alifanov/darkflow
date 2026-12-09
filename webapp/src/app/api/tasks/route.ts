@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isPriority, isTaskStatus, PRIORITY_LABEL_RU, TASK_STATUSES } from "@/lib/task-status";
+import { GATES, isGate } from "@/lib/gates";
 import { createWithNextNumber } from "@/lib/tasks";
 import { callerOf } from "@/lib/task-events";
 import { keyList } from "@/lib/observations";
@@ -22,6 +23,7 @@ interface CreateTaskBody {
   needsHuman?: boolean;
   action?: string;
   scheduledFor?: string;
+  gate?: string;
   ask?: string;
   // Only set by the one-time GitHub Issues import script, to preserve history.
   comments?: { author?: string; body?: string; createdAt?: string }[];
@@ -44,6 +46,9 @@ export async function POST(req: NextRequest) {
   }
   if (body.status !== undefined && !isTaskStatus(body.status)) {
     return NextResponse.json({ error: `status must be one of: ${TASK_STATUSES.join(", ")}` }, { status: 400 });
+  }
+  if (body.gate !== undefined && !isGate(body.gate)) {
+    return NextResponse.json({ error: `gate must be one of: ${Object.keys(GATES).join(", ")}` }, { status: 400 });
   }
   if (body.priority !== undefined && !isPriority(body.priority)) {
     return NextResponse.json({ error: `priority must be one of: ${Object.keys(PRIORITY_LABEL_RU).join(", ")}` }, { status: 400 });
@@ -109,6 +114,7 @@ export async function POST(req: NextRequest) {
     priority,
     source,
     action: body.action ?? null,
+    gate: body.gate ?? null,
     ask: body.ask?.trim() || null,
     scheduledFor: body.scheduledFor ? new Date(body.scheduledFor) : null,
     comments: body.comments?.length ? (body.comments as unknown as Prisma.InputJsonValue) : undefined,

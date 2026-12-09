@@ -61,7 +61,7 @@ record the finding under Hypotheses in the snapshot, and surface the rejection i
 Create with:
 ```bash
 ~/.darkflow/df task create --title "<title>" --source ads \
-  --priority <critical|high|medium|low> --status approved --obs <key> --body "$(cat <<'EOF'
+  --priority <critical|high|medium|low> --status proposed --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"
@@ -73,7 +73,7 @@ Language for all tasks and output: the `language` value from `.darkflow.d/state/
 
 Ad tasks have no other executor — `fix-issues` works on code. So this command applies the one
 class of change the owner has permitted without asking (`docs/auto-approve.md` → *Money*):
-**actions that only lower spend.** Everything that raises it is filed `approved`, but the step that spends ends as `needs-human` (the agent has no card).
+**actions that only lower spend.** Everything that raises it stays a `proposed` task.
 
 | Action | Allowed here? | Rule |
 |---|---|---|
@@ -81,7 +81,7 @@ class of change the owner has permitted without asking (`docs/auto-approve.md` �
 | Pause a keyword / ad group / placement with spend and 0 conversions three runs in a row | ✅ apply | the hypothesis threshold for wasted spend |
 | Add a negative keyword for a search term with spend and 0 conversions | ✅ apply | lowers spend only |
 | Lower a daily budget so the project's total stays **≤ $15/day** | ✅ apply | the daily cap |
-| Raise a budget, raise a bid, enable a paused campaign, create a campaign / ad group / ad | ❌ `approved` task; the spending step ends `needs-human` | always a human |
+| Raise a budget, raise a bid, enable a paused campaign, create a campaign / ad group / ad | ❌ `proposed` task | always a human |
 
 How:
 
@@ -91,8 +91,9 @@ How:
 2. After each write, read it back to confirm it took effect.
 3. Record every applied action in the daily log under `### Applied` (what, why — the numbers,
    before → after) and as a **closed** task so the owner sees it in the history:
-   `df task create --source ads --priority high --status approved …` → `df task comment` with the
-   numbers → `df task close` right away.
+   `df task create --source ads --priority high --status proposed …` → `df task comment` with the
+   numbers → `df task close` (not `approved`: a record of done work must not use up the weekly
+   auto-approve cap).
 4. No write access (no MCP server, auth error, read-only token) → do not fall back to anything
    else: file the same actions as **one** `needs-human` task with the exact list of changes.
 5. A paused campaign that was part of a hypothesis (`per campaign` method) → its verdict is

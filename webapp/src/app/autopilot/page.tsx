@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { AutopilotMode, DoneActions } from "@/components/AutopilotControls";
+import { GATES } from "@/lib/gates";
 
 export const dynamic = "force-dynamic";
 
@@ -75,7 +76,7 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
       </section>
 
       <p className="text-sm" style={{ color: "var(--muted)" }}>
-        Всё делает сам, без гейтов. Тебя зовёт, только если шаг нельзя сделать без тебя (оплатить, подписать) или изменения задели запретные пути — тогда задача приходит на «Сегодня».
+        Всегда спрашивает тебя: {Object.values(GATES).join(", ").toLowerCase()}. Инциденты чинит сразу в любом режиме, кроме паузы.
       </p>
     </div>
   );

@@ -94,11 +94,11 @@ One task per significant, independent, high-confidence finding. Group trivially 
 <why this is safe — checked for dynamic refs, public API, framework entry points>
 ```
 
-**Status** — by `docs/auto-approve.md` → *How to pick the status*: a defect (the product or pipeline misbehaves, the fix is reversible, outside the forbidden zones) → `--status approved`; an improvement with an uncertain effect → a hypothesis, not a task; every task a routine files is `approved` (no gates).
+**Status** — by `docs/auto-approve.md` → *How to pick the status*: a defect (the product or pipeline misbehaves, the fix is reversible, outside the forbidden zones) → `--status approved`; an improvement with an uncertain effect → a hypothesis, not a task; a gate (money, words on the owner's behalf, data loss, legal, the system's rules, direction) → `--status proposed`.
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source arch-review \
-  --priority <high|medium> --status approved --obs <key> --body "$(cat <<'EOF'
+  --priority <high|medium> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

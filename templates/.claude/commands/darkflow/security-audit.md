@@ -53,7 +53,7 @@ One task per surviving finding:
 | Origin | `--source` | `--status` |
 |---|---|---|
 | Dependabot version upgrade | `vulnerability-report` | `approved` — auto-approved, see `docs/auto-approve.md` |
-| Code scanning / secret scanning | `vulnerability-report` | `approved` — a secret that needs rotating by hand ends as `needs-human` at that step |
+| Code scanning / secret scanning | `vulnerability-report` | `proposed` |
 | Code review finding | `security-review` | `approved` — auto-approved |
 
 Priority = severity (`critical` / `high` / `medium`). **`low` never becomes a task** — mention it
@@ -86,7 +86,7 @@ For a secret-scanning finding, reference the location only — never paste the s
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source <vulnerability-report|security-review> \
-  --priority <critical|high|medium> --status approved --obs <key> --body "$(cat <<'EOF'
+  --priority <critical|high|medium> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

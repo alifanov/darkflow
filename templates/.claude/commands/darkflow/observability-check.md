@@ -26,7 +26,7 @@ Create a task for each significant finding. Use `--source signoz` (or the releva
 
 **Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `signoz:<METHOD> <route> <status|slow>`. Errors, 5xx, slow endpoints and slow queries are `defect`; volume spikes/drops and tracing gaps are `signal`. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files (a `signal` `candidate` is left for `plan-hypotheses`); add `--obs <key>` to `df task create`.
 
-**Status** — by `docs/auto-approve.md` → *How to pick the status*. Errors, 5xx, slow endpoints and slow queries are **defects** → `--status approved` (a plain additive index included). Every task a routine files is `approved`; a forbidden-zone diff stops at merge (`needs-human`).
+**Status** — by `docs/auto-approve.md` → *How to pick the status*. Errors, 5xx, slow endpoints and slow queries are **defects** → `--status approved` (a plain additive index included). A fix that needs a data-changing migration, touches a forbidden zone, or changes behaviour beyond the fix (caching strategy, denormalisation) → `--status proposed`.
 
 Priority vocabulary: `critical` / `high` / `medium` / `low`. **Only create tasks for `critical` / `high` / `medium`** — `low`-priority findings are skipped (record them under Hypotheses in the snapshot instead).
 
@@ -50,7 +50,7 @@ Priority vocabulary: `critical` / `high` / `medium` / `low`. **Only create tasks
 Create with:
 ```bash
 ~/.darkflow/df task create --title "<title>" --source signoz \
-  --priority <critical|high|medium> --status approved --obs <key> --body "$(cat <<'EOF'
+  --priority <critical|high|medium> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

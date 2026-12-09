@@ -98,8 +98,8 @@ model Task {
   disputed     Boolean       @default(false)
   // Why a routine's `approved` task was filed as `proposed` instead: "weekly-cap" (legacy, cap removed in 4.78.0) or "untrusted-source" (born from an email). Null = not held.
   heldReason   String?
-  // Legacy: which gate of docs/auto-approve.md made this a human decision. Gates were removed
-  // in 4.80.0 — nothing writes it any more; kept for the 3 closed tasks that carry it.
+  // Which gate of docs/auto-approve.md makes this a human decision: money | public-words |
+  // data | legal | system-rules | direction. Null = not a gate (or filed before 4.56).
   gate         String?
   // One line for the owner: the question to answer or what the agent needs. The Today
   // screen shows it instead of the title; falls back to the last comment's first line.

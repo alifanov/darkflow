@@ -1,33 +1,52 @@
 # Auto-approve — when a task skips the human
 
-**Every task a routine files is `--status approved`.** No gates, no triage queue — the loop runs
-itself (owner's decision, 2026-12-09). The only `proposed` tasks left are the ones a human files
-by hand and the ones born from an email (the API holds those itself: untrusted text never reaches
-`fix-issues` on its own).
+**The default is `approved`.** The loop runs itself; the owner is called only for the gates
+below. A routine files a task **directly as `--status approved`** when **all five rules** hold,
+and as `proposed` only when one of them fails — that is, when the task falls into a gate:
 
-What stops a risky change is execution, not triage: the forbidden-paths check before merge (below)
-and the safety net. A step the agent physically cannot do — pay, sign, register an account — ends
-as `needs-human` with one line saying what exactly the owner must do or provide:
-`df task needs-human <n> --ask "Paste the GitHub App delivery for push 0d35c0c"`.
-
-**What to file — one question per finding:**
-
-| The finding is… | File |
+| Gate (→ `proposed`) | What |
 |---|---|
-| an **incident** — broken right now | a task, `approved`, `priority critical` |
-| a **defect** — the product misbehaves: an error shown wrongly or not at all, a broken flow, a regression, a bad response, a failing check, a security fix, slow where it was fast | a task, `approved` |
-| an **improvement with an uncertain effect** — a new page, copy, a layout, a feature | a hypothesis (`docs/agent-workflow.md`): its steps are `approved` once it reaches `testing` |
+| Money | any payment, ad budget up, paid placement, domain purchase, price change |
+| Words on the owner's behalf | posts, cold emails, non-template replies, directory submissions, public comments |
+| Irreversible data | deleting user data, data-changing migrations, mass mailing |
+| Legal and identity | terms, privacy, contracts, account registration, KYC, cards |
+| The system's rules | this file, `.darkflow.d/constraints.md`, prompts of routines, budgets (`retro` proposals) |
+| Direction | positioning, pricing model, audience, a whole new product area |
 
-## The rules a task meets
+The owner's triage queue («Needs approval») should hold **only** these. Anything else found
+there is a routine filing wrongly — `retro` counts it.
+
+**Say which gate and ask one question.** The owner answers on the Today screen with Yes / No,
+so a gated task carries the gate key and a one-line question — not a description:
+
+```bash
+~/.darkflow/df task create --status proposed --gate money \
+  --ask "Publish the extension to Chrome Web Store? One-time $5 developer fee" --title "…" --body "…"
+```
+
+Gate keys: `money`, `public-words`, `data`, `legal`, `system-rules`, `direction`. The same goes
+for a stuck task: `df task needs-human <n> --ask "Paste the GitHub App delivery for push 0d35c0c"`
+— what exactly the owner must do or provide, in one line.
+
+**How to pick the status — one question per finding:**
+
+| The finding is… | Status |
+|---|---|
+| an **incident** — broken right now | `approved`, `priority critical` |
+| a **defect** — the product misbehaves: an error shown wrongly or not at all, a broken flow, a regression, a bad response, a failing check, a security fix, slow where it was fast | `approved` |
+| an **improvement with an uncertain effect** — a new page, copy, a layout, a feature | a hypothesis (`docs/agent-workflow.md`): its steps are `approved` once it reaches `testing` |
+| in one of the **gates** above | `proposed` |
+
+## The five rules
 
 1. **It has a reason to exist now:** it is an **incident** (broken right now), a **defect** (the
    product misbehaves — see the table above), a step of a hypothesis in `testing`
    (`df hyp list`), or a category from the allowlist below.
 2. **One revert undoes it.** No migration that changes or deletes data.
-3. **A forbidden zone is touched only on purpose:** prices and billing, authentication and access,
-   legal texts, outgoing emails and publications, the rules of the system itself (this file,
-   `.darkflow.d/constraints.md`, `.claude/`, CI config). The task is still `approved`; the diff
-   stops at merge for the owner (below).
+3. **It stays out of the forbidden zones:** prices and billing, authentication and access, legal
+   texts, outgoing emails and publications, the rules of the system itself (this file,
+   `.darkflow.d/constraints.md`, `.claude/`, CI config), and any payment — unless a separate
+   permission in the project settings allows it.
 4. **It can be checked in one pass.** No numeric diff limit — the executor judges, as `fix-issues`
    always has. A big task is not approved whole: it is filed with a `## Plan (multi-run)` and each
    run's PR is reviewed on its own.
@@ -45,7 +64,7 @@ as `needs-human` with one line saying what exactly the owner must do or provide:
 `.darkflow.d/forbidden-paths` — one bash pattern per line (`*` matches across `/`), `#` comments.
 The installer seeds a generic list; the project's agent refines it to the real paths of this
 codebase (billing module, auth middleware, migrations folder, legal pages), and the owner reviews
-it once. The file is itself a forbidden path.
+it once. Editing it is itself rule 3 — never auto-approved.
 
 ## Safety net (unchanged)
 
@@ -61,25 +80,32 @@ Auto-approve removes the *triage* step, never the *execution* gates: `fix-issues
 | Defect | any audit (`check-ux`, `check-design`, `web-vitals`, `observability-check`, `docs-audit`, `architecture-review`, `build-optimization`, …) | the product or the pipeline misbehaves, the fix is reversible and outside the forbidden zones | |
 | Security fix | `/darkflow:security-audit` | `source=security-review`, any priority | Static analysis + live app checks |
 | Dependency version update | `/darkflow:security-audit` | `source=vulnerability-report`, Dependabot alerts only | Version upgrades only |
-| Database index addition | `/darkflow:observability-check` | `source=signoz`, additive index only | Query rewrites / N+1 fixes / caching are defects — approved too |
+| Database index addition | `/darkflow:observability-check` | `source=signoz`, additive index only | Query rewrites / N+1 fixes / caching stay proposed |
 | Rollback of a refuted hypothesis | owner audit (verdict step) | the change costs something to keep | `docs/agent-workflow.md` → verdict rule |
 | Ads: pause or cut | `/darkflow:ads-review` | lowers spend only | Applied by the command itself, see *Money* |
 
+### Always `proposed`
+
+- Code-scanning / CodeQL findings (may need architectural decisions)
+- Secret-scanning findings (manual key rotation)
+- Anything about prices, a paid channel or a publication on the owner's behalf
+- Raising an ad budget or starting a campaign
+
 ## Money
 
-**No routine pays** — it has no card. A task that needs a payment is `approved` like any other; the
-step that pays ends as `needs-human` with the price and the expected effect. Autonomous payments exist only where a separate permission in the project settings
+By default **no routine pays**. It prepares a proposal with the price and the expected effect; the
+human pays. Autonomous payments exist only where a separate permission in the project settings
 says so. Token cost is not money here — the engines run on subscriptions.
 
 | What | Rule |
 |---|---|
-| Ads | Pausing or cutting a campaign with no conversions is the one standing permission (it lowers spend). Daily cap **$15** per project; a campaign that spent **$100** with no conversion is paused. Raising a budget or a new campaign → `needs-human` at the paying step |
+| Ads | Pausing or cutting a campaign with no conversions is the one standing permission (it lowers spend). Daily cap **$15** per project; a campaign that spent **$100** with no conversion is paused. Raising a budget or a new campaign → `proposed` |
 | Paid directories | Ceiling **$50** per directory; rank by domain rating, link type (does it pass weight) and traffic; cheaper wins at equal value. A task with price and rating — the human pays |
 | Domains | Renewal task **30 days** before expiry (`high`), **7 days** before → `critical`. The human pays |
-| Everything else (tools, plans, sponsored posts, paid APIs, refunds) | `needs-human` at the paying step |
+| Everything else (tools, plans, sponsored posts, paid APIs, refunds) | A proposal, the human decides |
 
 ## How to extend
 
-1. Add a row to the allowlist above.
+1. Add a row to the allowlist above — that is a rule change (rule 3), so a human does it.
 2. In the producing command (`templates/.claude/commands/darkflow/<command>.md`) file matching
    tasks with `--status approved` and a one-line reference: *"Auto-approved — see `docs/auto-approve.md`."*

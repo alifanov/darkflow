@@ -23,8 +23,8 @@ function label(h: Hypothesis): string {
   return clause.length <= 48 ? clause : `${clause.slice(0, 48).replace(/\s+\S*$/, "")}…`;
 }
 
-type OpenTask = { title: string; body: string | null; status: string; heldReason: string | null; verifyFails: number; hypothesis: { key: string } | null };
-const waits = (t: OpenTask) => t.status === "needs-human";
+type OpenTask = { title: string; body: string | null; status: string; gate: string | null; heldReason: string | null; verifyFails: number; hypothesis: { key: string } | null };
+const waits = (t: OpenTask) => t.status === "needs-human" || (t.status === "proposed" && !!t.gate && !t.heldReason);
 
 // The flag on a bet card: what its open task needs, or that its window is over.
 function flagOf(h: Hypothesis, tasks: OpenTask[], today: string): { text: string; tone: "warn" | "done" } | null {
@@ -63,7 +63,7 @@ export default async function WeekPage() {
       analyticsSnapshots: { orderBy: { capturedAt: "desc" }, take: 1, select: { profit7d: true, revenue7d: true } },
       tasks: {
         where: { status: { not: "closed" } },
-        select: { title: true, body: true, status: true, heldReason: true, verifyFails: true, hypothesis: { select: { key: true } } },
+        select: { title: true, body: true, status: true, gate: true, heldReason: true, verifyFails: true, hypothesis: { select: { key: true } } },
       },
     },
   });
