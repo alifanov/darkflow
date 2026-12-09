@@ -2,7 +2,6 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getLatestDarkflowVersion } from "@/lib/darkflow-version";
 import { AutoRefresh } from "@/components/AutoRefresh";
-import { GlobalPauseButton } from "@/components/GlobalPauseButton";
 import { SidebarNav } from "@/components/SidebarNav";
 
 // What waits on the owner: a proposal to decide or a task an agent got stuck on.
@@ -64,7 +63,6 @@ export async function Sidebar() {
             {version ? `${version}${outdated ? " ⚠" : ""}` : "—"}
           </span>
         </span>
-        <GlobalPauseButton paused={settings?.paused ?? false} />
       </div>
     </aside>
   );

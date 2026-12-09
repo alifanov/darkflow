@@ -11,6 +11,10 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.77.1] — 2026-12-09
+
+- **Web UI** — removed the global «Остановить автопилот» button from the sidebar (`GlobalPauseButton`). The `/api/settings/pause` endpoint and the worker's `globalPaused` check stay.
+
 ## [4.77.0] — 2026-12-09
 
 ### Added
