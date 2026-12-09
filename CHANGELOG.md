@@ -11,6 +11,15 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.85.0] — 2026-12-09
+
+### Changed
+- «Закрыть» split into two buttons everywhere (task page, stuck block, email task): **Сделана** (closed / done) and **Отменить** (closed / rejected). The `rejected` resolution now reads «отменена»; the task list shows the resolution (сделана / отменена / дубль) instead of a bare «закрыта».
+- «Нужно твоё решение» block asks an actual question instead of repeating the title (gate zone, incoming email, or «Взять задачу в работу?»), shows the agent's last comment as context, and spells out what each button does.
+
+### Fixed
+- Task page: long unbroken strings (URLs in emails) no longer overflow the layout.
+
 ## [4.84.0] — 2026-12-09
 
 ### Changed

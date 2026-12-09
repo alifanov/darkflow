@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { TASK_STATUSES, STATUS_LABEL_RU, PRIORITY_LABEL_RU, isTaskStatus } from "@/lib/task-status";
+import { TASK_STATUSES, STATUS_LABEL_RU, RESOLUTION_LABEL_RU, PRIORITY_LABEL_RU, isTaskStatus } from "@/lib/task-status";
 import { FilterRow, Pill, when } from "@/components/Filters";
 
 export const dynamic = "force-dynamic";
@@ -91,7 +91,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             {t.hypothesis && <Pill tone="cyan">{t.hypothesis.key}</Pill>}
             {t._count.observations > 0 && <Pill>набл. {t._count.observations}</Pill>}
             {t.priority && t.priority !== "medium" && <Pill tone={t.priority === "critical" ? "red" : "grey"}>{PRIORITY_LABEL_RU[t.priority] ?? t.priority}</Pill>}
-            <Pill tone={t.status === "closed" && t.resolution !== "done" ? "grey" : TONE[t.status] ?? "grey"}>{STATUS_LABEL_RU[t.status] ?? t.status}</Pill>
+            <Pill tone={t.status === "closed" && t.resolution !== "done" ? "grey" : TONE[t.status] ?? "grey"}>{(t.status === "closed" && t.resolution && RESOLUTION_LABEL_RU[t.resolution]) || (STATUS_LABEL_RU[t.status] ?? t.status)}</Pill>
             <span className="w-16 shrink-0 text-right text-xs" style={{ color: "var(--muted)" }}>
               {when(t.updatedAt)}
             </span>

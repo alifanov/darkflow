@@ -53,7 +53,14 @@ const comment = (p: Props, text: string) => () =>
   });
 
 // The amber «Нужно от тебя» box: a stuck agent (answer → back to work) or a gate (yes / no).
-export function NeedsYou({ kind, ask, ...p }: Props & { kind: "stuck" | "gate"; ask: string }) {
+// `context` — what the agent already concluded (its last comment); `yes` — what «Да» will make it do.
+export function NeedsYou({
+  kind,
+  ask,
+  context,
+  yes,
+  ...p
+}: Props & { kind: "stuck" | "gate"; ask: string; context?: string | null; yes?: string }) {
   const { busy, error, act } = useAct();
   const [text, setText] = useState("");
   return (
@@ -61,7 +68,13 @@ export function NeedsYou({ kind, ask, ...p }: Props & { kind: "stuck" | "gate"; 
       <h2 className="text-lg font-bold" style={{ color: "#f2cf8a" }}>
         {kind === "gate" ? "Нужно твоё решение" : "Нужно от тебя"}
       </h2>
-      <p className="whitespace-pre-line leading-relaxed">{ask}</p>
+      <p className="whitespace-pre-line text-[17px] font-semibold leading-relaxed">{ask}</p>
+      {context && (
+        <p className="whitespace-pre-line text-sm leading-relaxed" style={{ color: "#d9cfb8" }}>
+          <span className="font-semibold">Агент: </span>
+          {context}
+        </p>
+      )}
       {kind === "stuck" && (
         <>
           <label htmlFor={`ans-${p.id}`} className="sr-only">
@@ -106,11 +119,23 @@ export function NeedsYou({ kind, ask, ...p }: Props & { kind: "stuck" | "gate"; 
             </button>
           </>
         )}
-        <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "close"))}>
-          <Svg d={ICON.x} />
-          Закрыть
+        <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "close"))} title="Закрыть как сделанную">
+          <Svg d={ICON.yes} />
+          {kind === "gate" ? "Уже сделано" : "Сделана"}
         </button>
+        {kind === "stuck" && (
+          <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "reject"))} title="Закрыть как отменённую">
+            <Svg d={ICON.x} />
+            Отменить
+          </button>
+        )}
       </div>
+      {kind === "gate" && (
+        <p className="text-[13px] leading-relaxed" style={{ color: "#d9cfb8" }}>
+          <b>Да</b> — {yes ?? "агент возьмёт задачу в работу"} · <b>Нет</b> — отменить, агент не делает · <b>Уже сделано</b> — закрыть без
+          агента
+        </p>
+      )}
       {error && (
         <p className="text-sm" style={{ color: "var(--red)" }}>
           Не получилось: {error}
@@ -130,8 +155,11 @@ export function TaskMenu({ id, closed }: { id: string; closed: boolean }) {
       <button className={small} style={GHOST} disabled={busy} onClick={() => act(post(id, "launch"))}>
         Открыть в cmux
       </button>
-      <button className={small} style={{ color: "var(--muted)" }} disabled={busy} onClick={() => act(post(id, "close"))}>
-        Закрыть
+      <button className={small} style={GHOST} disabled={busy} onClick={() => act(post(id, "close"))} title="Закрыть как сделанную">
+        ✓ Сделана
+      </button>
+      <button className={small} style={{ color: "var(--muted)" }} disabled={busy} onClick={() => act(post(id, "reject"))} title="Закрыть как отменённую">
+        ✕ Отменить
       </button>
       {error && (
         <span className="text-sm" style={{ color: "var(--red)" }}>

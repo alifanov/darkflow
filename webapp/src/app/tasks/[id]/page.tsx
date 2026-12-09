@@ -153,7 +153,19 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const comments = (issue.comments ?? []) as IssueComment[];
   const waits = issue.status === "needs-human" || (issue.status === "proposed" && !issue.heldReason);
   const kind = issue.status === "needs-human" ? "stuck" : "gate";
-  const ask = issue.ask ?? (kind === "stuck" ? comments.at(-1)?.body?.trim() : null) ?? issue.title;
+  // A gate task without an explicit `ask` still needs a question, not just its title repeated.
+  const agentNote = comments.findLast((c) => !isOwner(c.author))?.body?.trim() || null;
+  const ask =
+    issue.ask ??
+    (kind === "stuck"
+      ? (comments.at(-1)?.body?.trim() ?? issue.title)
+      : isGate(issue.gate)
+        ? `Зона «${GATES[issue.gate]}» — нужно твоё одобрение. Делаем?`
+        : issue.source === "mailbox"
+          ? "Входящее письмо — что с ним делать?"
+          : "Взять задачу в работу?");
+  const yes =
+    issue.action === "reply" ? "агент отправит ответ на письмо" : issue.action === "fix" ? "агент исправит код по письму" : undefined;
   const snoozed = issue.scheduledFor && issue.scheduledFor > new Date() ? issue.scheduledFor : null;
   const source = issue.source ? (ROUTINE_LABEL_RU[issue.source] ?? issue.source) : null;
 
@@ -170,7 +182,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   ].sort((a, b) => a.t - b.t);
 
   return (
-    <div className="mx-auto flex max-w-[780px] flex-col gap-7">
+    <div className="mx-auto flex min-w-0 max-w-[780px] flex-col gap-7 [overflow-wrap:anywhere]">
       <Link href={`/projects/${issue.projectId}`} className="flex items-center gap-1.5 text-sm" style={{ color: "var(--accent)" }}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden="true">
           <path d="M15 18l-6-6 6-6" />
@@ -198,7 +210,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         {!waits && <TaskMenu id={issue.id} closed={issue.status === "closed"} />}
       </div>
 
-      {waits && <NeedsYou kind={kind} ask={ask} id={issue.id} number={issue.number} repoUrl={issue.project.repoUrl} />}
+      {waits && <NeedsYou kind={kind} ask={ask} context={kind === "gate" ? agentNote : null} yes={yes} id={issue.id} number={issue.number} repoUrl={issue.project.repoUrl} />}
 
       {issue.body && (
         <section className="flex flex-col gap-3">

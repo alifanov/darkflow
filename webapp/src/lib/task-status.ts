@@ -18,7 +18,7 @@ export const PRIORITY_LABEL_RU: Record<string, string> = { critical: "крити
 export const isPriority = (v: unknown): v is string => typeof v === "string" && v in PRIORITY_LABEL_RU;
 
 // Why a closed task is closed (Task.resolution). Metrics count only "done".
-export const RESOLUTION_LABEL_RU: Record<string, string> = { done: "сделана", rejected: "отклонена", duplicate: "дубль" };
+export const RESOLUTION_LABEL_RU: Record<string, string> = { done: "сделана", rejected: "отменена", duplicate: "дубль" };
 export const isResolution = (v: unknown): v is string => typeof v === "string" && v in RESOLUTION_LABEL_RU;
 
 // One entry of Task.comments (JSON column).
