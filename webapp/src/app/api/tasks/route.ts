@@ -90,9 +90,9 @@ export async function POST(req: NextRequest) {
   }
 
   // Auto-approval policy (docs/auto-approve.md): a routine may create a task straight into
-  // `approved` only within the project's weekly cap. Incidents (priority critical) are never
-  // capped — something is broken right now. Over the cap the task is filed as `proposed` and the
-  // caller is told why. A human typing a task ("manual") is not an auto-approval.
+  // `approved` — no weekly cap. The one exception is autopilot mode «ask everything»
+  // (autoApproveWeekly 0): then it is filed as `proposed`, except incidents (priority critical),
+  // which are never held. A human typing a task ("manual") is not an auto-approval.
   let status = body.needsHuman ? "needs-human" : body.status ?? "proposed";
   let autoApproved = false;
   let downgraded: string | undefined;
@@ -105,20 +105,9 @@ export async function POST(req: NextRequest) {
     downgraded = `source ${source} is never auto-approved — filed as proposed`;
   }
   if (status === "approved" && source !== "manual") {
-    if (priority !== "critical") {
-      const used = await prisma.task.count({
-        where: {
-          projectId: project.id,
-          autoApproved: true,
-          priority: { not: "critical" },
-          createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
-        },
-      });
-      if (used >= project.autoApproveWeekly) {
-        status = "proposed";
-        heldReason = "weekly-cap";
-        downgraded = `weekly auto-approve limit reached (${used}/${project.autoApproveWeekly}) — filed as proposed`;
-      }
+    if (priority !== "critical" && project.autoApproveWeekly === 0) {
+      status = "proposed";
+      downgraded = "autopilot mode «ask everything» — filed as proposed";
     }
     autoApproved = status === "approved";
   }

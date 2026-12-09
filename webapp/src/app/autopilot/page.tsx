@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { AutopilotMode, CapStepper, DoneActions } from "@/components/AutopilotControls";
+import { AutopilotMode, DoneActions } from "@/components/AutopilotControls";
 import { GATES } from "@/lib/gates";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,6 @@ const dayRu = (d: Date) => d.toLocaleDateString("ru-RU", { day: "numeric", month
 // owner. Other projects are one click away in the switcher.
 export default async function AutopilotPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
   const { project: wanted } = await searchParams;
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000);
   const projects = await prisma.project.findMany({
     orderBy: [{ active: "desc" }, { name: "asc" }],
     select: {
@@ -19,8 +18,6 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
       name: true,
       active: true,
       autoApproveWeekly: true,
-      // Same count as the weekly cap in POST /api/tasks.
-      _count: { select: { tasks: { where: { autoApproved: true, priority: { not: "critical" }, createdAt: { gte: weekAgo } } } } },
     },
   });
   const p = projects.find((x) => x.id === wanted) ?? projects.find((x) => x.active) ?? projects[0];
@@ -52,8 +49,6 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
           ))}
         </nav>
       )}
-
-      {mode === "gates" && <CapStepper key={p.id} projectId={p.id} cap={p.autoApproveWeekly} used={p._count.tasks} />}
 
       <section className="flex flex-col gap-1.5">
         <h2 className="mb-1 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>

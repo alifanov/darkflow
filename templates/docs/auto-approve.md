@@ -52,14 +52,14 @@ for a stuck task: `df task needs-human <n> --ask "Paste the GitHub App delivery 
    run's PR is reviewed on its own.
 5. **It contradicts nothing** in `.darkflow.d/constraints.md` and the `## Decisions` table of
    `docs/state/arch.md`.
-6. **The weekly cap is not used up:** Settings → *Auto-approved tasks per week* (start: 5).
-   Incidents (`priority critical`) are not counted.
+6. **The project's autopilot is not in «ask everything» mode** (Autopilot → mode). There is no
+   weekly cap. Incidents (`priority critical`) are approved in any mode but pause.
 
 ## Where it is enforced — not only by the routine's judgement
 
 | Rule | Enforced by |
 |---|---|
-| 6 — weekly cap | `POST /api/tasks`: over the cap the task is filed as `proposed`, `df task create` says so on stderr |
+| 6 — «ask everything» mode | `POST /api/tasks`: in that mode the task is filed as `proposed`, `df task create` says so on stderr |
 | 3 — forbidden zones, by path | The **worker, before merge**: a PR whose changed files match `.darkflow.d/forbidden-paths` is not merged → `needs-human`. One exception, from rule 2: when the only hits are the schema and migration files and the migration SQL only **adds** (a nullable column, a column `NOT NULL DEFAULT …`, a table, an index — no `DROP`, `UPDATE`, `DELETE`, `RENAME`, type change), the PR is reviewed as usual |
 | 3 — forbidden zones, by meaning | `verify-task` answers `touches_forbidden` for the whole diff → not merged → `needs-human` |
 | 2, 4, 5 and the result | `verify-task` against `## Acceptance criteria`, then the hypothesis verdict |
@@ -79,8 +79,8 @@ Auto-approve removes the *triage* step, never the *execution* gates: `fix-issues
 
 | Category | Producing command | Match criteria | Notes |
 |---|---|---|---|
-| Incident | any probe or audit | broken right now: site down, deploy failed, error firing, exploit known | `priority critical`, never capped |
-| Defect | any audit (`check-ux`, `check-design`, `web-vitals`, `observability-check`, `docs-audit`, `architecture-review`, `build-optimization`, …) | the product or the pipeline misbehaves, the fix is reversible and outside the forbidden zones | counted in the weekly cap |
+| Incident | any probe or audit | broken right now: site down, deploy failed, error firing, exploit known | `priority critical`, never held |
+| Defect | any audit (`check-ux`, `check-design`, `web-vitals`, `observability-check`, `docs-audit`, `architecture-review`, `build-optimization`, …) | the product or the pipeline misbehaves, the fix is reversible and outside the forbidden zones | |
 | Security fix | `/darkflow:security-audit` | `source=security-review`, any priority | Static analysis + live app checks |
 | Dependency version update | `/darkflow:security-audit` | `source=vulnerability-report`, Dependabot alerts only | Version upgrades only |
 | Database index addition | `/darkflow:observability-check` | `source=signoz`, additive index only | Query rewrites / N+1 fixes / caching stay proposed |

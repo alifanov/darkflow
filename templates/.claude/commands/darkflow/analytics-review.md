@@ -195,7 +195,7 @@ metrics dump with no conclusion. `$DARKFLOW_HEADLESS` is set when the worker run
 **Status — `approved` or `proposed`.** A task that is a step of a hypothesis you are moving to
 `testing` is filed `--status approved` when it passes all six rules of `docs/auto-approve.md`
 (one revert undoes it, no forbidden zone, checkable in one pass, no constraint broken); the API
-enforces the weekly cap and answers on stderr when it files the task as `proposed` instead.
+files it as `proposed` in «ask everything» mode and answers on stderr when it files the task as `proposed` instead.
 A **defect** (a broken step, an error, a regression — reversible, outside the forbidden zones) is `--status approved` too. `--status proposed` is only for the gates in `docs/auto-approve.md` (money, words on the owner's behalf, data loss, legal, the system's rules, direction).
 
 **Task format (required):**

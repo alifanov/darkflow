@@ -195,7 +195,6 @@ function chipOf(i: TaskRow): string | null {
   if (i.scheduledFor && i.scheduledFor > new Date()) return `отложено до ${dayRu(i.scheduledFor)}`;
   if (i.verifyFails >= 2) return `ревью ×${i.verifyFails}`;
   if (isGate(i.gate)) return GATES[i.gate].toLowerCase();
-  if (i.heldReason === "weekly-cap") return "ждёт лимита";
   if (i.heldReason) return "из письма";
   return null;
 }

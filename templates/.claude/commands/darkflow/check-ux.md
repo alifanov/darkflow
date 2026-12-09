@@ -91,7 +91,7 @@ step 3 unreachable on mobile (390px)", "Add error state to signup form on invali
 - [ ] <verifiable outcome — the flow completes at 390px, the error message appears, …>
 ```
 
-**Status** — by `docs/auto-approve.md` → *How to pick the status*: a defect (the product or pipeline misbehaves, the fix is reversible, outside the forbidden zones) → `--status approved`; an improvement with an uncertain effect → a hypothesis, not a task; a gate (money, words on the owner's behalf, data loss, legal, the system's rules, direction) → `--status proposed`. The API enforces the weekly cap.
+**Status** — by `docs/auto-approve.md` → *How to pick the status*: a defect (the product or pipeline misbehaves, the fix is reversible, outside the forbidden zones) → `--status approved`; an improvement with an uncertain effect → a hypothesis, not a task; a gate (money, words on the owner's behalf, data loss, legal, the system's rules, direction) → `--status proposed`. The API files it as `proposed` when the project is in «ask everything» mode.
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source ux \

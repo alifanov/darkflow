@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.78.0] — 2026-12-09
+
+- **Workflow** — removed the weekly auto-approve cap. `POST /api/tasks` no longer counts the week's auto-approved tasks: a routine's `approved` task stays `approved`. `autoApproveWeekly` now only carries the autopilot mode (0 = «ask everything» → `proposed`, >0 = «gates only»). Email-born tasks are still never auto-approved.
+- **Web UI** — the «Задач в неделю без тебя» stepper is gone from /autopilot; «ждёт недельного лимита» copy removed.
+- **Docs** — `auto-approve.md` rule 6 and the audit commands updated.
+
 ## [4.77.1] — 2026-12-09
 
 - **Web UI** — removed the global «Остановить автопилот» button from the sidebar (`GlobalPauseButton`). The `/api/settings/pause` endpoint and the worker's `globalPaused` check stay.

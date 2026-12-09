@@ -34,8 +34,9 @@ model Project {
   // Revenue typed by the owner, $ / month. When set it REPLACES the worker's Polar figure
   // (either/or, never summed): AnalyticsSnapshot.revenue7d = revenueManualMonthly × 7 / 30.
   revenueManualMonthly Float?
-  // Weekly cap on tasks a routine may create straight into `approved` (docs/auto-approve.md).
-  // Incidents (priority critical) are not counted. Changed only by a human.
+  // Autopilot mode flag (docs/auto-approve.md): 0 = «ask everything» (routine tasks filed as
+  // `proposed`), >0 = «gates only». No longer a weekly cap — the name is historical.
+  // Incidents (priority critical) are approved in either mode. Changed only by a human.
   autoApproveWeekly    Int       @default(5)
   // Observability tool (SigNoz, Sentry…) and its URL — not to be confused with Observation.
   observabilityTool    String?
@@ -99,7 +100,7 @@ model Task {
   // The owner pressed «Не согласен» on a task the loop did without them (Web UI «Автопилот»).
   // retro counts these as cases against the rule that let the task through.
   disputed     Boolean       @default(false)
-  // Why a routine's `approved` task was filed as `proposed` instead: "weekly-cap" (the project's
+  // Why a routine's `approved` task was filed as `proposed` instead: "weekly-cap" (legacy, cap removed in 4.78.0; the project's
   // autoApproveWeekly is used up) or "untrusted-source" (born from an email). Null = not held.
   heldReason   String?
   // Which gate of docs/auto-approve.md makes this a human decision: money | public-words |

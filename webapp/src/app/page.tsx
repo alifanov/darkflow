@@ -97,7 +97,7 @@ export default async function TodayPage() {
       {held.length > 0 && (
         <details>
           <summary className="cursor-pointer text-sm" style={{ color: "var(--muted)" }}>
-            {held.length} готовых задач ждут недельного лимита автоодобрения — можно одобрить руками
+            {held.length} задач из писем ждут твоего одобрения
           </summary>
           <div className="mt-2 flex flex-col gap-2">
             {held.map((t) => <TodayRow key={t.id} item={toItem("gate")(t)} />)}

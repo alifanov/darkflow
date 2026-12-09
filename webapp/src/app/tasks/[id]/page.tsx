@@ -129,7 +129,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             {waits ? "ждёт тебя" : ((issue.resolution && RESOLUTION_LABEL_RU[issue.resolution]) ?? STATUS_LABEL_RU[issue.status] ?? issue.status)}
           </Chip>
           {isGate(issue.gate) && <Chip tone="amber">{GATES[issue.gate]}</Chip>}
-          {issue.heldReason && <Chip tone="grey">{issue.heldReason === "weekly-cap" ? "ждёт недельного лимита" : "из письма"}</Chip>}
+          {issue.heldReason && <Chip tone="grey">из письма</Chip>}
           {issue.verifyFails >= 2 && <Chip tone="red">ревью не прошло ×{issue.verifyFails}</Chip>}
           {snoozed && <Chip tone="red">не раньше {when(snoozed)}</Chip>}
           {issue.disputed && <Chip tone="red">ты не согласен</Chip>}

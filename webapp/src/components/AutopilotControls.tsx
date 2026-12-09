@@ -11,7 +11,7 @@ const MODES: { mode: Mode; label: string; hint: string }[] = [
 ];
 
 // A project's autopilot mode, stored in existing fields: pause = active false,
-// ask everything = autoApproveWeekly 0, gates only = a weekly cap above 0.
+// ask everything = autoApproveWeekly 0, gates only = any value above 0 (no cap any more).
 export function AutopilotMode({ projectId, mode, cap }: { projectId: string; mode: Mode; cap: number }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -49,35 +49,6 @@ export function AutopilotMode({ projectId, mode, cap }: { projectId: string; mod
         );
       })}
     </div>
-  );
-}
-
-// «Задач в неделю без тебя»: − / + on autoApproveWeekly (0 would mean «Спрашивать всё»).
-export function CapStepper({ projectId, cap, used }: { projectId: string; cap: number; used: number }) {
-  const router = useRouter();
-  const [n, setN] = useState(cap);
-  const save = async (next: number) => {
-    setN(next);
-    await fetch(`/api/projects/${projectId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ autoApproveWeekly: next }) });
-    router.refresh();
-  };
-  const btn = "grid h-10 w-10 cursor-pointer place-items-center rounded-lg text-xl disabled:opacity-40";
-  return (
-    <section className="flex flex-wrap items-center gap-5 rounded-2xl px-5 py-4" style={{ background: "var(--surface)" }}>
-      <span className="text-[15px]">Задач в неделю без тебя</span>
-      <div className="flex items-center gap-2">
-        <button type="button" aria-label="Меньше" disabled={n <= 1} onClick={() => save(n - 1)} className={btn} style={{ background: "var(--surface-2)" }}>
-          −
-        </button>
-        <span className="w-10 text-center font-mono text-2xl">{n}</span>
-        <button type="button" aria-label="Больше" disabled={n >= 50} onClick={() => save(n + 1)} className={btn} style={{ background: "var(--surface-2)" }}>
-          +
-        </button>
-      </div>
-      <span className="text-sm" style={{ color: used >= n ? "var(--yellow)" : "var(--muted)" }}>
-        занято {used} из {n}
-      </span>
-    </section>
   );
 }
 
