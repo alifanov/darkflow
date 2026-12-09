@@ -41,7 +41,6 @@ export async function Sidebar() {
           { href: "/hypotheses", label: "Гипотезы" },
           { href: "/week", label: "Неделя" },
           { href: "/retro", label: "Разбор цикла" },
-          { href: "/autopilot", label: "Автопилот" },
           { href: "/activity", label: "Активность" },
         ]}
       />

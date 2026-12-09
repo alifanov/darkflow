@@ -11,6 +11,10 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.82.0] — 2026-12-09
+
+- **Web UI** — removed the /autopilot page and its sidebar link, with `AutopilotControls` and the revert / dispute API routes only it used. Pausing a project stays in project settings.
+
 ## [4.81.0] — 2026-12-09
 
 - **Workflow** — the six gates are back (revert of 4.80.0's gate removal, owner's decision): money, words on the owner's behalf, irreversible data, legal, the system's rules and direction are filed `proposed` with `--gate` and wait for the owner. Everything else stays `approved` with no weekly cap and no «ask everything» mode.
