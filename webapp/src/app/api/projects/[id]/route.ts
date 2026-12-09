@@ -48,7 +48,6 @@ interface SettingsPatchBody {
   maxConcurrent?: number;
   fixedCostsMonthly?: number | null;
   revenueManualMonthly?: number | null;
-  autoApproveWeekly?: number;
   observabilityTool?: string | null;
   observabilityUrl?: string | null;
   routines?: RoutinePatch[];
@@ -89,9 +88,6 @@ export async function PATCH(
         ...(body.minPriority !== undefined && { minPriority: body.minPriority }),
         ...(body.modules !== undefined && { modules: body.modules }),
         ...(body.maxConcurrent !== undefined && { maxConcurrent: body.maxConcurrent }),
-        ...(Number.isInteger(body.autoApproveWeekly) && (body.autoApproveWeekly as number) >= 0 && {
-          autoApproveWeekly: body.autoApproveWeekly,
-        }),
         ...(body.revenueManualMonthly !== undefined && {
           revenueManualMonthly:
             typeof body.revenueManualMonthly === "number" && body.revenueManualMonthly >= 0 ? body.revenueManualMonthly : null,

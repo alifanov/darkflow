@@ -58,7 +58,7 @@ For each pick, `~/.darkflow/df hyp create` it with every required field
 `--method`, `--surface`, `--owner-audit`, `--min-data`, `--rollback`, `--source`, `--stage testing
 --until <expected deploy date>`, and `--obs <keys>` for the observations behind it. Then file its task(s):
 
-- within the six rules of `docs/auto-approve.md` → `--status approved`;
+- within the five rules of `docs/auto-approve.md` → `--status approved`;
 - about price, a paid channel, a publication on the owner's behalf, or anything in a forbidden
   zone → `--status proposed`, and say so.
 

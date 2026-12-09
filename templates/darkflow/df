@@ -317,7 +317,7 @@ case "$sub" in
     if echo "$resp" | jq -e '.skipped' >/dev/null 2>&1; then
       echo "$resp" | jq -r '.reason'
     else
-      # In «ask everything» mode (or from an email) the API files the task as proposed — say so on
+      # A task born from an email: the API files the task as proposed — say so on
       # stderr; stdout stays the bare number callers capture.
       echo "$resp" | jq -r '.downgraded // empty' | sed 's/^/df: /' >&2
       echo "$resp" | jq -r '.number'

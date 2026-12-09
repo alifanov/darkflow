@@ -1,7 +1,7 @@
 # Auto-approve — when a task skips the human
 
 **The default is `approved`.** The loop runs itself; the owner is called only for the gates
-below. A routine files a task **directly as `--status approved`** when **all six rules** hold,
+below. A routine files a task **directly as `--status approved`** when **all five rules** hold,
 and as `proposed` only when one of them fails — that is, when the task falls into a gate:
 
 | Gate (→ `proposed`) | What |
@@ -37,7 +37,7 @@ for a stuck task: `df task needs-human <n> --ask "Paste the GitHub App delivery 
 | an **improvement with an uncertain effect** — a new page, copy, a layout, a feature | a hypothesis (`docs/agent-workflow.md`): its steps are `approved` once it reaches `testing` |
 | in one of the **gates** above | `proposed` |
 
-## The six rules
+## The five rules
 
 1. **It has a reason to exist now:** it is an **incident** (broken right now), a **defect** (the
    product misbehaves — see the table above), a step of a hypothesis in `testing`
@@ -52,14 +52,11 @@ for a stuck task: `df task needs-human <n> --ask "Paste the GitHub App delivery 
    run's PR is reviewed on its own.
 5. **It contradicts nothing** in `.darkflow.d/constraints.md` and the `## Decisions` table of
    `docs/state/arch.md`.
-6. **The project's autopilot is not in «ask everything» mode** (Autopilot → mode). There is no
-   weekly cap. Incidents (`priority critical`) are approved in any mode but pause.
 
 ## Where it is enforced — not only by the routine's judgement
 
 | Rule | Enforced by |
 |---|---|
-| 6 — «ask everything» mode | `POST /api/tasks`: in that mode the task is filed as `proposed`, `df task create` says so on stderr |
 | 3 — forbidden zones, by path | The **worker, before merge**: a PR whose changed files match `.darkflow.d/forbidden-paths` is not merged → `needs-human`. One exception, from rule 2: when the only hits are the schema and migration files and the migration SQL only **adds** (a nullable column, a column `NOT NULL DEFAULT …`, a table, an index — no `DROP`, `UPDATE`, `DELETE`, `RENAME`, type change), the PR is reviewed as usual |
 | 3 — forbidden zones, by meaning | `verify-task` answers `touches_forbidden` for the whole diff → not merged → `needs-human` |
 | 2, 4, 5 and the result | `verify-task` against `## Acceptance criteria`, then the hypothesis verdict |

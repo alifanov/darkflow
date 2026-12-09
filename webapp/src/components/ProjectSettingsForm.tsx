@@ -44,7 +44,6 @@ interface Props {
     maxConcurrent: number;
     fixedCostsMonthly: number | null;
     revenueManualMonthly: number | null;
-    autoApproveWeekly: number;
     observabilityTool: string | null;
     observabilityUrl: string | null;
     settingsUpdatedAt: Date | null;

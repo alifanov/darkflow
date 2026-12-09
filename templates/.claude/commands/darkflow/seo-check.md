@@ -379,9 +379,9 @@ around something measurable.
 
 Create with:
 **Status — `approved` or `proposed`.** A task that is a step of a hypothesis you are moving to
-`testing` is filed `--status approved` when it passes all six rules of `docs/auto-approve.md`
+`testing` is filed `--status approved` when it passes all five rules of `docs/auto-approve.md`
 (one revert undoes it, no forbidden zone, checkable in one pass, no constraint broken); the API
-files it as `proposed` in «ask everything» mode and answers on stderr when it files the task as `proposed` instead.
+answers on stderr when it files the task as `proposed` instead (an email-born task is never auto-approved).
 A **defect** (a broken step, an error, a regression — reversible, outside the forbidden zones) is `--status approved` too. `--status proposed` is only for the gates in `docs/auto-approve.md` (money, words on the owner's behalf, data loss, legal, the system's rules, direction).
 
 ```bash

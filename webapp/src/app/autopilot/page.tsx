@@ -17,7 +17,6 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
       id: true,
       name: true,
       active: true,
-      autoApproveWeekly: true,
     },
   });
   const p = projects.find((x) => x.id === wanted) ?? projects.find((x) => x.active) ?? projects[0];
@@ -29,7 +28,7 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
     take: 20,
     select: { id: true, number: true, title: true, disputed: true, closedAt: true },
   });
-  const mode = !p.active ? "pause" : p.autoApproveWeekly === 0 ? "ask" : "gates";
+  const mode = p.active ? "on" : "pause";
   const others = projects.filter((x) => x.active && x.id !== p.id);
 
   return (
@@ -38,7 +37,7 @@ export default async function AutopilotPage({ searchParams }: { searchParams: Pr
         <h1 className="text-[32px] font-bold tracking-tight">
           Автопилот <span style={{ color: "var(--muted)", fontWeight: 400 }}>· {p.name}</span>
         </h1>
-        <AutopilotMode projectId={p.id} mode={mode} cap={p.autoApproveWeekly} />
+        <AutopilotMode projectId={p.id} mode={mode} />
       </div>
       {others.length > 0 && (
         <nav aria-label="Проект" className="-mt-4 flex flex-wrap gap-x-3 gap-y-1 text-sm">

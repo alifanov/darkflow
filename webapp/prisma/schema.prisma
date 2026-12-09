@@ -34,9 +34,7 @@ model Project {
   // Revenue typed by the owner, $ / month. When set it REPLACES the worker's Polar figure
   // (either/or, never summed): AnalyticsSnapshot.revenue7d = revenueManualMonthly × 7 / 30.
   revenueManualMonthly Float?
-  // Autopilot mode flag (docs/auto-approve.md): 0 = «ask everything» (routine tasks filed as
-  // `proposed`), >0 = «gates only». No longer a weekly cap — the name is historical.
-  // Incidents (priority critical) are approved in either mode. Changed only by a human.
+  // Unused since 4.79.0 (weekly cap and «ask everything» mode removed). Kept until a DROP is approved.
   autoApproveWeekly    Int       @default(5)
   // Observability tool (SigNoz, Sentry…) and its URL — not to be confused with Observation.
   observabilityTool    String?

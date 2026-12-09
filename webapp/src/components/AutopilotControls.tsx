@@ -3,23 +3,20 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Mode = "ask" | "gates" | "pause";
+type Mode = "on" | "pause";
 const MODES: { mode: Mode; label: string; hint: string }[] = [
-  { mode: "ask", label: "Спрашивать всё", hint: "Каждое улучшение ждёт твоего «Да»; инциденты по-прежнему чинит сразу" },
-  { mode: "gates", label: "Только гейты", hint: "Сам делает всё, кроме 6 гейтов: деньги, слова от твоего имени, данные, юридическое, правила, направление" },
+  { mode: "on", label: "Работает", hint: "Сам делает всё, кроме 6 гейтов: деньги, слова от твоего имени, данные, юридическое, правила, направление" },
   { mode: "pause", label: "Пауза", hint: "Ни одна рутина проекта не запускается; ничего не удаляется" },
 ];
 
-// A project's autopilot mode, stored in existing fields: pause = active false,
-// ask everything = autoApproveWeekly 0, gates only = any value above 0 (no cap any more).
-export function AutopilotMode({ projectId, mode, cap }: { projectId: string; mode: Mode; cap: number }) {
+// A project's autopilot mode: Project.active (pause = false).
+export function AutopilotMode({ projectId, mode }: { projectId: string; mode: Mode }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const set = async (m: Mode) => {
     if (m === mode) return;
     setBusy(true);
-    const body =
-      m === "pause" ? { active: false } : m === "ask" ? { active: true, autoApproveWeekly: 0 } : { active: true, autoApproveWeekly: cap > 0 ? cap : 5 };
+    const body = { active: m === "on" };
     await fetch(`/api/projects/${projectId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     setBusy(false);
     router.refresh();

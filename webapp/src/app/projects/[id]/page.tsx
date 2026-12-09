@@ -157,7 +157,6 @@ export default async function ProjectPage({
             maxConcurrent: project.maxConcurrent,
             fixedCostsMonthly: project.fixedCostsMonthly ?? null,
             revenueManualMonthly: project.revenueManualMonthly ?? null,
-            autoApproveWeekly: project.autoApproveWeekly,
             observabilityTool: project.observabilityTool ?? null,
             observabilityUrl: project.observabilityUrl ?? null,
             settingsUpdatedAt: project.settingsUpdatedAt ?? null,

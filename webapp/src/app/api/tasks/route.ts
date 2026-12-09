@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
 
   const project = await prisma.project.findUnique({
     where: { repoUrl: body.repoUrl },
-    select: { id: true, minPriority: true, autoApproveWeekly: true },
+    select: { id: true, minPriority: true },
   });
   if (!project) {
     return NextResponse.json({ error: "project not found for repoUrl" }, { status: 404 });
@@ -90,9 +90,8 @@ export async function POST(req: NextRequest) {
   }
 
   // Auto-approval policy (docs/auto-approve.md): a routine may create a task straight into
-  // `approved` — no weekly cap. The one exception is autopilot mode «ask everything»
-  // (autoApproveWeekly 0): then it is filed as `proposed`, except incidents (priority critical),
-  // which are never held. A human typing a task ("manual") is not an auto-approval.
+  // `approved` — no cap, no per-project mode. A human typing a task ("manual") is not an
+  // auto-approval.
   let status = body.needsHuman ? "needs-human" : body.status ?? "proposed";
   let autoApproved = false;
   let downgraded: string | undefined;
@@ -104,13 +103,7 @@ export async function POST(req: NextRequest) {
     heldReason = "untrusted-source";
     downgraded = `source ${source} is never auto-approved — filed as proposed`;
   }
-  if (status === "approved" && source !== "manual") {
-    if (priority !== "critical" && project.autoApproveWeekly === 0) {
-      status = "proposed";
-      downgraded = "autopilot mode «ask everything» — filed as proposed";
-    }
-    autoApproved = status === "approved";
-  }
+  autoApproved = status === "approved" && source !== "manual";
 
   const task = await createWithNextNumber(project.id, {
     title: body.title,
