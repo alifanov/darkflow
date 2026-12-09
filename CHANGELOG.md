@@ -18,6 +18,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.86.1] — 2026-12-09
+
+### Fixed
+- Worker no longer launches an agent when its API host (`api.anthropic.com`, or `api.openai.com` for codex) is unreachable: it logs `DEFER … unreachable` and retries next tick. During the Dec 4–6 outage ~540 runs (426 of them uptime-check, escalating on a failed curl) each burned ~3 min retrying the API and exited with ENOTFOUND.
+
 ## [4.86.0] — 2026-12-09
 
 ### Added

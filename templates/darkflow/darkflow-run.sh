@@ -1384,6 +1384,16 @@ run_routine() {
     log "ESCALATE ${name} — ${_MAILBOX_ESCALATE_REASON}; launching agent"
   fi
 
+  # No network → the agent would spend ~3 min retrying its API and exit with ENOTFOUND
+  # (Dec 4–6: ~540 such failed runs, 426 of them uptime-check escalating on a dead curl).
+  # Any HTTP answer counts as reachable; only a DNS/connection failure defers. No
+  # write_state, so the routine runs on the first tick the network is back.
+  local _api_host="api.anthropic.com"; [[ "$engine" == "codex" ]] && _api_host="api.openai.com"
+  if ! curl -s -o /dev/null --max-time 5 "https://${_api_host}" 2>/dev/null; then
+    log "DEFER  ${name} — ${_api_host} unreachable (no network?), will retry next cycle"
+    return 0
+  fi
+
   if ! semaphore_acquire; then
     local _max_slots; _max_slots=$(darkflow_val "max_concurrent" "3")
     log "DEFER  ${name} — all ${_max_slots} global slots busy, will retry next cycle"
