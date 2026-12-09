@@ -1,14 +1,7 @@
 # Changelog
 
 All notable changes to Dark Flow are listed here.
-Format: `## [4.87.0] — 2026-12-09
-
-### Web UI
-- Removed the «Сегодня» page: the home page `/` is now «Обзор» — the former «Активность» (tiles, routine donut, durations, feed).
-- The «Ждёт тебя» block (decisions, stuck agents, held mail tasks, paused projects) is always shown at the top of «Обзор», with an empty-state line when nothing waits.
-- `/activity` and `/analytics` redirect to `/`; «Активность» removed from the sidebar.
-
-## [version] — YYYY-MM-DD` followed by categorised changes.
+Format: `## [version] — YYYY-MM-DD` followed by categorised changes.
 
 Categories:
 - **New routine** — new routine added to the catalog (`webapp/src/lib/routines.ts`)
@@ -18,10 +11,17 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
-## [4.86.1] — 2026-12-09
+## [4.87.1] — 2026-12-09
 
 ### Fixed
 - Worker no longer launches an agent when its API host (`api.anthropic.com`, or `api.openai.com` for codex) is unreachable: it logs `DEFER … unreachable` and retries next tick. During the Dec 4–6 outage ~540 runs (426 of them uptime-check, escalating on a failed curl) each burned ~3 min retrying the API and exited with ENOTFOUND.
+
+## [4.87.0] — 2026-12-09
+
+### Web UI
+- Removed the «Сегодня» page: the home page `/` is now «Обзор» — the former «Активность» (tiles, routine donut, durations, feed).
+- The «Ждёт тебя» block (decisions, stuck agents, held mail tasks, paused projects) is always shown at the top of «Обзор», with an empty-state line when nothing waits.
+- `/activity` and `/analytics` redirect to `/`; «Активность» removed from the sidebar.
 
 ## [4.86.0] — 2026-12-09
 
