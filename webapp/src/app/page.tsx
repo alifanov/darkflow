@@ -1,119 +1,321 @@
+import { summaryRu } from "@/lib/routines";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { GATES, isGate } from "@/lib/gates";
-import { TodayRow, type TodayItem } from "@/components/TodayRow";
+import { NeedsYou } from "@/components/NeedsYou";
 
 export const dynamic = "force-dynamic";
 
-const GATE_ICON: Record<string, string> = {
-  money: "M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
-  "public-words": "M4 5h16v11H8l-4 4z",
-  data: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
-  legal: "M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z",
-  "system-rules": "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
-  direction: "M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z",
-  none: "M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V15M12 18h.01",
+const PERIODS = { "24h": { days: 1, label: "24 ч" }, "7d": { days: 7, label: "7 дн" }, "30d": { days: 30, label: "30 дн" } } as const;
+type Period = keyof typeof PERIODS;
+const FILTERS = { all: "Все", errors: "Ошибки", shipped: "Выкачено" } as const;
+type Filter = keyof typeof FILTERS;
+
+// Distinct in lightness as well as hue, so neighbouring slices stay apart for everyone.
+const SLICE_COLORS = ["#6fd0dc", "#e8b75a", "#6fd39a", "#a99cf0", "#f0938a"];
+const OTHER_COLOR = "#68717e";
+
+// Same rule the worker's logs use everywhere: a failed run carries `exit:` in its summary.
+const isError = (summary: string) => summary.includes("exit:");
+
+type FeedItem = { at: Date; kind: "ship" | "error" | "run"; routine: string; text: string; project: string; sec?: number | null; output?: string };
+
+const fmtDur = (sec: number) => (sec < 60 ? `${sec}с` : sec < 3600 ? `${Math.round(sec / 60)}м` : `${(sec / 3600).toFixed(1)}ч`);
+
+const ICON = { ship: "M12 19V5M5 12l7-7 7 7", error: "M6 6l12 12M18 6L6 18", run: "M5 12l5 5 9-10" };
+const ICON_STYLE = {
+  ship: { background: "#264034", color: "#9be3b9" },
+  error: { background: "#572c27", color: "#f6a49b" },
+  run: { background: "var(--surface-2)", color: "var(--muted)" },
 };
-const STUCK_ICON = "M15 7a4 4 0 1 1-3.9 5H3v4h3v-2h2v2h3.1A4 4 0 0 1 15 7z";
-const REVIEW_ICON = "M18 6L6 18M6 6l12 12";
 
-// The question the owner sees: the routine's one-liner when it set one, else the task title.
-// The agent's last comment is long and often English — it lives on the task page.
-function questionOf(t: { ask: string | null; title: string; verifyFails: number }): string {
-  const q = t.ask ?? t.title;
-  return q.length > 110 ? `${q.slice(0, 107)}…` : q;
-}
+const fmtTime = (d: Date) =>
+  // The webapp runs on the owner's machine, so the server's local time is the owner's.
+  d.toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export default async function TodayPage() {
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000);
-  const active = { project: { active: true } };
-  const select = { id: true, number: true, title: true, ask: true, gate: true, verifyFails: true, project: { select: { name: true, repoUrl: true } } };
+export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ period?: string; f?: string; r?: string }> }) {
+  const sp = await searchParams;
+  const period: Period = sp.period && sp.period in PERIODS ? (sp.period as Period) : "7d";
+  const filter: Filter = sp.f && sp.f in FILTERS ? (sp.f as Filter) : "all";
+  const routineFilter = sp.r ?? "";
+  const since = new Date(Date.now() - PERIODS[period].days * 86_400_000);
 
-  const [gates, stuck, held, shipped, pausedWaiting] = await Promise.all([
-    prisma.task.findMany({ where: { ...active, status: "proposed", heldReason: null }, select, orderBy: { number: "desc" } }),
-    prisma.task.findMany({ where: { ...active, status: "needs-human" }, select, orderBy: { number: "desc" } }),
-    prisma.task.findMany({ where: { ...active, status: "proposed", heldReason: { not: null } }, select, orderBy: { number: "desc" } }),
-    prisma.task.count({ where: { ...active, resolution: "done", closedAt: { gte: weekAgo } } }),
-    prisma.task.findMany({ where: { project: { active: false }, status: { in: ["proposed", "needs-human"] } }, select: { ...select, status: true }, orderBy: { number: "desc" } }),
+  const [runs, closed, waiting, projects] = await Promise.all([
+    // Agent work only: a run that cost something, or one that failed. Idle probes are noise here.
+    prisma.routineLog.findMany({
+      where: { timestamp: { gte: since }, OR: [{ costUsd: { gt: 0 } }, { summary: { contains: "exit:" } }] },
+      select: { id: true, projectId: true, routine: true, summary: true, costUsd: true, durationSec: true, timestamp: true },
+      orderBy: { timestamp: "desc" },
+    }),
+    prisma.task.findMany({
+      where: { resolution: "done", closedAt: { gte: since } },
+      select: { number: true, title: true, closedAt: true, projectId: true },
+      orderBy: { closedAt: "desc" },
+    }),
+    prisma.task.count({ where: { project: { active: true }, status: { in: ["proposed", "needs-human"] } } }),
+    prisma.project.findMany({ select: { id: true, name: true } }),
   ]);
+  const name = new Map(projects.map((p) => [p.id, p.name]));
 
-  const toItem = (kind: TodayItem["kind"]) => (t: (typeof gates)[number]): TodayItem => ({
-    id: t.id,
-    number: t.number,
-    repoUrl: t.project.repoUrl,
-    project: t.project.name,
-    kind,
-    question: questionOf(t),
-    label: kind === "gate" ? (isGate(t.gate) ? GATES[t.gate] : "Решение") : t.verifyFails >= 2 ? "Ревью не прошло" : "Агенту нужно от тебя",
-    // A failed review needs reading the PR, not typing; everything else stuck needs an answer.
-    action: kind === "gate" ? "yesno" : t.verifyFails >= 2 ? "open" : "paste",
-    icon: kind === "gate" ? (GATE_ICON[t.gate ?? "none"] ?? GATE_ICON.none) : t.verifyFails >= 2 ? REVIEW_ICON : STUCK_ICON,
-  });
+  // Output only for the failed runs the feed can show — the full set would drag every agent transcript in.
+  const errorOutput = new Map(
+    (
+      await prisma.routineLog.findMany({
+        where: { timestamp: { gte: since }, summary: { contains: "exit:" }, ...(routineFilter && { routine: routineFilter }) },
+        select: { id: true, output: true },
+        orderBy: { timestamp: "desc" },
+        take: 40,
+      })
+    ).map((l) => [l.id, (l.output ?? "").trim().slice(-2000)]),
+  );
 
+  // Duration per routine: only runs the worker timed (4.86+).
+  const durByRoutine = new Map<string, number[]>();
+  for (const r of runs) if (r.durationSec != null) durByRoutine.set(r.routine, [...(durByRoutine.get(r.routine) ?? []), r.durationSec]);
+  const durations = [...durByRoutine.entries()]
+    .map(([routine, d]) => ({ routine, n: d.length, avg: Math.round(d.reduce((a, b) => a + b, 0) / d.length), max: Math.max(...d), sum: d.reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.avg - a.avg);
+  const maxAvg = Math.max(1, ...durations.map((d) => d.avg));
+
+  const errors = runs.filter((r) => isError(r.summary));
+  const work = runs.length - errors.length;
+  const spend = runs.reduce((s, r) => s + (r.costUsd ?? 0), 0);
+
+  // Donut: share of agent runs per routine — top 5 by count, the rest folded into one slice.
+  const byRoutine = new Map<string, number>();
+  for (const r of runs) byRoutine.set(r.routine, (byRoutine.get(r.routine) ?? 0) + 1);
+  const sorted = [...byRoutine.entries()].sort((a, b) => b[1] - a[1]);
+  const top = sorted.slice(0, 5).map(([label, n], i) => ({ label, n, color: SLICE_COLORS[i] }));
+  const rest = sorted.slice(5);
+  const slices = rest.length
+    ? [...top, { label: `остальные ${rest.length} рутин`, n: rest.reduce((s, [, n]) => s + n, 0), color: OTHER_COLOR }]
+    : top;
+  const total = runs.length;
+  let acc = 0;
+  const gradient = slices
+    .map((s) => {
+      const from = acc;
+      acc += (s.n / total) * 360;
+      return `${s.color} ${from.toFixed(1)}deg ${acc.toFixed(1)}deg`;
+    })
+    .join(", ");
+
+  const feed: FeedItem[] = [
+    ...runs.map((r) => ({
+      at: r.timestamp,
+      kind: (isError(r.summary) ? "error" : "run") as FeedItem["kind"],
+      routine: r.routine,
+      text: summaryRu(r.summary),
+      project: name.get(r.projectId) ?? "—",
+      sec: r.durationSec,
+      output: errorOutput.get(r.id),
+    })),
+    ...closed.map((t) => ({
+      at: t.closedAt!,
+      kind: "ship" as const,
+      routine: "",
+      text: `Выкачено #${t.number} — ${t.title}`,
+      project: name.get(t.projectId) ?? "—",
+    })),
+  ]
+    .filter((e) => !routineFilter || e.routine === routineFilter)
+    .filter((e) => filter === "all" || (filter === "errors" ? e.kind === "error" : e.kind === "ship"))
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+    .slice(0, 40);
+
+  const href = (p: Partial<{ period: Period; f: Filter; r: string }>) =>
+    `/?period=${p.period ?? period}&f=${p.f ?? filter}${(p.r ?? routineFilter) ? `&r=${encodeURIComponent(p.r ?? routineFilter)}` : ""}`;
   const tiles = [
-    { n: gates.length, label: "решить", color: "var(--yellow)", bg: "#3a3322" },
-    { n: stuck.length, label: "помочь агенту", color: "var(--yellow)", bg: "var(--surface)" },
-    { n: shipped, label: "сделано само за неделю", color: "var(--green)", bg: "#264034" },
+    { n: work, label: "работ агентов", color: "var(--text)", to: `${href({ f: "all", r: "" })}#feed` },
+    { n: errors.length, label: "ошибок", color: errors.length ? "var(--red)" : "var(--green)", to: `${href({ f: "errors", r: "" })}#feed` },
+    { n: closed.length, label: "задач выкачено", color: "var(--green)", to: `${href({ f: "shipped", r: "" })}#feed` },
+    { n: waiting, label: "остановились, ждут тебя", color: "var(--yellow)", to: "#needs" },
   ];
+  const pill = (on: boolean) => ({
+    background: on ? "var(--text)" : "transparent",
+    color: on ? "var(--bg)" : "var(--muted)",
+    border: `1px solid ${on ? "var(--text)" : "var(--border)"}`,
+  });
 
   return (
     <div className="flex max-w-5xl flex-col gap-8">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <NeedsYou />
+
+      <div className="flex flex-wrap items-center gap-4">
+        <h1 className="text-[32px] font-bold tracking-tight">Обзор</h1>
+        <nav aria-label="Период" className="ml-auto flex gap-1 rounded-xl p-1" style={{ background: "var(--surface)" }}>
+          {(Object.keys(PERIODS) as Period[]).map((p) => (
+            <Link
+              key={p}
+              href={href({ period: p })}
+              aria-current={p === period ? "page" : undefined}
+              className="rounded-lg px-3 py-1.5 text-sm"
+              style={{ background: p === period ? "var(--surface-2)" : undefined, color: p === period ? "var(--text)" : "var(--muted)" }}
+            >
+              {PERIODS[p].label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tiles.map((t) => (
-          <div key={t.label} className="flex flex-col gap-2.5 rounded-2xl p-5" style={{ background: t.bg }}>
-            <span className="font-mono text-[44px] font-medium leading-none" style={{ color: t.color }}>
+          <Link key={t.label} href={t.to} className="flex flex-col gap-1.5 rounded-2xl p-4 hover:opacity-80" style={{ background: "var(--surface)" }}>
+            <span className="font-mono text-3xl font-medium leading-none" style={{ color: t.color }}>
               {t.n}
             </span>
-            <span className="text-[15px]" style={{ color: "var(--text)" }}>
-              {t.label}
-            </span>
-          </div>
+            <span className="text-sm">{t.label}</span>
+          </Link>
         ))}
       </div>
 
-      {gates.length + stuck.length === 0 && (
-        <p className="text-lg" style={{ color: "var(--muted)" }}>
-          Вопросов нет — автопилот справляется сам.
-        </p>
-      )}
-
-      {[
-        { title: "Решить", items: gates.map(toItem("gate")) },
-        { title: "Помочь агенту", items: stuck.map(toItem("stuck")) },
-      ]
-        .filter((g) => g.items.length > 0)
-        .map((g) => (
-          <section key={g.title} className="flex flex-col gap-2">
-            <h2 className="mb-1 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "#f2cf8a" }}>
-              <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--yellow)" }} />
-              {g.title}
+      {total > 0 && (
+        <section className="flex flex-wrap items-center gap-8 rounded-2xl p-6" style={{ background: "var(--surface)" }}>
+          <div
+            role="img"
+            aria-label={`Работы агентов по рутинам: ${slices.map((s) => `${s.label} ${s.n}`).join(", ")}`}
+            className="grid h-48 w-48 shrink-0 place-items-center rounded-full"
+            style={{ background: `conic-gradient(${gradient})` }}
+          >
+            <div className="flex h-[120px] w-[120px] flex-col items-center justify-center rounded-full" style={{ background: "var(--surface)" }}>
+              <span className="font-mono text-3xl font-medium">{total}</span>
+              <span className="text-sm" style={{ color: "var(--muted)" }}>
+                запусков
+              </span>
+            </div>
+          </div>
+          <div className="flex min-w-[260px] flex-1 flex-col gap-2.5">
+            <h2 className="mb-1 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>
+              <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--accent)" }} />
+              На что ушла работа
             </h2>
-            {g.items.map((it) => (
-              <TodayRow key={it.id} item={it} />
+            {slices.map((s) => (
+              <div key={s.label} className="grid grid-cols-[14px_1fr_40px_44px] items-center gap-2.5 text-sm">
+                <span className="h-3 w-3 rounded-sm" style={{ background: s.color }} />
+                <span className="font-mono">{s.label}</span>
+                <span className="text-right font-mono">{s.n}</span>
+                <span className="text-right" style={{ color: "var(--muted)" }}>
+                  {Math.round((s.n / total) * 100)}%
+                </span>
+              </div>
             ))}
-          </section>
-        ))}
+          </div>
+        </section>
+      )}
 
-      {held.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-sm" style={{ color: "var(--muted)" }}>
-            {held.length} задач из писем ждут твоего одобрения
-          </summary>
-          <div className="mt-2 flex flex-col gap-2">
-            {held.map((t) => <TodayRow key={t.id} item={toItem("gate")(t)} />)}
+      {durations.length > 0 && (
+        <section className="flex flex-col gap-2.5 rounded-2xl p-6" style={{ background: "var(--surface)" }}>
+          <h2 className="mb-1 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>
+            <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--accent)" }} />
+            Сколько идут рутины
+          </h2>
+          <div className="grid grid-cols-[1fr_minmax(80px,2fr)_56px_56px_56px_40px] gap-2.5 text-[13px]" style={{ color: "var(--muted)" }}>
+            <span>рутина</span>
+            <span>среднее</span>
+            <span className="text-right">сред.</span>
+            <span className="text-right">макс.</span>
+            <span className="text-right">всего</span>
+            <span className="text-right">раз</span>
           </div>
-        </details>
+          {durations.map((d) => (
+            <Link
+              key={d.routine}
+              href={`${href({ r: d.routine === routineFilter ? "" : d.routine })}#feed`}
+              className="grid grid-cols-[1fr_minmax(80px,2fr)_56px_56px_56px_40px] items-center gap-2.5 text-sm hover:opacity-80"
+              aria-current={d.routine === routineFilter ? "true" : undefined}
+            >
+              <span className="truncate font-mono" style={{ color: d.routine === routineFilter ? "var(--accent)" : undefined }}>
+                {d.routine}
+              </span>
+              <span className="h-2 rounded-full" style={{ background: "var(--accent)", width: `${(d.avg / maxAvg) * 100}%` }} />
+              <span className="text-right font-mono">{fmtDur(d.avg)}</span>
+              <span className="text-right font-mono" style={{ color: "var(--muted)" }}>
+                {fmtDur(d.max)}
+              </span>
+              <span className="text-right font-mono" style={{ color: "var(--muted)" }}>
+                {fmtDur(d.sum)}
+              </span>
+              <span className="text-right font-mono" style={{ color: "var(--muted)" }}>
+                {d.n}
+              </span>
+            </Link>
+          ))}
+        </section>
       )}
-      {pausedWaiting.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-sm" style={{ color: "var(--muted)" }}>
-            {pausedWaiting.length} задач в проектах на паузе — не запустятся, пока проект выключен
-          </summary>
-          <div className="mt-2 flex flex-col gap-2">
-            {pausedWaiting.map((t) => <TodayRow key={t.id} item={toItem(t.status === "needs-human" ? "stuck" : "gate")(t)} />)}
-          </div>
-        </details>
-      )}
+
+      <section id="feed" className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>
+            <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--accent)" }} />
+            Последние работы
+          </h2>
+          {routineFilter && (
+            <Link href={`${href({ r: "" })}#feed`} className="rounded-full px-3 py-1 font-mono text-[13px]" style={pill(true)}>
+              {routineFilter} ✕
+            </Link>
+          )}
+          <nav aria-label="Фильтр" className="ml-auto flex gap-1.5">
+            {(Object.keys(FILTERS) as Filter[]).map((f) => (
+              <Link key={f} href={href({ f })} className="rounded-full px-3 py-1 text-[13px]" style={pill(f === filter)}>
+                {FILTERS[f]}
+                {f === "errors" ? ` ${errors.length}` : ""}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        {feed.length === 0 && (
+          <p className="py-4 text-sm" style={{ color: "var(--muted)" }}>
+            За этот период ничего.
+          </p>
+        )}
+        {feed.map((e, i) => {
+          const row = (
+            <>
+            <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full" style={ICON_STYLE[e.kind]} aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round">
+                <path d={ICON[e.kind]} />
+              </svg>
+            </span>
+            <span className="w-28 shrink-0 font-mono text-[13px]" style={{ color: "var(--muted)" }}>
+              {fmtTime(e.at)}
+            </span>
+            <span className="hidden w-44 shrink-0 truncate font-mono text-[13px] md:inline">{e.routine}</span>
+            <span className="min-w-0 flex-1 truncate text-sm">{e.text}</span>
+            {e.sec != null && (
+              <span className="w-12 shrink-0 text-right font-mono text-[13px]" style={{ color: "var(--muted)" }}>
+                {fmtDur(e.sec)}
+              </span>
+            )}
+            <span className="shrink-0 text-[13px]" style={{ color: "var(--muted)" }}>
+              {e.project}
+            </span>
+            </>
+          );
+          const cls = "flex items-center gap-3.5 rounded-lg px-4 py-2.5";
+          // A failed run opens to the tail of its output — the error itself, without leaving the page.
+          return e.output ? (
+            <details key={i} className="rounded-lg" style={{ background: "var(--surface)" }}>
+              <summary className={`${cls} cursor-pointer list-none`}>{row}</summary>
+              <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words px-4 pb-3 font-mono text-xs" style={{ color: "var(--muted)" }}>
+                {e.output}
+              </pre>
+            </details>
+          ) : (
+            <div key={i} className={cls} style={{ background: "var(--surface)" }}>
+              {row}
+            </div>
+          );
+        })}
+        <p className="pt-2 text-sm" style={{ color: "var(--muted)" }}>
+          Агенты за период:{" "}
+          <Link href="/usage" style={{ color: "var(--accent)" }}>
+            ${spend.toFixed(2)}
+          </Link>{" "}
+          по подписке, в прибыль не входит ·{" "}
+          <Link href="/logs?idle=1" style={{ color: "var(--accent)" }}>
+            все запуски
+          </Link>
+        </p>
+      </section>
     </div>
   );
 }

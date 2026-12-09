@@ -34,13 +34,12 @@ export async function Sidebar() {
 
       <SidebarNav
         items={[
-          { href: "/", label: "Сегодня", count: waiting, amber: true },
+          { href: "/", label: "Обзор", count: waiting, amber: true },
           { href: "/projects", label: "Проекты" },
           { href: "/tasks", label: "Задачи" },
           { href: "/observations", label: "Наблюдения" },
           { href: "/hypotheses", label: "Гипотезы" },
           { href: "/retro", label: "Разбор цикла" },
-          { href: "/activity", label: "Активность" },
         ]}
       />
 

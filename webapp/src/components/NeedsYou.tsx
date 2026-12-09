@@ -1,0 +1,99 @@
+import { prisma } from "@/lib/prisma";
+import { GATES, isGate } from "@/lib/gates";
+import { TodayRow, type TodayItem } from "@/components/TodayRow";
+
+
+const GATE_ICON: Record<string, string> = {
+  money: "M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
+  "public-words": "M4 5h16v11H8l-4 4z",
+  data: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  legal: "M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z",
+  "system-rules": "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
+  direction: "M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z",
+  none: "M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V15M12 18h.01",
+};
+const STUCK_ICON = "M15 7a4 4 0 1 1-3.9 5H3v4h3v-2h2v2h3.1A4 4 0 0 1 15 7z";
+const REVIEW_ICON = "M18 6L6 18M6 6l12 12";
+
+// The question the owner sees: the routine's one-liner when it set one, else the task title.
+// The agent's last comment is long and often English — it lives on the task page.
+function questionOf(t: { ask: string | null; title: string; verifyFails: number }): string {
+  const q = t.ask ?? t.title;
+  return q.length > 110 ? `${q.slice(0, 107)}…` : q;
+}
+
+// What waits on the owner — always shown at the top of the overview, even when empty.
+export async function NeedsYou() {
+  const active = { project: { active: true } };
+  const select = { id: true, number: true, title: true, ask: true, gate: true, verifyFails: true, project: { select: { name: true, repoUrl: true } } };
+
+  const [gates, stuck, held, pausedWaiting] = await Promise.all([
+    prisma.task.findMany({ where: { ...active, status: "proposed", heldReason: null }, select, orderBy: { number: "desc" } }),
+    prisma.task.findMany({ where: { ...active, status: "needs-human" }, select, orderBy: { number: "desc" } }),
+    prisma.task.findMany({ where: { ...active, status: "proposed", heldReason: { not: null } }, select, orderBy: { number: "desc" } }),
+    prisma.task.findMany({ where: { project: { active: false }, status: { in: ["proposed", "needs-human"] } }, select: { ...select, status: true }, orderBy: { number: "desc" } }),
+  ]);
+
+  const toItem = (kind: TodayItem["kind"]) => (t: (typeof gates)[number]): TodayItem => ({
+    id: t.id,
+    number: t.number,
+    repoUrl: t.project.repoUrl,
+    project: t.project.name,
+    kind,
+    question: questionOf(t),
+    label: kind === "gate" ? (isGate(t.gate) ? GATES[t.gate] : "Решение") : t.verifyFails >= 2 ? "Ревью не прошло" : "Агенту нужно от тебя",
+    // A failed review needs reading the PR, not typing; everything else stuck needs an answer.
+    action: kind === "gate" ? "yesno" : t.verifyFails >= 2 ? "open" : "paste",
+    icon: kind === "gate" ? (GATE_ICON[t.gate ?? "none"] ?? GATE_ICON.none) : t.verifyFails >= 2 ? REVIEW_ICON : STUCK_ICON,
+  });
+
+
+  return (
+    <div id="needs" className="flex flex-col gap-6">
+
+      {gates.length + stuck.length === 0 && (
+        <p className="rounded-2xl p-5 text-[15px]" style={{ background: "var(--surface)", color: "var(--muted)" }}>
+          Ждёт тебя: ничего — автопилот справляется сам.
+        </p>
+      )}
+
+      {[
+        { title: "Решить", items: gates.map(toItem("gate")) },
+        { title: "Помочь агенту", items: stuck.map(toItem("stuck")) },
+      ]
+        .filter((g) => g.items.length > 0)
+        .map((g) => (
+          <section key={g.title} className="flex flex-col gap-2">
+            <h2 className="mb-1 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "#f2cf8a" }}>
+              <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--yellow)" }} />
+              {g.title}
+            </h2>
+            {g.items.map((it) => (
+              <TodayRow key={it.id} item={it} />
+            ))}
+          </section>
+        ))}
+
+      {held.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-sm" style={{ color: "var(--muted)" }}>
+            {held.length} задач из писем ждут твоего одобрения
+          </summary>
+          <div className="mt-2 flex flex-col gap-2">
+            {held.map((t) => <TodayRow key={t.id} item={toItem("gate")(t)} />)}
+          </div>
+        </details>
+      )}
+      {pausedWaiting.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-sm" style={{ color: "var(--muted)" }}>
+            {pausedWaiting.length} задач в проектах на паузе — не запустятся, пока проект выключен
+          </summary>
+          <div className="mt-2 flex flex-col gap-2">
+            {pausedWaiting.map((t) => <TodayRow key={t.id} item={toItem(t.status === "needs-human" ? "stuck" : "gate")(t)} />)}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}

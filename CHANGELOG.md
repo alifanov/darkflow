@@ -1,7 +1,14 @@
 # Changelog
 
 All notable changes to Dark Flow are listed here.
-Format: `## [version] — YYYY-MM-DD` followed by categorised changes.
+Format: `## [4.87.0] — 2026-12-09
+
+### Web UI
+- Removed the «Сегодня» page: the home page `/` is now «Обзор» — the former «Активность» (tiles, routine donut, durations, feed).
+- The «Ждёт тебя» block (decisions, stuck agents, held mail tasks, paused projects) is always shown at the top of «Обзор», with an empty-state line when nothing waits.
+- `/activity` and `/analytics` redirect to `/`; «Активность» removed from the sidebar.
+
+## [version] — YYYY-MM-DD` followed by categorised changes.
 
 Categories:
 - **New routine** — new routine added to the catalog (`webapp/src/lib/routines.ts`)

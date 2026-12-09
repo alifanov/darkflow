@@ -10,7 +10,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/summary", destination: "/", permanent: false },
       { source: "/approvals", destination: "/", permanent: false },
-      { source: "/analytics", destination: "/activity", permanent: false },
+      { source: "/analytics", destination: "/", permanent: false },
+      { source: "/activity", destination: "/", permanent: false },
     ];
   },
 };
