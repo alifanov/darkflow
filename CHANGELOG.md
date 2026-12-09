@@ -11,6 +11,10 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.83.0] — 2026-12-09
+
+- **Web UI** — removed the /week page («Неделя») and its sidebar link. Hypotheses stay on /hypotheses, tuning reverts on /retro.
+
 ## [4.82.0] — 2026-12-09
 
 - **Web UI** — removed the /autopilot page and its sidebar link, with `AutopilotControls` and the revert / dispute API routes only it used. Pausing a project stays in project settings.
