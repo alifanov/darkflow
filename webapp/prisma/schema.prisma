@@ -187,6 +187,8 @@ model RoutineLog {
   model       String?
   costUsd     Float?
   totalTokens Int?
+  // Wall-clock seconds of the agent run (START → DONE). Null = before 4.86 or not an agent run.
+  durationSec Int?
   // ok | fail (agent exited non-zero) | skipped (nothing to do). Null = before 4.67.
   outcome     String?
   // Set by the worker per run; TaskEvent.runId links the tasks this run touched.

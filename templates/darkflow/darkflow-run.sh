@@ -1391,6 +1391,7 @@ run_routine() {
   fi
 
   log "START  ${name} (engine=${engine}, model=${model}, perm=${permission_mode})"
+  local _t0; _t0=$(now_epoch)
 
   # Refresh config from the Web UI right before invoking the agent so darkflow_val()
   # reads below see the freshest values. Silently keeps the cached JSON if the
@@ -1508,7 +1509,7 @@ run_routine() {
   local ts; ts=$(date -u +%FT%TZ)
   local output_json
   output_json=$(jq -Rsa '.' <<< "$agent_output")
-  plog "$([[ "$exit_code" == 0 ]] && echo ok || echo fail)" "{\"routine\":\"${name}\",\"summary\":\"ran ${name} — ${status_str}\",\"output\":${output_json}${_model_json}${_cost_json}${_tokens_json},\"timestamp\":\"${ts}\"}"
+  plog "$([[ "$exit_code" == 0 ]] && echo ok || echo fail)" "{\"routine\":\"${name}\",\"summary\":\"ran ${name} — ${status_str}\",\"output\":${output_json}${_model_json}${_cost_json}${_tokens_json},\"durationSec\":$(( $(now_epoch) - _t0 )),\"timestamp\":\"${ts}\"}"
 
   return $exit_code
 }

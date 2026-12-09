@@ -27,6 +27,7 @@ interface IngestLog {
   model?: string;
   costUsd?: number;
   totalTokens?: number;
+  durationSec?: number;
   outcome?: string;
   runId?: string;
   timestamp?: string;
@@ -165,6 +166,7 @@ export async function POST(req: NextRequest) {
         model: l.model ?? null,
         costUsd: l.costUsd ?? null,
         totalTokens: l.totalTokens ?? null,
+        durationSec: l.durationSec ?? null,
         outcome: l.outcome ?? null,
         runId: l.runId ?? null,
         timestamp: l.timestamp ? new Date(l.timestamp) : new Date(),

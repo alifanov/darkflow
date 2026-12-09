@@ -11,6 +11,13 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.86.0] — 2026-12-09
+
+### Added
+- Routine run duration: the worker times every agent run (START → DONE) and sends `durationSec`; new nullable column `RoutineLog.durationSec` (migration `20261209200000_routinelog_duration`, applied by `make reload`).
+- «Активность»: section «Сколько идут рутины» — average / max / total time and run count per routine, sorted by average; clicking a routine filters the feed to it. Each feed row shows its duration.
+- «Активность»: the four stat tiles are links — runs / errors / shipped jump to the filtered feed, «ждут тебя» opens `/tasks?status=needs-human`. A failed run in the feed expands to the tail of its output.
+
 ## [4.85.1] — 2026-12-09
 
 ### Fixed

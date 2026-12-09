@@ -16,7 +16,9 @@ const OTHER_COLOR = "#68717e";
 // Same rule the worker's logs use everywhere: a failed run carries `exit:` in its summary.
 const isError = (summary: string) => summary.includes("exit:");
 
-type FeedItem = { at: Date; kind: "ship" | "error" | "run"; routine: string; text: string; project: string };
+type FeedItem = { at: Date; kind: "ship" | "error" | "run"; routine: string; text: string; project: string; sec?: number | null; output?: string };
+
+const fmtDur = (sec: number) => (sec < 60 ? `${sec}с` : sec < 3600 ? `${Math.round(sec / 60)}м` : `${(sec / 3600).toFixed(1)}ч`);
 
 const ICON = { ship: "M12 19V5M5 12l7-7 7 7", error: "M6 6l12 12M18 6L6 18", run: "M5 12l5 5 9-10" };
 const ICON_STYLE = {
@@ -29,17 +31,18 @@ const fmtTime = (d: Date) =>
   // The webapp runs on the owner's machine, so the server's local time is the owner's.
   d.toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ period?: string; f?: string }> }) {
+export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ period?: string; f?: string; r?: string }> }) {
   const sp = await searchParams;
   const period: Period = sp.period && sp.period in PERIODS ? (sp.period as Period) : "7d";
   const filter: Filter = sp.f && sp.f in FILTERS ? (sp.f as Filter) : "all";
+  const routineFilter = sp.r ?? "";
   const since = new Date(Date.now() - PERIODS[period].days * 86_400_000);
 
   const [runs, closed, waiting, projects] = await Promise.all([
     // Agent work only: a run that cost something, or one that failed. Idle probes are noise here.
     prisma.routineLog.findMany({
       where: { timestamp: { gte: since }, OR: [{ costUsd: { gt: 0 } }, { summary: { contains: "exit:" } }] },
-      select: { projectId: true, routine: true, summary: true, costUsd: true, timestamp: true },
+      select: { id: true, projectId: true, routine: true, summary: true, costUsd: true, durationSec: true, timestamp: true },
       orderBy: { timestamp: "desc" },
     }),
     prisma.task.findMany({
@@ -51,6 +54,26 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     prisma.project.findMany({ select: { id: true, name: true } }),
   ]);
   const name = new Map(projects.map((p) => [p.id, p.name]));
+
+  // Output only for the failed runs the feed can show — the full set would drag every agent transcript in.
+  const errorOutput = new Map(
+    (
+      await prisma.routineLog.findMany({
+        where: { timestamp: { gte: since }, summary: { contains: "exit:" }, ...(routineFilter && { routine: routineFilter }) },
+        select: { id: true, output: true },
+        orderBy: { timestamp: "desc" },
+        take: 40,
+      })
+    ).map((l) => [l.id, (l.output ?? "").trim().slice(-2000)]),
+  );
+
+  // Duration per routine: only runs the worker timed (4.86+).
+  const durByRoutine = new Map<string, number[]>();
+  for (const r of runs) if (r.durationSec != null) durByRoutine.set(r.routine, [...(durByRoutine.get(r.routine) ?? []), r.durationSec]);
+  const durations = [...durByRoutine.entries()]
+    .map(([routine, d]) => ({ routine, n: d.length, avg: Math.round(d.reduce((a, b) => a + b, 0) / d.length), max: Math.max(...d), sum: d.reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.avg - a.avg);
+  const maxAvg = Math.max(1, ...durations.map((d) => d.avg));
 
   const errors = runs.filter((r) => isError(r.summary));
   const work = runs.length - errors.length;
@@ -82,6 +105,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       routine: r.routine,
       text: summaryRu(r.summary),
       project: name.get(r.projectId) ?? "—",
+      sec: r.durationSec,
+      output: errorOutput.get(r.id),
     })),
     ...closed.map((t) => ({
       at: t.closedAt!,
@@ -91,17 +116,19 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       project: name.get(t.projectId) ?? "—",
     })),
   ]
+    .filter((e) => !routineFilter || e.routine === routineFilter)
     .filter((e) => filter === "all" || (filter === "errors" ? e.kind === "error" : e.kind === "ship"))
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, 40);
 
+  const href = (p: Partial<{ period: Period; f: Filter; r: string }>) =>
+    `/activity?period=${p.period ?? period}&f=${p.f ?? filter}${(p.r ?? routineFilter) ? `&r=${encodeURIComponent(p.r ?? routineFilter)}` : ""}`;
   const tiles = [
-    { n: work, label: "работ агентов", color: "var(--text)" },
-    { n: errors.length, label: "ошибок", color: errors.length ? "var(--red)" : "var(--green)" },
-    { n: closed.length, label: "задач выкачено", color: "var(--green)" },
-    { n: waiting, label: "остановились, ждут тебя", color: "var(--yellow)" },
+    { n: work, label: "работ агентов", color: "var(--text)", to: `${href({ f: "all", r: "" })}#feed` },
+    { n: errors.length, label: "ошибок", color: errors.length ? "var(--red)" : "var(--green)", to: `${href({ f: "errors", r: "" })}#feed` },
+    { n: closed.length, label: "задач выкачено", color: "var(--green)", to: `${href({ f: "shipped", r: "" })}#feed` },
+    { n: waiting, label: "остановились, ждут тебя", color: "var(--yellow)", to: "/tasks?status=needs-human" },
   ];
-  const href = (p: Partial<{ period: Period; f: Filter }>) => `/activity?period=${p.period ?? period}&f=${p.f ?? filter}`;
   const pill = (on: boolean) => ({
     background: on ? "var(--text)" : "transparent",
     color: on ? "var(--bg)" : "var(--muted)",
@@ -129,12 +156,12 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tiles.map((t) => (
-          <div key={t.label} className="flex flex-col gap-1.5 rounded-2xl p-4" style={{ background: "var(--surface)" }}>
+          <Link key={t.label} href={t.to} className="flex flex-col gap-1.5 rounded-2xl p-4 hover:opacity-80" style={{ background: "var(--surface)" }}>
             <span className="font-mono text-3xl font-medium leading-none" style={{ color: t.color }}>
               {t.n}
             </span>
             <span className="text-sm">{t.label}</span>
-          </div>
+          </Link>
         ))}
       </div>
 
@@ -172,12 +199,57 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
+      {durations.length > 0 && (
+        <section className="flex flex-col gap-2.5 rounded-2xl p-6" style={{ background: "var(--surface)" }}>
+          <h2 className="mb-1 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>
+            <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--accent)" }} />
+            Сколько идут рутины
+          </h2>
+          <div className="grid grid-cols-[1fr_minmax(80px,2fr)_56px_56px_56px_40px] gap-2.5 text-[13px]" style={{ color: "var(--muted)" }}>
+            <span>рутина</span>
+            <span>среднее</span>
+            <span className="text-right">сред.</span>
+            <span className="text-right">макс.</span>
+            <span className="text-right">всего</span>
+            <span className="text-right">раз</span>
+          </div>
+          {durations.map((d) => (
+            <Link
+              key={d.routine}
+              href={`${href({ r: d.routine === routineFilter ? "" : d.routine })}#feed`}
+              className="grid grid-cols-[1fr_minmax(80px,2fr)_56px_56px_56px_40px] items-center gap-2.5 text-sm hover:opacity-80"
+              aria-current={d.routine === routineFilter ? "true" : undefined}
+            >
+              <span className="truncate font-mono" style={{ color: d.routine === routineFilter ? "var(--accent)" : undefined }}>
+                {d.routine}
+              </span>
+              <span className="h-2 rounded-full" style={{ background: "var(--accent)", width: `${(d.avg / maxAvg) * 100}%` }} />
+              <span className="text-right font-mono">{fmtDur(d.avg)}</span>
+              <span className="text-right font-mono" style={{ color: "var(--muted)" }}>
+                {fmtDur(d.max)}
+              </span>
+              <span className="text-right font-mono" style={{ color: "var(--muted)" }}>
+                {fmtDur(d.sum)}
+              </span>
+              <span className="text-right font-mono" style={{ color: "var(--muted)" }}>
+                {d.n}
+              </span>
+            </Link>
+          ))}
+        </section>
+      )}
+
+      <section id="feed" className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>
             <span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--accent)" }} />
             Последние работы
           </h2>
+          {routineFilter && (
+            <Link href={`${href({ r: "" })}#feed`} className="rounded-full px-3 py-1 font-mono text-[13px]" style={pill(true)}>
+              {routineFilter} ✕
+            </Link>
+          )}
           <nav aria-label="Фильтр" className="ml-auto flex gap-1.5">
             {(Object.keys(FILTERS) as Filter[]).map((f) => (
               <Link key={f} href={href({ f })} className="rounded-full px-3 py-1 text-[13px]" style={pill(f === filter)}>
@@ -192,8 +264,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             За этот период ничего.
           </p>
         )}
-        {feed.map((e, i) => (
-          <div key={i} className="flex items-center gap-3.5 rounded-lg px-4 py-2.5" style={{ background: "var(--surface)" }}>
+        {feed.map((e, i) => {
+          const row = (
+            <>
             <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full" style={ICON_STYLE[e.kind]} aria-hidden="true">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round">
                 <path d={ICON[e.kind]} />
@@ -204,11 +277,31 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             </span>
             <span className="hidden w-44 shrink-0 truncate font-mono text-[13px] md:inline">{e.routine}</span>
             <span className="min-w-0 flex-1 truncate text-sm">{e.text}</span>
+            {e.sec != null && (
+              <span className="w-12 shrink-0 text-right font-mono text-[13px]" style={{ color: "var(--muted)" }}>
+                {fmtDur(e.sec)}
+              </span>
+            )}
             <span className="shrink-0 text-[13px]" style={{ color: "var(--muted)" }}>
               {e.project}
             </span>
-          </div>
-        ))}
+            </>
+          );
+          const cls = "flex items-center gap-3.5 rounded-lg px-4 py-2.5";
+          // A failed run opens to the tail of its output — the error itself, without leaving the page.
+          return e.output ? (
+            <details key={i} className="rounded-lg" style={{ background: "var(--surface)" }}>
+              <summary className={`${cls} cursor-pointer list-none`}>{row}</summary>
+              <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words px-4 pb-3 font-mono text-xs" style={{ color: "var(--muted)" }}>
+                {e.output}
+              </pre>
+            </details>
+          ) : (
+            <div key={i} className={cls} style={{ background: "var(--surface)" }}>
+              {row}
+            </div>
+          );
+        })}
         <p className="pt-2 text-sm" style={{ color: "var(--muted)" }}>
           Агенты за период:{" "}
           <Link href="/usage" style={{ color: "var(--accent)" }}>
