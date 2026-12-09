@@ -11,6 +11,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.85.1] — 2026-12-09
+
+### Fixed
+- Text field + send button pairs (task comment box, «Сегодня» reply to agent) now share one height: the button stretches to the textarea instead of sitting at its bottom edge.
+
 ## [4.85.0] — 2026-12-09
 
 ### Changed

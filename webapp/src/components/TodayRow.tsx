@@ -99,7 +99,7 @@ export function TodayRow({ item }: { item: TodayItem }) {
         </div>
       </div>
       {replying && (
-        <div className="flex items-end gap-2">
+        <div className="flex items-stretch gap-2">
           <label htmlFor={`reply-${item.id}`} className="sr-only">
             Ответ агенту
           </label>

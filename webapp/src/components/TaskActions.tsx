@@ -174,7 +174,7 @@ export function CommentBox(p: Props) {
   const { busy, act } = useAct();
   const [text, setText] = useState("");
   return (
-    <div className="flex items-end gap-2.5">
+    <div className="flex items-stretch gap-2.5">
       <label htmlFor={`c-${p.id}`} className="sr-only">
         Новый комментарий
       </label>
@@ -192,7 +192,7 @@ export function CommentBox(p: Props) {
         aria-label="Отправить комментарий"
         disabled={busy || !text.trim()}
         onClick={async () => (await act(comment(p, text))) && setText("")}
-        className="grid h-11 w-11 cursor-pointer place-items-center rounded-[10px] disabled:opacity-50"
+        className="grid w-11 shrink-0 cursor-pointer place-items-center rounded-[10px] disabled:opacity-50"
         style={{ background: "var(--surface-2)", border: "1px solid #535c69", color: "var(--text)" }}
       >
         <Svg d={ICON.send} />
