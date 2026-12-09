@@ -11,6 +11,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.84.0] — 2026-12-09
+
+### Changed
+- Task page: history and comments merged into one chronological feed. Status transitions render as colour-coded badges (`approved → in-progress`), every row carries a type tag (статус / коммент / ревью / деплой / PR / стоп / откат; red = failure), and long comments/notes collapse to their first line — click to expand the full text.
+
 ## [4.83.0] — 2026-12-09
 
 - **Web UI** — removed the /week page («Неделя») and its sidebar link. Hypotheses stay on /hypotheses, tuning reverts on /retro.
