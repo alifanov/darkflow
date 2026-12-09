@@ -378,15 +378,14 @@ UI) makes the task uncloseable — either hand it to a human with `--needs-human
 around something measurable.
 
 Create with:
-**Status — `approved` or `proposed`.** A task that is a step of a hypothesis you are moving to
-`testing` is filed `--status approved` when it passes all five rules of `docs/auto-approve.md`
-(one revert undoes it, no forbidden zone, checkable in one pass, no constraint broken); the API
-answers on stderr when it files the task as `proposed` instead (an email-born task is never auto-approved).
-A **defect** (a broken step, an error, a regression — reversible, outside the forbidden zones) is `--status approved` too. `--status proposed` is only for the gates in `docs/auto-approve.md` (money, words on the owner's behalf, data loss, legal, the system's rules, direction).
+**Status — always `approved`.** A task that is a step of a hypothesis you are moving to
+`testing` is filed `--status approved` under `docs/auto-approve.md`
+(an email-born task is held as `proposed` by the API itself). A **defect** (a broken step, an error,
+a regression) is `--status approved` too. A step the agent cannot do (pay, sign, register) ends as `needs-human` at that step.
 
 ```bash
 ~/.darkflow/df task create --title "<title>" --source <gsc|seo> \
-  --priority <critical|high|medium|low> --status <approved|proposed> --obs <key> --body "$(cat <<'EOF'
+  --priority <critical|high|medium|low> --status approved --obs <key> --body "$(cat <<'EOF'
 <body as above>
 EOF
 )"

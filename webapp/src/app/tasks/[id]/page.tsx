@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Markdown } from "@/components/Markdown";
 import type { IssueComment } from "@/lib/task-status";
-import { GATES, isGate } from "@/lib/gates";
 import { STATUS_LABEL_RU, PRIORITY_LABEL_RU, RESOLUTION_LABEL_RU } from "@/lib/task-status";
 import { ROUTINE_LABEL_RU } from "@/lib/routines";
 import { NeedsYou, TaskMenu, CommentBox } from "@/components/TaskActions";
@@ -128,7 +127,6 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           <Chip tone={waits ? "amber" : (STATUS_TONE[issue.status] ?? "grey")}>
             {waits ? "ждёт тебя" : ((issue.resolution && RESOLUTION_LABEL_RU[issue.resolution]) ?? STATUS_LABEL_RU[issue.status] ?? issue.status)}
           </Chip>
-          {isGate(issue.gate) && <Chip tone="amber">{GATES[issue.gate]}</Chip>}
           {issue.heldReason && <Chip tone="grey">из письма</Chip>}
           {issue.verifyFails >= 2 && <Chip tone="red">ревью не прошло ×{issue.verifyFails}</Chip>}
           {snoozed && <Chip tone="red">не раньше {when(snoozed)}</Chip>}

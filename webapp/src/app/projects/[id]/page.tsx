@@ -10,7 +10,6 @@ import { formatUsd } from "@/lib/money";
 import { nextRun, untilRu } from "@/lib/cron-next";
 import { ROUTINE_LABEL_RU, effectiveRoutines, modulesWith, type EffectiveRoutine } from "@/lib/routines";
 import { parseCron } from "@/lib/cron-preset";
-import { GATES, isGate } from "@/lib/gates";
 
 export const dynamic = "force-dynamic";
 
@@ -183,7 +182,6 @@ type TaskRow = {
   number: number;
   title: string;
   status: string;
-  gate: string | null;
   heldReason: string | null;
   verifyFails: number;
   scheduledFor: Date | null;
@@ -193,13 +191,12 @@ type TaskRow = {
 function chipOf(i: TaskRow): string | null {
   if (i.scheduledFor && i.scheduledFor > new Date()) return `отложено до ${dayRu(i.scheduledFor)}`;
   if (i.verifyFails >= 2) return `ревью ×${i.verifyFails}`;
-  if (isGate(i.gate)) return GATES[i.gate].toLowerCase();
   if (i.heldReason) return "из письма";
   return null;
 }
 
 function TasksTab({ projectId, tasks, profit, routines }: { projectId: string; tasks: TaskRow[]; profit: number | null; routines: EffectiveRoutine[] }) {
-  const waits = (i: TaskRow) => i.status === "needs-human" || (i.status === "proposed" && isGate(i.gate) && !i.heldReason);
+  const waits = (i: TaskRow) => i.status === "needs-human";
   const groups = [
     { title: "Ждут тебя", color: "var(--yellow)", items: tasks.filter(waits) },
     { title: "Предложено", items: tasks.filter((i) => i.status === "proposed" && !waits(i)) },

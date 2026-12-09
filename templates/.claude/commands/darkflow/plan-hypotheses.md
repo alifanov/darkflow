@@ -29,7 +29,7 @@ learns from its own picks: say which of last week's choices paid off and which d
 **Stop-cock.** `profit7d` fell **two weeks in a row** while the loop was running (bets were
 shipping) → create **no** new bets. File one `needs-human` task, `--source planner --priority
 critical`, «Profit fell 2 weeks in a row — review direction», with the numbers and last two weeks'
-verdicts, and stop. Direction (positioning, pricing, audience) is the owner's (gate 6).
+verdicts, and stop. Do not change direction (positioning, pricing, audience) yourself.
 
 ## Step 3 — Candidates
 
@@ -58,9 +58,8 @@ For each pick, `~/.darkflow/df hyp create` it with every required field
 `--method`, `--surface`, `--owner-audit`, `--min-data`, `--rollback`, `--source`, `--stage testing
 --until <expected deploy date>`, and `--obs <keys>` for the observations behind it. Then file its task(s):
 
-- within the five rules of `docs/auto-approve.md` → `--status approved`;
-- about price, a paid channel, a publication on the owner's behalf, or anything in a forbidden
-  zone → `--status proposed`, and say so.
+- always `--status approved`; a step the agent cannot do (price change, paying, publishing on the
+  owner's behalf) ends as `needs-human` at that step.
 
 Every task carries `## Problem`, `## Plan`, `## Acceptance criteria` (checkable by a reviewer
 without you), and are created with `--hyp H-NNN`.

@@ -14,8 +14,8 @@ Exactly one status at a time. There is no separate open/closed field — `closed
 
 | Value | When it's set | Who sets it |
 |---|---|---|
-| `proposed` | Default when the agent creates a task | Agent |
-| `approved` | Human approved — agent may pick it up | Human (or Agent for categories in [`auto-approve.md`](./auto-approve.md)) |
+| `proposed` | Filed by a human, or born from an email (held by the API) | Human / API |
+| `approved` | Agent may pick it up — every task a routine files is born `approved` ([`auto-approve.md`](./auto-approve.md)) | Agent (routines), or Human approving a `proposed` task |
 | `in-progress` | Agent started work; left a comment with a summary | Agent |
 | `needs-human` | The agent can't proceed on its own (missing access, config, failed checks, external service) — the comments say what's needed. Parked out of the approved queue until a human acts. | Agent (`df task needs-human <n>`) |
 | `closed` | Terminal — either the agent shipped the fix, or a human declined it (Reject) or dismissed it (Close). Comments explain which. | Agent or Human |
@@ -106,7 +106,7 @@ is not a criterion yet, so the check lives on the criterion itself.
    ```bash
    ~/.darkflow/df task create \
      --title "Short, action-oriented description" \
-     --source <...> --priority <...> --status proposed \
+     --source <...> --priority <...> --status approved \
      --body "$(cat <<'EOF'
    <the four sections>
    EOF
@@ -133,7 +133,7 @@ Every status change is kept as an event on the task (who, when, from → to; add
 
 ### Human
 
-- Reviews tasks with `status=proposed` in the Web UI → approves or rejects.
+- Reviews tasks with `status=proposed` (filed by hand or born from an email) in the Web UI → approves or rejects.
 - On reject — the task is closed (`status=closed`). The agent **does not recreate** it in later runs without new data; the daily log notes: "Not recreating — declined as task #N."
 
 ---

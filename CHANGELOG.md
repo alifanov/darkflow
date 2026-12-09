@@ -11,6 +11,14 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.80.0] — 2026-12-09
+
+- **Workflow** — the six gates are removed: every task a routine files is `approved` (owner's decision — a fully autonomous loop). `auto-approve.md` rewritten: no triage queue; what stops a risky change is execution — the forbidden-paths check before merge (→ `needs-human`), verify-task, CI. A step the agent cannot do (pay, sign, register) ends `needs-human`. Email-born tasks are still held as `proposed` by the API.
+- **Updated routine** — every audit command, `retro`, `plan-hypotheses`, `ads-review`, `security-audit`, `submit-to-directories`, `tasks.md`, `agent-workflow.md` and the installer's CLAUDE.md block file `approved` only.
+- **Installer** — `df task create --gate` removed (`--ask` stays).
+- **Web UI** — gate labels/icons gone; «Ждут тебя» = `needs-human` only. API no longer accepts `gate`; `Task.gate` kept for history.
+- **DB** — DROP `Project.autoApproveWeekly` (migration `20261209120000`, values backed up to `~/.darkflow/backups/2026-12-09-project-autoapproveweekly.csv.gz`). Applied by `make reload`.
+
 ## [4.79.0] — 2026-12-09
 
 - **Workflow** — removed the «Спрашивать всё» autopilot mode: a routine's `approved` task is always approved (email-born tasks still never are; the 6 gates still go to `proposed`). auto-approve.md is down to five rules.

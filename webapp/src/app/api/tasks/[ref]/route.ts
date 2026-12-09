@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isPriority, isResolution, isTaskStatus, PRIORITY_LABEL_RU, RESOLUTION_LABEL_RU, TASK_STATUSES } from "@/lib/task-status";
 import { parseTaskNumber } from "@/lib/task-number";
-import { GATES, isGate } from "@/lib/gates";
 import { callerOf, updateTask } from "@/lib/task-events";
 import type { Prisma } from "@prisma/client";
 
@@ -43,7 +42,6 @@ interface PatchTaskBody {
   action?: string | null;
   scheduledFor?: string | null;
   verifyFails?: number;
-  gate?: string | null;
   ask?: string | null;
   prUrl?: string | null;
   // With status "closed": done (default) | rejected | duplicate.
@@ -72,9 +70,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
   if (body.status !== undefined && !isTaskStatus(body.status)) {
     return NextResponse.json({ error: `status must be one of: ${TASK_STATUSES.join(", ")}` }, { status: 400 });
   }
-  if (body.gate != null && !isGate(body.gate)) {
-    return NextResponse.json({ error: `gate must be one of: ${Object.keys(GATES).join(", ")}` }, { status: 400 });
-  }
   if (body.priority !== undefined && !isPriority(body.priority)) {
     return NextResponse.json({ error: `priority must be one of: ${Object.keys(PRIORITY_LABEL_RU).join(", ")}` }, { status: 400 });
   }
@@ -93,7 +88,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
   if (body.priority !== undefined) data.priority = body.priority;
   if (body.needsHuman === true) data.status = "needs-human";
   if (body.action !== undefined) data.action = body.action;
-  if (body.gate !== undefined) data.gate = body.gate;
   if (body.ask !== undefined) data.ask = body.ask?.trim() || null;
   if (body.prUrl !== undefined) data.prUrl = body.prUrl?.trim() || null;
   if (body.scheduledFor !== undefined) data.scheduledFor = body.scheduledFor ? new Date(body.scheduledFor) : null;

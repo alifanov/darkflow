@@ -1,19 +1,10 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { GATES, isGate } from "@/lib/gates";
 import { TodayRow, type TodayItem } from "@/components/TodayRow";
 
 export const dynamic = "force-dynamic";
 
-const GATE_ICON: Record<string, string> = {
-  money: "M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
-  "public-words": "M4 5h16v11H8l-4 4z",
-  data: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
-  legal: "M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z",
-  "system-rules": "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
-  direction: "M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z",
-  none: "M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V15M12 18h.01",
-};
+const DECIDE_ICON = "M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V15M12 18h.01";
 const STUCK_ICON = "M15 7a4 4 0 1 1-3.9 5H3v4h3v-2h2v2h3.1A4 4 0 0 1 15 7z";
 const REVIEW_ICON = "M18 6L6 18M6 6l12 12";
 
@@ -27,7 +18,7 @@ function questionOf(t: { ask: string | null; title: string; verifyFails: number 
 export default async function TodayPage() {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000);
   const active = { project: { active: true } };
-  const select = { id: true, number: true, title: true, ask: true, gate: true, verifyFails: true, project: { select: { name: true, repoUrl: true } } };
+  const select = { id: true, number: true, title: true, ask: true, verifyFails: true, project: { select: { name: true, repoUrl: true } } };
 
   const [gates, stuck, held, shipped, pausedWaiting] = await Promise.all([
     prisma.task.findMany({ where: { ...active, status: "proposed", heldReason: null }, select, orderBy: { number: "desc" } }),
@@ -44,10 +35,10 @@ export default async function TodayPage() {
     project: t.project.name,
     kind,
     question: questionOf(t),
-    label: kind === "gate" ? (isGate(t.gate) ? GATES[t.gate] : "Решение") : t.verifyFails >= 2 ? "Ревью не прошло" : "Агенту нужно от тебя",
+    label: kind === "gate" ? "Решение" : t.verifyFails >= 2 ? "Ревью не прошло" : "Агенту нужно от тебя",
     // A failed review needs reading the PR, not typing; everything else stuck needs an answer.
     action: kind === "gate" ? "yesno" : t.verifyFails >= 2 ? "open" : "paste",
-    icon: kind === "gate" ? (GATE_ICON[t.gate ?? "none"] ?? GATE_ICON.none) : t.verifyFails >= 2 ? REVIEW_ICON : STUCK_ICON,
+    icon: kind === "gate" ? DECIDE_ICON : t.verifyFails >= 2 ? REVIEW_ICON : STUCK_ICON,
   });
 
   const tiles = [

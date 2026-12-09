@@ -63,7 +63,7 @@ A metric is **poor** if it exceeds the last column. If **no** metric is poor →
 
 Create a task (priority `high` if LCP/CLS/TBT — the Core Web Vitals and their proxy — are poor, else `medium`):
 
-- `--source web-vitals --priority <high|medium> --status approved` — a metric in the «poor» band is a defect (`docs/auto-approve.md`); a fix touching a forbidden zone is `--status proposed`
+- `--source web-vitals --priority <high|medium> --status approved` — a metric in the «poor» band is a defect (`docs/auto-approve.md`); a diff touching a forbidden zone stops at merge (`needs-human`)
 - Title: e.g. "Web Vitals: LCP 5.2s on / (poor, target ≤2.5s)"
 - Body:
   ```

@@ -84,7 +84,7 @@ usage:
   df task list [--status S] [--source S] [--action S] [--state open|closed|all] [--needs-human] [--format compact]
   df task view <n>
   df task create --title T [--body B] [--priority critical|high|medium|low] [--source S] [--status S] [--action reply|fix] [--needs-human] [--after ISO-DATE]
-                 [--gate money|public-words|data|legal|system-rules|direction] [--ask "one-line question for the owner"]
+                 [--ask "one line: what the owner must do or provide"]
                  [--obs key1,key2] (observations it fixes)  [--hyp H-012] (the hypothesis it is a step of)
   df task set-status <n> <status> [--reason R]   (proposed|approved|in-progress|in-review|needs-human|closed)
   df task set-pr <n> <PR URL>        the task's pull request (fix-issues, right after opening it)
@@ -281,12 +281,11 @@ case "$sub" in
     ;;
 
   create)
-    title="" body="" priority="medium" source="manual" status="" action="" after="" gate="" ask="" obs="" hyp=""
+    title="" body="" priority="medium" source="manual" status="" action="" after="" ask="" obs="" hyp=""
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --obs) obs="$2"; shift 2 ;;
         --hyp) hyp="$2"; shift 2 ;;
-        --gate) gate="$2"; shift 2 ;;
         --ask) ask="$2"; shift 2 ;;
         --title) title="$2"; shift 2 ;;
         --body) body="$2"; shift 2 ;;
@@ -303,11 +302,10 @@ case "$sub" in
     payload=$(jq -n \
       --arg repoUrl "$REPO_URL" --arg title "$title" --arg body "$body" \
       --arg priority "$priority" --arg source "$source" --arg status "$status" --arg action "$action" \
-      --arg after "$after" --arg gate "$gate" --arg ask "$ask" --arg obs "$obs" --arg hyp "$hyp" '
+      --arg after "$after" --arg ask "$ask" --arg obs "$obs" --arg hyp "$hyp" '
       {repoUrl:$repoUrl, title:$title, priority:$priority, source:$source}
       + (if $obs != "" then {obs:$obs} else {} end)
       + (if $hyp != "" then {hyp:$hyp} else {} end)
-      + (if $gate != "" then {gate:$gate} else {} end)
       + (if $ask != "" then {ask:$ask} else {} end)
       + (if $body != "" then {body:$body} else {} end)
       + (if $status != "" then {status:$status} else {} end)

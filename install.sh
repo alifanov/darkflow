@@ -1181,11 +1181,9 @@ and a due date (`docs/agent-workflow.md` → *Hypotheses: fields, measurement, v
 verdict filters out the noise. The threshold is for changes that are expensive to make or
 to undo.
 
-**Status: `approved` by default, `proposed` only for the gates.** An incident or a defect (the
-product misbehaves, the fix is reversible, outside `.darkflow.d/forbidden-paths`) is filed
-`approved`; an improvement with an uncertain effect becomes a hypothesis; only money, words on the
-owner's behalf, data loss, legal, the system's rules and direction wait in the triage queue as
-`proposed` (`docs/auto-approve.md` → *How to pick the status*). Never `needs-human` for a finding:
+**Status: always `approved`.** An incident or a defect (the product misbehaves) is filed
+`approved`; an improvement with an uncertain effect becomes a hypothesis; a forbidden-zone diff
+stops at merge (`docs/auto-approve.md`). Never `needs-human` for a finding:
 in Dark Flow `needs-human` means "the agent is stuck: no access, no config, the checks failed".
 
 HEREDOC
