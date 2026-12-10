@@ -39,7 +39,7 @@ export async function Sidebar() {
           { href: "/tasks", label: "Задачи" },
           { href: "/observations", label: "Наблюдения" },
           { href: "/hypotheses", label: "Гипотезы" },
-          { href: "/retro", label: "Разбор цикла" },
+          { href: "/retro", label: "Ретро" },
         ]}
       />
 
