@@ -47,7 +47,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   const ticks = [series[0], series[Math.floor(days / 2)], series[days - 1]];
 
   return (
-    <div className="flex max-w-4xl flex-col gap-7">
+    <div className="flex flex-col gap-7">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-[32px] font-bold tracking-tight">Расходы на агентов</h1>
         <nav aria-label="Период" className="flex gap-1 rounded-xl p-1" style={{ background: "var(--surface)" }}>

@@ -18,7 +18,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen md:flex" style={{ background: "var(--bg)", color: "var(--text)" }}>
         <FaviconBadge />
         <Sidebar />
-        <main className="min-w-0 flex-1 px-6 py-8 [&>*]:mx-auto">{children}</main>
+        <main className="min-w-0 flex-1 px-6 py-8">
+          <div className="mx-auto max-w-5xl">{children}</div>
+        </main>
       </body>
     </html>
   );

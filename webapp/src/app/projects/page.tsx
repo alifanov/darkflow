@@ -47,7 +47,7 @@ export default async function ProjectsPage() {
   );
 
   return (
-    <div className="flex max-w-5xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <h1 className="text-[32px] font-bold tracking-tight">Проекты</h1>
 
       <section className="flex flex-col gap-3.5">

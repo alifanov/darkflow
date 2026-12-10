@@ -40,7 +40,7 @@ export default async function ObservationsPage({ searchParams }: { searchParams:
   ]);
 
   return (
-    <div className="flex max-w-5xl flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <h1 className="text-[32px] font-bold tracking-tight">Наблюдения</h1>
       <p className="text-sm" style={{ color: "var(--muted)" }}>
         Что увидели рутины и почта. Инцидент и дефект сразу становятся задачей; сигнал — кандидат в гипотезу после 3 прогонов подряд или 2 источников.

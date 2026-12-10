@@ -365,7 +365,7 @@ async function MailboxTab({ projectId, localPath, page, check }: { projectId: st
   const totalPages = Math.max(1, Math.ceil(total / MAILBOX_PAGE_SIZE));
 
   return (
-    <div className="flex max-w-3xl flex-col gap-5">
+    <div className="flex flex-col gap-5">
       {configured ? (
         <div className="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ background: "#264034" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9be3b9" strokeWidth={2.6} strokeLinecap="round" aria-hidden="true">

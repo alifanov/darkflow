@@ -43,7 +43,7 @@ export default async function MailPage({ params }: { params: Promise<{ id: strin
   const when = email.sentAt?.toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <Link href={`/projects/${id}?tab=mailbox`} className="text-sm" style={{ color: "var(--muted)" }}>
         ← {email.project.name} · почта
       </Link>

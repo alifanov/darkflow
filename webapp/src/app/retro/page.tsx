@@ -134,7 +134,7 @@ export default async function RetroPage() {
   const box = { background: "var(--surface)" };
 
   return (
-    <div className="flex max-w-6xl flex-col gap-7">
+    <div className="flex flex-col gap-7">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-[32px] font-bold tracking-tight">
           Разбор цикла

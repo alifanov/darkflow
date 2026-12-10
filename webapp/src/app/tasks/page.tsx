@@ -46,7 +46,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const selected = projects.find((p) => p.id === params.project);
 
   return (
-    <div className="flex max-w-5xl flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-baseline gap-x-4">
         <h1 className="text-[32px] font-bold tracking-tight">Задачи</h1>
         {selected && (

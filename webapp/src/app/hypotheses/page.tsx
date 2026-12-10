@@ -42,7 +42,7 @@ export default async function HypothesesPage({ searchParams }: { searchParams: P
   ]);
 
   return (
-    <div className="flex max-w-5xl flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <h1 className="text-[32px] font-bold tracking-tight">Гипотезы</h1>
       <p className="text-sm" style={{ color: "var(--muted)" }}>
         Ставка: меняем X — метрика Y сдвигается за окно. Стадии: проверяем → измеряем → вердикт. Задачи — шаги ставки.

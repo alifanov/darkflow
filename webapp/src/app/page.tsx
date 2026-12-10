@@ -137,7 +137,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   });
 
   return (
-    <div className="flex max-w-5xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <NeedsYou />
 
       <div className="flex flex-wrap items-center gap-4">

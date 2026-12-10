@@ -11,6 +11,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.87.3] — 2026-12-10
+
+### Fixed
+- Web UI: every page uses the same content width (`max-w-5xl`, set once in the root layout) instead of 3xl–6xl per page, so switching tabs no longer makes the content jump.
+
 ## [4.87.2] — 2026-12-10
 
 ### Fixed
