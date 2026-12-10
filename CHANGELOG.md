@@ -11,6 +11,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.87.2] — 2026-12-10
+
+### Fixed
+- Web UI: page content is centered in the main area instead of hugging the left edge with an empty band on the right on wide screens.
+
 ## [4.87.1] — 2026-12-09
 
 ### Fixed
