@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.90.1] — 2026-12-10
+
+### Changed
+- Web UI, overview feed: every agent run now expands to the report the agent left (`RoutineLog.output`), not only failed ones; outputs are loaded only for the 40 rows shown.
+- Web UI, overview tiles reordered: waiting for you → errors → shipped → agent runs.
+
 ## [4.90.0] — 2026-12-10
 
 ### Changed

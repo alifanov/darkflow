@@ -17,7 +17,7 @@ const OTHER_COLOR = "#68717e";
 // Same rule the worker's logs use everywhere: a failed run carries `exit:` in its summary.
 const isError = (summary: string) => summary.includes("exit:");
 
-type FeedItem = { at: Date; kind: "ship" | "error" | "run"; routine: string; text: string; project: string; sec?: number | null; output?: string };
+type FeedItem = { id?: string; at: Date; kind: "ship" | "error" | "run"; routine: string; text: string; project: string; sec?: number | null; output?: string };
 
 const fmtDur = (sec: number) => (sec < 60 ? `${sec}с` : sec < 3600 ? `${Math.round(sec / 60)}м` : `${(sec / 3600).toFixed(1)}ч`);
 
@@ -55,18 +55,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     prisma.project.findMany({ select: { id: true, name: true } }),
   ]);
   const name = new Map(projects.map((p) => [p.id, p.name]));
-
-  // Output only for the failed runs the feed can show — the full set would drag every agent transcript in.
-  const errorOutput = new Map(
-    (
-      await prisma.routineLog.findMany({
-        where: { timestamp: { gte: since }, summary: { contains: "exit:" }, ...(routineFilter && { routine: routineFilter }) },
-        select: { id: true, output: true },
-        orderBy: { timestamp: "desc" },
-        take: 40,
-      })
-    ).map((l) => [l.id, (l.output ?? "").trim().slice(-2000)]),
-  );
 
   // Duration per routine: only runs the worker timed (4.86+).
   const durByRoutine = new Map<string, number[]>();
@@ -107,7 +95,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       text: summaryRu(r.summary),
       project: name.get(r.projectId) ?? "—",
       sec: r.durationSec,
-      output: errorOutput.get(r.id),
+      id: r.id,
     })),
     ...closed.map((t) => ({
       at: t.closedAt!,
@@ -122,13 +110,21 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     .sort((a, b) => b.at.getTime() - a.at.getTime())
     .slice(0, 40);
 
+  // The agent's report, only for the runs the feed shows — the full set would drag every report in.
+  const ids = feed.flatMap((e) => (e.id ? [e.id] : []));
+  const outputs = new Map(
+    (await prisma.routineLog.findMany({ where: { id: { in: ids } }, select: { id: true, output: true } })).map((l) => [l.id, (l.output ?? "").trim()]),
+  );
+  // A failed run keeps only the tail — that is where the error is.
+  for (const e of feed) if (e.id) e.output = e.kind === "error" ? outputs.get(e.id)?.slice(-2000) : outputs.get(e.id);
+
   const href = (p: Partial<{ period: Period; f: Filter; r: string }>) =>
     `/?period=${p.period ?? period}&f=${p.f ?? filter}${(p.r ?? routineFilter) ? `&r=${encodeURIComponent(p.r ?? routineFilter)}` : ""}`;
   const tiles = [
-    { n: work, label: "работ агентов", color: "var(--text)", to: `${href({ f: "all", r: "" })}#feed` },
+    { n: waiting, label: "остановились, ждут тебя", color: "var(--yellow)", to: "#needs" },
     { n: errors.length, label: "ошибок", color: errors.length ? "var(--red)" : "var(--green)", to: `${href({ f: "errors", r: "" })}#feed` },
     { n: closed.length, label: "задач выкачено", color: "var(--green)", to: `${href({ f: "shipped", r: "" })}#feed` },
-    { n: waiting, label: "остановились, ждут тебя", color: "var(--yellow)", to: "#needs" },
+    { n: work, label: "работ агентов", color: "var(--text)", to: `${href({ f: "all", r: "" })}#feed` },
   ];
   const pill = (on: boolean) => ({
     background: on ? "var(--text)" : "transparent",
@@ -291,7 +287,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             </>
           );
           const cls = "flex items-center gap-3.5 rounded-lg px-4 py-2.5";
-          // A failed run opens to the tail of its output — the error itself, without leaving the page.
+          // Any run opens to what the agent reported; a failed one to the tail of its output.
           return e.output ? (
             <details key={i} className="rounded-lg" style={{ background: "var(--surface)" }}>
               <summary className={`${cls} cursor-pointer list-none`}>{row}</summary>
