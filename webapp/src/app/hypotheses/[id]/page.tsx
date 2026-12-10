@@ -5,6 +5,7 @@ import { STAGE_RU, STAGE_TONE } from "@/lib/hypotheses";
 import { KIND_RU, KIND_TONE } from "@/lib/observations";
 import { STATUS_LABEL_RU } from "@/lib/task-status";
 import { Pill, when } from "@/components/Filters";
+import { Markdown } from "@/components/Markdown";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +14,9 @@ function Field({ label, value }: { label: string; value: string | null }) {
   return (
     <div className="flex gap-3">
       <span className="w-28 shrink-0">{label}</span>
-      <span className="min-w-0 flex-1 whitespace-pre-wrap" style={{ color: "var(--text)" }}>
-        {value}
-      </span>
+      <div className="min-w-0 flex-1" style={{ color: "var(--text)" }}>
+        <Markdown>{value}</Markdown>
+      </div>
     </div>
   );
 }
@@ -41,7 +42,7 @@ export default async function HypothesisPage({ params }: { params: Promise<{ id:
   if (!h) notFound();
 
   return (
-    <div className="mx-auto flex min-w-0 max-w-[780px] flex-col gap-6 [overflow-wrap:anywhere]">
+    <div className="flex min-w-0 flex-col gap-6 [overflow-wrap:anywhere]">
       <Link href={`/hypotheses?project=${h.projectId}`} className="text-sm" style={{ color: "var(--accent)" }}>
         ‹ Гипотезы · {h.project.name}
       </Link>
@@ -73,8 +74,14 @@ export default async function HypothesisPage({ params }: { params: Promise<{ id:
         <Field label="Откат" value={h.rollback} />
         <Field label="До → после" value={h.before || h.after ? `${h.before ?? "?"} → ${h.after ?? "?"}` : null} />
         <Field label="Потрачено" value={h.moneySpent != null ? `$${h.moneySpent}` : null} />
-        <Field label="Заметки" value={h.notes} />
       </div>
+
+      {h.notes && (
+        <section className="flex flex-col gap-2 text-sm leading-relaxed">
+          <H2>Заметки</H2>
+          <Markdown>{h.notes}</Markdown>
+        </section>
+      )}
 
       {h.tasks.length > 0 && (
         <section className="flex flex-col gap-2 text-sm">

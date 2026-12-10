@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.89.1] — 2026-12-10
+
+### Fixed
+- Web UI: observation sightings and hypothesis fields render as Markdown; imported table-row notes split into paragraphs, hypothesis notes get their own full-width section.
+- Web UI: observation, hypothesis and task pages drop their 780px cap and use the shared layout width.
+
 ## [4.89.0] — 2026-12-10
 
 ### Added

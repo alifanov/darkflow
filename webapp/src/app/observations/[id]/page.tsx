@@ -4,8 +4,16 @@ import { prisma } from "@/lib/prisma";
 import { STATUS_LABEL_RU } from "@/lib/task-status";
 import { Pill, when } from "@/components/Filters";
 import { KIND_RU, KIND_TONE, AREA_RU, OBS_STATUS_RU } from "@/lib/observations";
+import { Markdown } from "@/components/Markdown";
 
 export const dynamic = "force-dynamic";
+
+// Imported notes are a raw markdown-table row ("| H-035 | text | … |"): one cell per paragraph.
+function noteMd(note: string) {
+  const t = note.trim();
+  if (!t.startsWith("|")) return note;
+  return t.replace(/^\|\s*|\s*\|$/g, "").split(/\s+\|\s+/).join("\n\n");
+}
 
 export default async function ObservationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,7 +29,7 @@ export default async function ObservationPage({ params }: { params: Promise<{ id
   if (!o) notFound();
 
   return (
-    <div className="mx-auto flex min-w-0 max-w-[780px] flex-col gap-6 [overflow-wrap:anywhere]">
+    <div className="flex min-w-0 flex-col gap-6 [overflow-wrap:anywhere]">
       <Link href={`/observations?project=${o.projectId}`} className="text-sm" style={{ color: "var(--accent)" }}>
         ‹ Наблюдения · {o.project.name}
       </Link>
@@ -60,14 +68,17 @@ export default async function ObservationPage({ params }: { params: Promise<{ id
         <h2 className="text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "#bcc3ce" }}>
           Когда видели
         </h2>
-        <ul className="flex flex-col gap-1 text-sm" style={{ color: "var(--muted)" }}>
+        <ul className="flex flex-col gap-4 text-sm">
           {o.sightings.map((s) => (
-            <li key={s.id} className="flex gap-3">
-              <span className="w-16 shrink-0">{when(s.at)}</span>
-              <span className="w-36 shrink-0 truncate">{s.source}</span>
-              <span className="min-w-0 flex-1 whitespace-pre-wrap" style={{ color: "var(--text)" }}>
-                {s.note ?? ""}
+            <li key={s.id} className="flex flex-col gap-1">
+              <span className="text-xs" style={{ color: "var(--muted)" }}>
+                {when(s.at)} · {s.source}
               </span>
+              {s.note && (
+                <div className="min-w-0 leading-relaxed" style={{ color: "var(--text)" }}>
+                  <Markdown>{noteMd(s.note)}</Markdown>
+                </div>
+              )}
             </li>
           ))}
         </ul>
