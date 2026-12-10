@@ -60,7 +60,7 @@ for (const p of await prisma.project.findMany({ where: { localPath: { not: null 
         await prisma.observation.create({
           data: {
             projectId: p.id, key: `legacy:${h.id}`, kind: "signal", title: (h.name || h.bet).slice(0, 300),
-            sightings: { create: { source: "import", note: notes?.slice(0, 2000) ?? null } },
+            sightings: { create: { source: "import", note: notes } },
           },
         });
       continue;

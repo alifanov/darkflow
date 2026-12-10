@@ -11,6 +11,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.89.3] — 2026-12-10
+
+### Fixed
+- `import-hypotheses.mjs` no longer cuts a tracking observation's note to 2000 chars (same 20000 cap as hypothesis notes). The 22 notes already cut were restored from the projects' git history (backup: `~/.darkflow/backups/2026-12-10-import-sightings-truncated.csv`).
+
 ## [4.89.2] — 2026-12-10
 
 ### Fixed
