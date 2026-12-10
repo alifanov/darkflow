@@ -146,7 +146,12 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const issue = await prisma.task.findUnique({
     where: { id },
-    include: { project: { select: { name: true, repoUrl: true } }, events: { orderBy: { at: "asc" } } },
+    include: {
+      project: { select: { name: true, repoUrl: true } },
+      events: { orderBy: { at: "asc" } },
+      hypothesis: { select: { id: true, key: true, name: true, bet: true } },
+      observations: { orderBy: { lastSeen: "desc" }, select: { id: true, title: true } },
+    },
   });
   if (!issue) notFound();
 
@@ -211,6 +216,22 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       </div>
 
       {waits && <NeedsYou kind={kind} ask={ask} context={kind === "gate" ? agentNote : null} yes={yes} id={issue.id} number={issue.number} repoUrl={issue.project.repoUrl} />}
+
+      {(issue.hypothesis || issue.observations.length > 0) && (
+        <section id="links" className="flex flex-col gap-1.5 text-sm">
+          <H2>Связано</H2>
+          {issue.hypothesis && (
+            <Link href={`/hypotheses/${issue.hypothesis.id}`} style={{ color: "var(--accent)" }}>
+              → гипотеза {issue.hypothesis.key} {issue.hypothesis.name ?? issue.hypothesis.bet}
+            </Link>
+          )}
+          {issue.observations.map((o) => (
+            <Link key={o.id} href={`/observations/${o.id}`} style={{ color: "var(--accent)" }}>
+              → наблюдение: {o.title}
+            </Link>
+          ))}
+        </section>
+      )}
 
       {issue.body && (
         <section className="flex flex-col gap-3">

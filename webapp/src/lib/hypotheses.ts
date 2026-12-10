@@ -5,6 +5,9 @@ export const STAGES = ["testing", "measuring", "confirmed", "refuted", "abandone
 export const VERDICTS = new Set(["confirmed", "refuted", "abandoned"]);
 export const isStage = (s: unknown): s is (typeof STAGES)[number] => typeof s === "string" && (STAGES as readonly string[]).includes(s);
 
+export const STAGE_RU: Record<string, string> = { testing: "проверяем", measuring: "измеряем", confirmed: "подтверждена", refuted: "опровергнута", abandoned: "брошена" };
+export const STAGE_TONE: Record<string, "cyan" | "amber" | "green" | "red" | "grey"> = { testing: "cyan", measuring: "amber", confirmed: "green", refuted: "red", abandoned: "grey" };
+
 // Text fields a caller may set (`df hyp create/set --<flag>`), API name → column.
 export const TEXT_FIELDS = ["name", "bet", "metric", "baseline", "method", "surface", "ownerAudit", "minData", "rollback", "before", "after", "source", "notes"] as const;
 

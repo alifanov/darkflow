@@ -13,6 +13,12 @@ export type Area = (typeof AREAS)[number];
 export const isArea = (a: unknown): a is Area => typeof a === "string" && (AREAS as readonly string[]).includes(a);
 // No --area given: the routine that saw it decides. ponytail: a name list, add routines here as they appear.
 const PRODUCT_SOURCES = new Set(["analytics-review", "ads-review", "seo-check", "check-ux", "check-design", "mailbox", "mailbox-check", "plan-hypotheses", "retro"]);
+// Russian UI labels (webapp copy is Russian), shared by the list and the detail page.
+export const KIND_RU: Record<string, string> = { incident: "инцидент", defect: "дефект", signal: "сигнал" };
+export const KIND_TONE: Record<string, "red" | "amber" | "cyan"> = { incident: "red", defect: "amber", signal: "cyan" };
+export const AREA_RU: Record<string, string> = { product: "продукт", tech: "техника" };
+export const OBS_STATUSES = ["open", "promoted", "dismissed"] as const;
+export const OBS_STATUS_RU: Record<string, string> = { open: "открыто", promoted: "в работе", dismissed: "отклонено" };
 const areaOf = (source: string): Area => (PRODUCT_SOURCES.has(source) ? "product" : "tech");
 
 // The routine that saw it: routine:<name> → <name>; a sighting without a routine is the caller.

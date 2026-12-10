@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.88.0] — 2026-12-10
+
+### Added
+- Web UI: detail pages for observations (`/observations/[id]` — sightings, linked task and hypothesis) and hypotheses (`/hypotheses/[id]` — all fields, step tasks, source observations). List rows now link to them instead of expanding inline.
+- Web UI: tasks link back — the hypothesis and observation pills in the task list open their pages, and a task page shows a «Связано» block with its hypothesis and observations.
+
 ## [4.87.3] — 2026-12-10
 
 ### Fixed

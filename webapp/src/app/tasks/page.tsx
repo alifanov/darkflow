@@ -37,7 +37,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         priority: true,
         updatedAt: true,
         project: { select: { name: true } },
-        hypothesis: { select: { key: true } },
+        hypothesis: { select: { id: true, key: true } },
+        observations: { select: { id: true }, take: 1 },
         _count: { select: { observations: true } },
       },
     }),
@@ -73,10 +74,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
       <div className="flex flex-col gap-1.5">
         {tasks.map((t) => (
-          <Link
+          // ponytail: stretched-link row — the title link covers the row, pill links sit above it (no nested <a>).
+          <div
             key={t.id}
-            href={`/tasks/${t.id}`}
-            className="flex items-center gap-3 rounded-[10px] px-3.5 py-2.5 hover:brightness-110"
+            className="relative flex items-center gap-3 rounded-[10px] px-3.5 py-2.5 hover:brightness-110"
             style={{ background: "var(--surface)", color: "var(--text)" }}
           >
             {!params.project && (
@@ -87,15 +88,25 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             <span className="w-12 shrink-0 font-mono text-sm" style={{ color: "var(--muted)" }}>
               #{t.number}
             </span>
-            <span className="min-w-0 flex-1 truncate">{t.title}</span>
-            {t.hypothesis && <Pill tone="cyan">{t.hypothesis.key}</Pill>}
-            {t._count.observations > 0 && <Pill>набл. {t._count.observations}</Pill>}
+            <Link href={`/tasks/${t.id}`} className="min-w-0 flex-1 truncate after:absolute after:inset-0" style={{ color: "var(--text)" }}>
+              {t.title}
+            </Link>
+            {t.hypothesis && (
+              <Link href={`/hypotheses/${t.hypothesis.id}`} className="relative z-10">
+                <Pill tone="cyan">{t.hypothesis.key}</Pill>
+              </Link>
+            )}
+            {t.observations[0] && (
+              <Link href={t._count.observations === 1 ? `/observations/${t.observations[0].id}` : `/tasks/${t.id}#links`} className="relative z-10">
+                <Pill>набл. {t._count.observations}</Pill>
+              </Link>
+            )}
             {t.priority && t.priority !== "medium" && <Pill tone={t.priority === "critical" ? "red" : "grey"}>{PRIORITY_LABEL_RU[t.priority] ?? t.priority}</Pill>}
             <Pill tone={t.status === "closed" && t.resolution !== "done" ? "grey" : TONE[t.status] ?? "grey"}>{(t.status === "closed" && t.resolution && RESOLUTION_LABEL_RU[t.resolution]) || (STATUS_LABEL_RU[t.status] ?? t.status)}</Pill>
             <span className="w-16 shrink-0 text-right text-xs" style={{ color: "var(--muted)" }}>
               {when(t.updatedAt)}
             </span>
-          </Link>
+          </div>
         ))}
         {tasks.length === 0 && <p style={{ color: "var(--muted)" }}>Задач нет.</p>}
       </div>

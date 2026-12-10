@@ -1,18 +1,12 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { AREAS, KINDS } from "@/lib/observations";
-import { STATUS_LABEL_RU } from "@/lib/task-status";
+import { AREAS, KINDS, KIND_RU, KIND_TONE, AREA_RU, OBS_STATUSES, OBS_STATUS_RU as STATUS_RU } from "@/lib/observations";
 import { FilterRow, Pill, when } from "@/components/Filters";
 
 export const dynamic = "force-dynamic";
 
 const LIMIT = 300;
-const KIND_RU: Record<string, string> = { incident: "инцидент", defect: "дефект", signal: "сигнал" };
-const KIND_TONE: Record<string, "red" | "amber" | "cyan"> = { incident: "red", defect: "amber", signal: "cyan" };
-const AREA_RU: Record<string, string> = { product: "продукт", tech: "техника" };
-const OBS_STATUSES = ["open", "promoted", "dismissed"] as const;
-const STATUS_RU: Record<string, string> = { open: "открыто", promoted: "в работе", dismissed: "отклонено" };
 
 export default async function ObservationsPage({ searchParams }: { searchParams: Promise<{ project?: string; kind?: string; area?: string; status?: string }> }) {
   const params = await searchParams;
@@ -30,9 +24,8 @@ export default async function ObservationsPage({ searchParams }: { searchParams:
       take: LIMIT,
       include: {
         project: { select: { name: true } },
-        task: { select: { id: true, number: true, status: true } },
-        hypothesis: { select: { key: true, projectId: true } },
-        sightings: { orderBy: { at: "desc" }, take: 10 },
+        task: { select: { number: true } },
+        hypothesis: { select: { key: true } },
         _count: { select: { sightings: true } },
       },
     }),
@@ -59,51 +52,30 @@ export default async function ObservationsPage({ searchParams }: { searchParams:
 
       <div className="flex flex-col gap-1.5">
         {items.map((o) => (
-          <details key={o.id} className="rounded-[10px]" style={{ background: "var(--surface)" }}>
-            <summary className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5">
-              {!params.project && (
-                <span className="w-28 shrink-0 truncate text-sm" style={{ color: "var(--muted)" }}>
-                  {o.project.name}
-                </span>
-              )}
-              <Pill tone={KIND_TONE[o.kind]}>{KIND_RU[o.kind] ?? o.kind}</Pill>
-              {o.area && <Pill>{AREA_RU[o.area] ?? o.area}</Pill>}
-              <span className="min-w-0 flex-1 truncate">{o.title}</span>
-              <span className="font-mono text-xs" style={{ color: "var(--muted)" }} title="Сколько раз видели">
-                {o._count.sightings}×
+          <Link
+            key={o.id}
+            href={`/observations/${o.id}`}
+            className="flex items-center gap-3 rounded-[10px] px-3.5 py-2.5 hover:brightness-110"
+            style={{ background: "var(--surface)", color: "var(--text)" }}
+          >
+            {!params.project && (
+              <span className="w-28 shrink-0 truncate text-sm" style={{ color: "var(--muted)" }}>
+                {o.project.name}
               </span>
-              {o.task && <Pill tone="cyan">#{o.task.number}</Pill>}
-              {o.hypothesis && <Pill tone="cyan">{o.hypothesis.key}</Pill>}
-              <Pill tone={o.status === "open" ? "amber" : "grey"}>{STATUS_RU[o.status] ?? o.status}</Pill>
-              <span className="w-16 shrink-0 text-right text-xs" style={{ color: "var(--muted)" }}>
-                {when(o.lastSeen)}
-              </span>
-            </summary>
-            <div className="flex flex-col gap-2 px-3.5 pb-3 text-sm" style={{ color: "var(--muted)" }}>
-              <span className="font-mono text-xs">{o.key}</span>
-              {o.task && (
-                <Link href={`/tasks/${o.task.id}`} style={{ color: "var(--accent)" }}>
-                  → задача #{o.task.number} ({STATUS_LABEL_RU[o.task.status] ?? o.task.status})
-                </Link>
-              )}
-              {o.hypothesis && (
-                <Link href={`/hypotheses?project=${o.hypothesis.projectId}`} style={{ color: "var(--accent)" }}>
-                  → гипотеза {o.hypothesis.key}
-                </Link>
-              )}
-              <ul className="flex flex-col gap-1">
-                {o.sightings.map((s) => (
-                  <li key={s.id} className="flex gap-3">
-                    <span className="w-16 shrink-0">{when(s.at)}</span>
-                    <span className="w-36 shrink-0 truncate">{s.source}</span>
-                    <span className="min-w-0 flex-1 truncate" style={{ color: "var(--text)" }}>
-                      {s.note ?? ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </details>
+            )}
+            <Pill tone={KIND_TONE[o.kind]}>{KIND_RU[o.kind] ?? o.kind}</Pill>
+            {o.area && <Pill>{AREA_RU[o.area] ?? o.area}</Pill>}
+            <span className="min-w-0 flex-1 truncate">{o.title}</span>
+            <span className="font-mono text-xs" style={{ color: "var(--muted)" }} title="Сколько раз видели">
+              {o._count.sightings}×
+            </span>
+            {o.task && <Pill tone="cyan">#{o.task.number}</Pill>}
+            {o.hypothesis && <Pill tone="cyan">{o.hypothesis.key}</Pill>}
+            <Pill tone={o.status === "open" ? "amber" : "grey"}>{STATUS_RU[o.status] ?? o.status}</Pill>
+            <span className="w-16 shrink-0 text-right text-xs" style={{ color: "var(--muted)" }}>
+              {when(o.lastSeen)}
+            </span>
+          </Link>
         ))}
         {items.length === 0 && <p style={{ color: "var(--muted)" }}>Наблюдений нет.</p>}
       </div>
