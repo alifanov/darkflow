@@ -53,7 +53,7 @@ export default async function HypothesesPage({ searchParams }: { searchParams: P
                 {h.project.name}
               </span>
             )}
-            <span className="w-20 shrink-0 truncate font-mono text-sm" style={{ color: "var(--muted)" }}>
+            <span className="w-32 shrink-0 truncate font-mono text-sm" style={{ color: "var(--muted)" }} title={h.key}>
               {h.key}
             </span>
             <span className="min-w-0 flex-1 truncate">{h.name ?? h.bet}</span>

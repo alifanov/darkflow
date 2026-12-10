@@ -8,13 +8,6 @@ import { Markdown } from "@/components/Markdown";
 
 export const dynamic = "force-dynamic";
 
-// Imported notes are a raw markdown-table row ("| H-035 | text | … |"): one cell per paragraph.
-function noteMd(note: string) {
-  const t = note.trim();
-  if (!t.startsWith("|")) return note;
-  return t.replace(/^\|\s*|\s*\|$/g, "").split(/\s+\|\s+/).join("\n\n");
-}
-
 export default async function ObservationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const o = await prisma.observation.findUnique({
@@ -76,7 +69,7 @@ export default async function ObservationPage({ params }: { params: Promise<{ id
               </span>
               {s.note && (
                 <div className="min-w-0 leading-relaxed" style={{ color: "var(--text)" }}>
-                  <Markdown>{noteMd(s.note)}</Markdown>
+                  <Markdown>{s.note}</Markdown>
                 </div>
               )}
             </li>

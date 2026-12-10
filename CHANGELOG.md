@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.89.2] — 2026-12-10
+
+### Fixed
+- Web UI: the shared Markdown component splits bare imported table rows (`| H-048 | … |`, no header) into paragraphs, so hypothesis notes and observation sightings render everywhere; heading, code and table sizes scale with the surrounding text instead of a fixed `text-xs`.
+- Web UI: hypothesis names in the project sidebar wrap to two lines instead of truncating; the hypotheses list key column is wider.
+
 ## [4.89.1] — 2026-12-10
 
 ### Fixed

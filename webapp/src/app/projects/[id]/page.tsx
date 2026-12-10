@@ -306,11 +306,11 @@ function TasksTab({
           </span>
         )}
         {hypotheses.map((h) => (
-          <Link key={h.id} href={`/hypotheses/${h.id}`} className="flex items-center gap-2 pb-2.5 hover:brightness-125" style={{ borderBottom: "1px solid var(--border)" }}>
-            <span className="shrink-0 font-mono text-xs" style={{ color: "var(--muted)" }}>
+          <Link key={h.id} href={`/hypotheses/${h.id}`} className="flex items-start gap-2 pb-2.5 hover:brightness-125" style={{ borderBottom: "1px solid var(--border)" }}>
+            <span className="shrink-0 pt-0.5 font-mono text-xs" style={{ color: "var(--muted)" }}>
               {h.key}
             </span>
-            <span className="min-w-0 flex-1 truncate">{h.name ?? h.bet}</span>
+            <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug">{h.name ?? h.bet}</span>
             <Pill tone={STAGE_TONE[h.stage] ?? "grey"}>{STAGE_RU[h.stage] ?? h.stage}</Pill>
           </Link>
         ))}

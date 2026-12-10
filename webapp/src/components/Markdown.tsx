@@ -8,21 +8,21 @@ const MD_COMPONENTS = {
   code: ({ children, className }: { children?: ReactNode; className?: string }) => {
     const isBlock = className?.includes("language-");
     return isBlock ? (
-      <pre className="font-mono text-xs whitespace-pre-wrap break-words rounded p-2 my-1" style={{ background: "var(--card)", color: "var(--text)" }}>
+      <pre className="font-mono text-[0.9em] whitespace-pre-wrap break-words rounded p-2 my-1" style={{ background: "var(--card)", color: "var(--text)" }}>
         <code>{children}</code>
       </pre>
     ) : (
-      <code className="font-mono px-1 rounded text-xs" style={{ background: "var(--card)", color: "var(--text)" }}>{children}</code>
+      <code className="font-mono px-1 rounded text-[0.9em]" style={{ background: "var(--card)", color: "var(--text)" }}>{children}</code>
     );
   },
   pre: ({ children }: { children?: ReactNode }) => <>{children}</>,
-  p: ({ children }: { children?: ReactNode }) => <p className="mb-1 last:mb-0">{children}</p>,
+  p: ({ children }: { children?: ReactNode }) => <p className="mb-2 last:mb-0">{children}</p>,
   ul: ({ children }: { children?: ReactNode }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
   ol: ({ children }: { children?: ReactNode }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
   li: ({ children }: { children?: ReactNode }) => <li className="mb-0.5">{children}</li>,
-  h1: ({ children }: { children?: ReactNode }) => <h1 className="text-sm font-bold mb-1">{children}</h1>,
-  h2: ({ children }: { children?: ReactNode }) => <h2 className="text-sm font-semibold mb-1">{children}</h2>,
-  h3: ({ children }: { children?: ReactNode }) => <h3 className="text-xs font-semibold mb-1">{children}</h3>,
+  h1: ({ children }: { children?: ReactNode }) => <h1 className="text-[1.3em] font-bold mt-3 mb-2 first:mt-0">{children}</h1>,
+  h2: ({ children }: { children?: ReactNode }) => <h2 className="text-[1.15em] font-semibold mt-3 mb-2 first:mt-0">{children}</h2>,
+  h3: ({ children }: { children?: ReactNode }) => <h3 className="text-[1.05em] font-semibold mt-3 mb-1.5 first:mt-0">{children}</h3>,
   strong: ({ children }: { children?: ReactNode }) => <strong className="font-semibold">{children}</strong>,
   em: ({ children }: { children?: ReactNode }) => <em className="italic">{children}</em>,
   hr: () => <hr className="my-2 border-t" style={{ borderColor: "var(--border)" }} />,
@@ -33,7 +33,7 @@ const MD_COMPONENTS = {
   ),
   table: ({ children }: { children?: ReactNode }) => (
     <div className="overflow-x-auto my-2">
-      <table className="text-xs border-collapse w-auto" style={{ borderColor: "var(--border)" }}>{children}</table>
+      <table className="text-[0.95em] border-collapse w-auto" style={{ borderColor: "var(--border)" }}>{children}</table>
     </div>
   ),
   thead: ({ children }: { children?: ReactNode }) => <thead>{children}</thead>,
@@ -47,10 +47,18 @@ const MD_COMPONENTS = {
   td: ({ children }: { children?: ReactNode }) => <td className="px-3 py-1">{children}</td>,
 };
 
+// Notes imported from hypotheses.md are bare table rows ("| H-048 | text | … |") with no header,
+// which Markdown renders as plain text with pipes: turn each such row into one paragraph per cell.
+function bareRows(md: string) {
+  const lines = md.trim().split("\n");
+  if (!lines.every((l) => l.trim().startsWith("|")) || lines.some((l) => /^\|[\s:|-]+\|$/.test(l.trim()))) return md;
+  return lines.map((l) => l.trim().replace(/^\|\s*|\s*\|$/g, "").split(/\s+\|\s+/).join("\n\n")).join("\n\n---\n\n");
+}
+
 export function Markdown({ children }: { children: string }) {
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={MD_COMPONENTS}>
-      {children}
+      {bareRows(children)}
     </ReactMarkdown>
   );
 }
