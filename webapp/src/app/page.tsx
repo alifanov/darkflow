@@ -17,7 +17,7 @@ const OTHER_COLOR = "#68717e";
 // Same rule the worker's logs use everywhere: a failed run carries `exit:` in its summary.
 const isError = (summary: string) => summary.includes("exit:");
 
-type FeedItem = { id?: string; at: Date; kind: "ship" | "error" | "run"; routine: string; text: string; project: string; sec?: number | null; output?: string };
+type FeedItem = { id?: string; full?: boolean; at: Date; kind: "ship" | "error" | "run"; routine: string; text: string; project: string; sec?: number | null; output?: string };
 
 const fmtDur = (sec: number) => (sec < 60 ? `${sec}с` : sec < 3600 ? `${Math.round(sec / 60)}м` : `${(sec / 3600).toFixed(1)}ч`);
 
@@ -113,10 +113,16 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   // The agent's report, only for the runs the feed shows — the full set would drag every report in.
   const ids = feed.flatMap((e) => (e.id ? [e.id] : []));
   const outputs = new Map(
-    (await prisma.routineLog.findMany({ where: { id: { in: ids } }, select: { id: true, output: true } })).map((l) => [l.id, (l.output ?? "").trim()]),
+    (await prisma.routineLog.findMany({ where: { id: { in: ids } }, select: { id: true, output: true, sessionId: true } })).map((l) => [l.id, l]),
   );
-  // A failed run keeps only the tail — that is where the error is.
-  for (const e of feed) if (e.id) e.output = e.kind === "error" ? outputs.get(e.id)?.slice(-2000) : outputs.get(e.id);
+  for (const e of feed) {
+    const l = e.id && outputs.get(e.id);
+    if (!l) continue;
+    const out = (l.output ?? "").trim();
+    // A failed run keeps only the tail — that is where the error is.
+    e.output = e.kind === "error" ? out.slice(-2000) : out;
+    e.full = !!l.sessionId;
+  }
 
   const href = (p: Partial<{ period: Period; f: Filter; r: string }>) =>
     `/?period=${p.period ?? period}&f=${p.f ?? filter}${(p.r ?? routineFilter) ? `&r=${encodeURIComponent(p.r ?? routineFilter)}` : ""}`;
@@ -288,12 +294,19 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           );
           const cls = "flex items-center gap-3.5 rounded-lg px-4 py-2.5";
           // Any run opens to what the agent reported; a failed one to the tail of its output.
-          return e.output ? (
+          return e.output || e.full ? (
             <details key={i} className="rounded-lg" style={{ background: "var(--surface)" }}>
               <summary className={`${cls} cursor-pointer list-none`}>{row}</summary>
-              <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words px-4 pb-3 font-mono text-xs" style={{ color: "var(--muted)" }}>
-                {e.output}
-              </pre>
+              {e.output && (
+                <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words px-4 pb-3 font-mono text-xs" style={{ color: "var(--muted)" }}>
+                  {e.output}
+                </pre>
+              )}
+              {e.full && (
+                <Link href={`/logs/${e.id}`} className="block px-4 pb-3 text-sm" style={{ color: "var(--accent)" }}>
+                  весь ход работы →
+                </Link>
+              )}
             </details>
           ) : (
             <div key={i} className={cls} style={{ background: "var(--surface)" }}>

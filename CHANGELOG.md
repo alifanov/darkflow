@@ -11,6 +11,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.91.0] — 2026-12-10
+
+### Added
+- Full transcript of a Claude routine run: the worker now sends the Claude Code `session_id` (`RoutineLog.sessionId`, additive migration), and the new page `/logs/<id>` renders the run step by step — the agent's messages, every tool call, and each tool result (collapsed, capped at 3000 chars). It reads `~/.claude/projects/*/<session>.jsonl`, so transcripts live as long as Claude Code keeps sessions (30 days by default). Overview feed: an expanded run links to it ("весь ход работы →"). Runs before 4.91 and Codex runs show only the final report.
+
 ## [4.90.1] — 2026-12-10
 
 ### Changed

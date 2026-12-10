@@ -194,6 +194,8 @@ model RoutineLog {
   outcome     String?
   // Set by the worker per run; TaskEvent.runId links the tasks this run touched.
   runId       String?
+  // Claude Code session id: the full transcript is ~/.claude/projects/*/<sessionId>.jsonl. Null = before 4.91 or Codex.
+  sessionId   String?
   timestamp   DateTime @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)

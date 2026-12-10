@@ -24,6 +24,7 @@ interface IngestLog {
   routine: string;
   summary: string;
   output?: string;
+  sessionId?: string;
   model?: string;
   costUsd?: number;
   totalTokens?: number;
@@ -169,6 +170,7 @@ export async function POST(req: NextRequest) {
         durationSec: l.durationSec ?? null,
         outcome: l.outcome ?? null,
         runId: l.runId ?? null,
+        sessionId: l.sessionId ?? null,
         timestamp: l.timestamp ? new Date(l.timestamp) : new Date(),
       })),
     });
