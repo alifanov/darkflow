@@ -194,7 +194,7 @@ model RoutineLog {
   outcome     String?
   // Set by the worker per run; TaskEvent.runId links the tasks this run touched.
   runId       String?
-  // Claude Code session id: the full transcript is ~/.claude/projects/*/<sessionId>.jsonl. Null = before 4.91 or Codex.
+  // Unused since 4.92.3 (the transcript page was removed); kept until the owner approves the DROP.
   sessionId   String?
   timestamp   DateTime @default(now())
 

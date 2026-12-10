@@ -143,9 +143,6 @@ export default async function RetroPage() {
               </summary>
               <div className="mt-3 text-sm leading-relaxed">
                 <Markdown>{r.output!}</Markdown>
-                <Link href={`/logs/${r.id}`} className="mt-2 inline-block text-[13px] hover:underline" style={{ color: "var(--accent)" }}>
-                  Полная расшифровка →
-                </Link>
               </div>
             </details>
           ))}

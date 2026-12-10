@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { LocalTime } from "@/components/LocalTime";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -11,7 +10,6 @@ interface LogRowProps {
   routine: string;
   summary: string;
   output: string | null;
-  sessionId?: string | null;
   costUsd?: number | null;
   totalTokens?: number | null;
   timestamp: string;
@@ -25,9 +23,9 @@ export function logIsError(summary: string): boolean {
   return summary.includes("exit:");
 }
 
-export function LogRow({ id, routine, summary, output, sessionId, costUsd, totalTokens, timestamp, isError, project }: LogRowProps) {
+export function LogRow({ id, routine, summary, output, costUsd, totalTokens, timestamp, isError, project }: LogRowProps) {
   const [open, setOpen] = useState(false);
-  const expandable = !!output || !!sessionId;
+  const expandable = !!output;
 
   return (
     <>
@@ -88,11 +86,6 @@ export function LogRow({ id, routine, summary, output, sessionId, costUsd, total
       {open && expandable && (
         <tr style={{ borderBottom: "1px solid var(--border)" }}>
           <td colSpan={project != null ? 8 : 7} className="px-4 pb-4 pt-1">
-            {sessionId && (
-              <Link href={`/logs/${id}`} className="mb-2 block text-sm" style={{ color: "var(--accent)" }}>
-                весь ход работы →
-              </Link>
-            )}
             {output && (
             <div
               className="text-xs overflow-auto max-h-[500px] p-3 rounded prose prose-invert prose-xs max-w-none"

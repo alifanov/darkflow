@@ -8,7 +8,6 @@ export interface RoutineLogItem {
   routine: string;
   summary: string;
   output: string | null;
-  sessionId?: string | null;
   costUsd: number | null;
   totalTokens: number | null;
   timestamp: string;
@@ -96,7 +95,6 @@ export function RoutineLogsTable({ logs }: { logs: RoutineLogItem[] }) {
               routine={l.routine}
               summary={l.summary}
               output={l.output}
-              sessionId={l.sessionId}
               costUsd={l.costUsd}
               totalTokens={l.totalTokens}
               timestamp={l.timestamp}

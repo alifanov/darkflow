@@ -1412,7 +1412,7 @@ run_routine() {
   start_heartbeat_loop "$name"
 
   local agent_output _stream_file
-  local _cost_json="" _tokens_json="" _session_json=""   # JSON fragments for PENDING_LOGS (empty = omit)
+  local _cost_json="" _tokens_json=""   # JSON fragments for PENDING_LOGS (empty = omit)
   # Persist the engine + model used for this run so the web UI can break spend
   # down by command. We prefix the model name with the engine ("claude" or
   # "codex") so the analytics page distinguishes e.g. claude:sonnet from
@@ -1477,9 +1477,6 @@ run_routine() {
       _tokens=$(jq -r '[.usage.input_tokens, .usage.output_tokens, .usage.cache_creation_input_tokens, .usage.cache_read_input_tokens] | map(select(. != null)) | add // empty' <<< "$_raw")
       [[ -n "$_cost" ]]   && _cost_json=",\"costUsd\":${_cost}"
       [[ -n "$_tokens" ]] && _tokens_json=",\"totalTokens\":${_tokens}"
-      # The full transcript stays in ~/.claude/projects/*/<session_id>.jsonl; the web UI opens it by this id.
-      local _sid; _sid=$(jq -r '.session_id // empty' <<< "$_raw")
-      [[ -n "$_sid" ]] && _session_json=",\"sessionId\":\"${_sid}\""
     else
       # Non-JSON stdout (crash/partial) — keep raw text, leave metrics empty.
       agent_output="$_raw"
@@ -1522,7 +1519,7 @@ run_routine() {
   local ts; ts=$(date -u +%FT%TZ)
   local output_json
   output_json=$(jq -Rsa '.' <<< "$agent_output")
-  plog "$([[ "$exit_code" == 0 ]] && echo ok || echo fail)" "{\"routine\":\"${name}\",\"summary\":\"ran ${name} — ${status_str}\",\"output\":${output_json}${_model_json}${_cost_json}${_tokens_json}${_session_json},\"durationSec\":$(( $(now_epoch) - _t0 )),\"timestamp\":\"${ts}\"}"
+  plog "$([[ "$exit_code" == 0 ]] && echo ok || echo fail)" "{\"routine\":\"${name}\",\"summary\":\"ran ${name} — ${status_str}\",\"output\":${output_json}${_model_json}${_cost_json}${_tokens_json},\"durationSec\":$(( $(now_epoch) - _t0 )),\"timestamp\":\"${ts}\"}"
 
   return $exit_code
 }

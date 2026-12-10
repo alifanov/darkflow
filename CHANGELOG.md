@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.92.3] — 2026-12-10
+
+### Removed
+- Web UI: страница полной расшифровки запуска `/logs/<id>`, ссылки «весь ход работы →» / «Полная расшифровка →» и `lib/transcript.ts`. Остаётся только итоговое сообщение агента (`RoutineLog.output`).
+- Воркер больше не шлёт `sessionId`, ingest его не пишет. Колонка `RoutineLog.sessionId` пока в базе (не используется) — DROP только с одобрения владельца.
+
 ## [4.92.2] — 2026-12-10
 
 ### Changed
