@@ -194,8 +194,6 @@ model RoutineLog {
   outcome     String?
   // Set by the worker per run; TaskEvent.runId links the tasks this run touched.
   runId       String?
-  // Unused since 4.92.3 (the transcript page was removed); kept until the owner approves the DROP.
-  sessionId   String?
   timestamp   DateTime @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)

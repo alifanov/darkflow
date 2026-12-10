@@ -11,6 +11,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.92.4] — 2026-12-11
+
+### Removed
+- DB: колонка `RoutineLog.sessionId` удалена (одобрено владельцем). Бэкап — `~/.darkflow/backups/2026-12-11-routinelog-sessionid.csv.gz`. Применяется `make reload` (`prisma migrate deploy`).
+
 ## [4.92.3] — 2026-12-10
 
 ### Removed
