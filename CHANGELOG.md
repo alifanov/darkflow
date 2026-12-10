@@ -11,6 +11,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.92.2] — 2026-12-10
+
+### Changed
+- Web UI, лента обзора: раскрытый отчёт рутины рендерится как Markdown (жирный, списки, код). Хвост вывода упавшего запуска остаётся сырым текстом.
+
 ## [4.92.1] — 2026-12-10
 
 ### Changed

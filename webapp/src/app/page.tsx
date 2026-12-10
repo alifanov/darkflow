@@ -1,5 +1,6 @@
 import { summaryRu } from "@/lib/routines";
 import Link from "next/link";
+import { Markdown } from "@/components/Markdown";
 import { prisma } from "@/lib/prisma";
 import { NeedsYou } from "@/components/NeedsYou";
 
@@ -297,11 +298,16 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           return e.output || e.full ? (
             <details key={i} className="rounded-lg" style={{ background: "var(--surface)" }}>
               <summary className={`${cls} cursor-pointer list-none`}>{row}</summary>
-              {e.output && (
-                <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words px-4 pb-3 font-mono text-xs" style={{ color: "var(--muted)" }}>
-                  {e.output}
-                </pre>
-              )}
+              {e.output &&
+                (e.kind === "error" ? (
+                  <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words px-4 pb-3 font-mono text-xs" style={{ color: "var(--muted)" }}>
+                    {e.output}
+                  </pre>
+                ) : (
+                  <div className="max-h-96 overflow-auto break-words px-4 pb-3 text-sm leading-relaxed">
+                    <Markdown>{e.output}</Markdown>
+                  </div>
+                ))}
               {e.full && (
                 <Link href={`/logs/${e.id}`} className="block px-4 pb-3 text-sm" style={{ color: "var(--accent)" }}>
                   весь ход работы →
