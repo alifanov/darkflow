@@ -24,8 +24,8 @@ export default async function ObservationsPage({ searchParams }: { searchParams:
       take: LIMIT,
       include: {
         project: { select: { name: true } },
-        task: { select: { number: true } },
-        hypothesis: { select: { key: true } },
+        tasks: { orderBy: { number: "desc" }, select: { id: true, number: true } },
+        hypothesis: { select: { id: true, key: true } },
         _count: { select: { sightings: true } },
       },
     }),
@@ -52,10 +52,10 @@ export default async function ObservationsPage({ searchParams }: { searchParams:
 
       <div className="flex flex-col gap-1.5">
         {items.map((o) => (
-          <Link
+          // ponytail: stretched-link row (as in /tasks) — the title covers the row, pill links sit above it.
+          <div
             key={o.id}
-            href={`/observations/${o.id}`}
-            className="flex items-center gap-3 rounded-[10px] px-3.5 py-2.5 hover:brightness-110"
+            className="relative flex items-center gap-3 rounded-[10px] px-3.5 py-2.5 hover:brightness-110"
             style={{ background: "var(--surface)", color: "var(--text)" }}
           >
             {!params.project && (
@@ -65,17 +65,27 @@ export default async function ObservationsPage({ searchParams }: { searchParams:
             )}
             <Pill tone={KIND_TONE[o.kind]}>{KIND_RU[o.kind] ?? o.kind}</Pill>
             {o.area && <Pill>{AREA_RU[o.area] ?? o.area}</Pill>}
-            <span className="min-w-0 flex-1 truncate">{o.title}</span>
+            <Link href={`/observations/${o.id}`} className="min-w-0 flex-1 truncate after:absolute after:inset-0" style={{ color: "var(--text)" }}>
+              {o.title}
+            </Link>
             <span className="font-mono text-xs" style={{ color: "var(--muted)" }} title="Сколько раз видели">
               {o._count.sightings}×
             </span>
-            {o.task && <Pill tone="cyan">#{o.task.number}</Pill>}
-            {o.hypothesis && <Pill tone="cyan">{o.hypothesis.key}</Pill>}
+            {o.tasks.map((t) => (
+              <Link key={t.id} href={`/tasks/${t.id}`} className="relative z-10" title="Задача">
+                <Pill tone="cyan">#{t.number}</Pill>
+              </Link>
+            ))}
+            {o.hypothesis && (
+              <Link href={`/hypotheses/${o.hypothesis.id}`} className="relative z-10" title="Гипотеза">
+                <Pill tone="cyan">{o.hypothesis.key}</Pill>
+              </Link>
+            )}
             <Pill tone={o.status === "open" ? "amber" : "grey"}>{STATUS_RU[o.status] ?? o.status}</Pill>
             <span className="w-16 shrink-0 text-right text-xs" style={{ color: "var(--muted)" }}>
               {when(o.lastSeen)}
             </span>
-          </Link>
+          </div>
         ))}
         {items.length === 0 && <p style={{ color: "var(--muted)" }}>Наблюдений нет.</p>}
       </div>

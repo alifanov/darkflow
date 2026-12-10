@@ -168,7 +168,7 @@ if [[ "${1:-}" == "obs" ]]; then
       done
       _api GET "/api/observations?${qs}" \
         | jq -r '.[] | "\(.key) [\(.kind)\(if .area then "/\(.area)" else "" end), \(.status)] seen=\(._count.sightings) last=\(.lastSeen[:10])"
-            + (if .task then " → #\(.task.number) (\(.task.status))" else "" end)
+            + (if (.tasks // [] | length) > 0 then " → " + ([.tasks[] | "#\(.number) (\(.status))"] | join(", ")) else "" end)
             + (if .hypothesis then " → \(.hypothesis.key) (\(.hypothesis.stage))" else "" end) + ": \(.title)"'
       ;;
     dismiss)

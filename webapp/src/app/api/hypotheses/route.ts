@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createHypothesis, hypothesisData } from "@/lib/hypotheses";
-import { keyList } from "@/lib/observations";
+import { keyList, promote } from "@/lib/observations";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +32,6 @@ export async function POST(req: NextRequest) {
   const parsed = hypothesisData(b);
   if ("error" in parsed) return NextResponse.json(parsed, { status: 400 });
   const h = await createHypothesis(project.id, { ...(parsed.data as object), bet: b.bet.trim() });
-  const obs = keyList(b.obs);
-  if (obs.length)
-    await prisma.observation.updateMany({ where: { projectId: project.id, key: { in: obs } }, data: { hypothesisId: h.id, status: "promoted" } });
+  await promote(project.id, keyList(b.obs), { hypothesisId: h.id });
   return NextResponse.json({ key: h.key, stage: h.stage });
 }

@@ -5,6 +5,7 @@ import { STATUS_LABEL_RU } from "@/lib/task-status";
 import { Pill, when } from "@/components/Filters";
 import { KIND_RU, KIND_TONE, AREA_RU, OBS_STATUS_RU } from "@/lib/observations";
 import { Markdown } from "@/components/Markdown";
+import { ObservationActions } from "@/components/ObservationActions";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,8 @@ export default async function ObservationPage({ params }: { params: Promise<{ id
   const o = await prisma.observation.findUnique({
     where: { id },
     include: {
-      project: { select: { name: true } },
-      task: { select: { id: true, number: true, title: true, status: true } },
+      project: { select: { name: true, repoUrl: true } },
+      tasks: { orderBy: { number: "desc" }, select: { id: true, number: true, title: true, status: true } },
       hypothesis: { select: { id: true, key: true, name: true, bet: true } },
       sightings: { orderBy: { at: "desc" } },
     },
@@ -42,19 +43,23 @@ export default async function ObservationPage({ params }: { params: Promise<{ id
         </span>
       </div>
 
-      {(o.task || o.hypothesis) && (
+      {(o.tasks.length > 0 || o.hypothesis) && (
         <div className="flex flex-col gap-1.5 text-sm">
-          {o.task && (
-            <Link href={`/tasks/${o.task.id}`} style={{ color: "var(--accent)" }}>
-              → задача #{o.task.number} {o.task.title} ({STATUS_LABEL_RU[o.task.status] ?? o.task.status})
+          {o.tasks.map((t) => (
+            <Link key={t.id} href={`/tasks/${t.id}`} style={{ color: "var(--accent)" }}>
+              → задача #{t.number} {t.title} ({STATUS_LABEL_RU[t.status] ?? t.status})
             </Link>
-          )}
+          ))}
           {o.hypothesis && (
             <Link href={`/hypotheses/${o.hypothesis.id}`} style={{ color: "var(--accent)" }}>
               → гипотеза {o.hypothesis.key} {o.hypothesis.name ?? o.hypothesis.bet}
             </Link>
           )}
         </div>
+      )}
+
+      {o.status !== "dismissed" && (
+        <ObservationActions repoUrl={o.project.repoUrl} obsKey={o.key} title={o.title} note={o.sightings[0]?.note ?? null} hasHypothesis={!!o.hypothesis} />
       )}
 
       <section className="flex flex-col gap-2">

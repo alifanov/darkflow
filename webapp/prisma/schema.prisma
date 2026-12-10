@@ -111,7 +111,8 @@ model Task {
   // The bet this task is a step of (`df task create --hyp H-012`).
   hypothesisId String?
   hypothesis   Hypothesis?   @relation(fields: [hypothesisId], references: [id], onDelete: SetNull)
-  // The incident/defect observations this task fixes (`df task create --obs <key>`).
+  // The observations this task fixes (`df task create --obs <key>`); many-to-many — one observation
+  // can spawn several tasks (a regression after the first one closed, or a split fix).
   observations Observation[]
   // Lifecycle timestamps. createdAt is set once on POST /api/tasks; closedAt
   // is set when status transitions to "closed". Nullable for old rows imported
@@ -266,8 +267,7 @@ model Observation {
   area         String?
   title        String
   status       String                @default("open") // open | promoted | dismissed
-  taskId       String?
-  task         Task?                 @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  tasks        Task[]
   hypothesisId String?
   hypothesis   Hypothesis?           @relation(fields: [hypothesisId], references: [id], onDelete: SetNull)
   createdAt    DateTime              @default(now())

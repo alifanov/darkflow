@@ -36,7 +36,7 @@ export async function recordSighting(
     create: { projectId, key: input.key, kind: input.kind, title: input.title, area: input.area ?? areaOf(source) },
     // An existing area is kept unless given explicitly — a manual reclassification sticks.
     update: { kind: input.kind, title: input.title, lastSeen: new Date(), ...(input.area && { area: input.area }) },
-    include: { task: { select: { number: true, status: true } }, hypothesis: { select: { key: true } } },
+    include: { tasks: { orderBy: { number: "desc" }, select: { id: true, number: true, status: true } }, hypothesis: { select: { key: true } } },
   });
   await prisma.observationSighting.create({ data: { observationId: obs.id, source, runId: by.runId, note: input.note?.slice(0, 2000) ?? null } });
 
@@ -56,14 +56,15 @@ export async function recordSighting(
     }),
   ]);
   const streak = streakOf(runs.map((r) => r.runId!), new Set(mine.map((s) => s.runId!)), by.runId);
-  const decision = decide({ kind: input.kind, status: obs.status, task: obs.task, hypothesis: !!obs.hypothesis, streak, sources: today.length, runs: (await tuningOf(projectId)).obsRuns });
+  const openTask = obs.tasks.find((t) => t.status !== "closed") ?? null;
+  const decision = decide({ kind: input.kind, status: obs.status, task: openTask, hypothesis: !!obs.hypothesis, streak, sources: today.length, runs: (await tuningOf(projectId)).obsRuns });
 
-  // Seen again after its task closed: a regression. Unlink, so the new task can take it; the old
-  // task keeps a `regressed` event, so the link is not lost (retro counts these).
-  if (decision === "file-task" && obs.taskId) {
+  // Seen again after all its tasks closed: a regression. The old tasks stay linked (history); the
+  // newest gets a `regressed` event (retro counts these), once — status "open" marks it done.
+  if (decision === "file-task" && obs.status === "promoted" && obs.tasks[0]) {
     await prisma.$transaction([
-      prisma.observation.update({ where: { id: obs.id }, data: { taskId: null, status: "open" } }),
-      eventOp(obs.taskId, "regressed", by, { note: obs.key }),
+      prisma.observation.update({ where: { id: obs.id }, data: { status: "open" } }),
+      eventOp(obs.tasks[0].id, "regressed", by, { note: obs.key }),
     ]);
   }
 
@@ -72,9 +73,19 @@ export async function recordSighting(
     key: obs.key,
     streak,
     sources: today.length,
-    ...(decision === "linked" && { task: obs.task!.number }),
+    ...(decision === "linked" && { task: openTask!.number }),
     ...(obs.hypothesis && { hypothesis: obs.hypothesis.key }),
   };
+}
+
+// Link observations (by key) to a task or a hypothesis and mark them promoted.
+export async function promote(projectId: string, keys: string[], to: { taskId: string } | { hypothesisId: string }) {
+  if (!keys.length) return;
+  const where = { projectId, key: { in: keys } };
+  if ("hypothesisId" in to) return prisma.observation.updateMany({ where, data: { hypothesisId: to.hypothesisId, status: "promoted" } });
+  const ids = await prisma.observation.findMany({ where, select: { id: true } });
+  await prisma.task.update({ where: { id: to.taskId }, data: { observations: { connect: ids } } });
+  await prisma.observation.updateMany({ where, data: { status: "promoted" } });
 }
 
 // "a, b" | ["a","b"] → keys

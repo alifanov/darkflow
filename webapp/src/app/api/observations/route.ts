@@ -18,13 +18,14 @@ export async function GET(req: NextRequest) {
     orderBy: { lastSeen: "desc" },
     select: {
       key: true, kind: true, area: true, title: true, status: true, createdAt: true, lastSeen: true,
-      task: { select: { number: true, status: true } },
+      tasks: { orderBy: { number: "desc" }, select: { number: true, status: true } },
       hypothesis: { select: { key: true, stage: true } },
       _count: { select: { sightings: true } },
       sightings: { orderBy: { at: "desc" }, take: 3, select: { source: true, note: true, at: true } },
     },
   });
-  return NextResponse.json(rows);
+  // `task` (the newest) keeps df builds older than 4.90 printing the link.
+  return NextResponse.json(rows.map((r) => ({ ...r, task: r.tasks[0] ?? null })));
 }
 
 // POST {repoUrl, key, kind, title, note?, source?, area?} — `df obs seen`: one sighting + what to do next.

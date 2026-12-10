@@ -11,6 +11,13 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.90.0] — 2026-12-10
+
+### Changed
+- One observation can now lead to several tasks (`Observation.taskId` → many-to-many `Observation.tasks`). Existing links are copied by the migration (backup: `~/.darkflow/backups/2026-12-10-observation-taskid.csv`). A regression no longer unlinks the closed task — the new one is linked next to it. `df obs list` prints every task.
+- Web UI: on `/observations` the `#N` / `H-xxx` pills are links to the task / hypothesis.
+- Web UI: an observation page has «Создать задачу» (approved) and «Создать гипотезу» buttons that link the new item to the observation.
+
 ## [4.89.3] — 2026-12-10
 
 ### Fixed

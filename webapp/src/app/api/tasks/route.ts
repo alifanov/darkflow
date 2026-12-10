@@ -5,7 +5,7 @@ import { isPriority, isTaskStatus, PRIORITY_LABEL_RU, TASK_STATUSES } from "@/li
 import { GATES, isGate } from "@/lib/gates";
 import { createWithNextNumber } from "@/lib/tasks";
 import { callerOf } from "@/lib/task-events";
-import { keyList } from "@/lib/observations";
+import { keyList, promote } from "@/lib/observations";
 
 export const dynamic = "force-dynamic";
 
@@ -122,10 +122,7 @@ export async function POST(req: NextRequest) {
     hypothesisId: hyp?.id ?? null,
     ...(status === "closed" && { closedAt: new Date(), resolution: "done" }),
   }, callerOf(req), heldReason);
-  const obs = keyList(body.obs);
-  if (obs.length) {
-    await prisma.observation.updateMany({ where: { projectId: project.id, key: { in: obs } }, data: { taskId: task.id, status: "promoted" } });
-  }
+  await promote(project.id, keyList(body.obs), { taskId: task.id });
 
   return NextResponse.json({ number: task.number, id: task.id, status: task.status, ...(downgraded && { downgraded }) });
 }
