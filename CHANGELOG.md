@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.91.1] — 2026-12-10
+
+### Changed
+- Web UI, `/logs` ("все запуски"): an expanded run links to its full transcript too.
+- Past runs got their transcripts: a one-off backfill matched 790 persisted Claude Code sessions to `RoutineLog` rows by routine + finish time (±90 s, project by cwd outside worktrees; no ambiguous matches) — every paid run of the last 30 days now opens step by step.
+
 ## [4.91.0] — 2026-12-10
 
 ### Added
