@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Pill } from "@/components/Filters";
+import { STAGE_RU, STAGE_TONE } from "@/lib/hypotheses";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ProjectSettingsForm } from "@/components/ProjectSettingsForm";
@@ -75,6 +77,8 @@ export default async function ProjectPage({
     include: {
       tasks: { where: { status: { not: "closed" } }, orderBy: { number: "desc" } },
       routineConfigs: { orderBy: { name: "asc" } },
+      hypotheses: { where: { stage: { in: ["testing", "measuring"] } }, orderBy: { createdAt: "desc" }, select: { id: true, key: true, name: true, bet: true, stage: true } },
+      _count: { select: { observations: { where: { status: "open" } } } },
       analyticsSnapshots: { orderBy: { capturedAt: "desc" }, take: 1 },
       routineLogs: {
         where: { routine: "observability-check", costUsd: { gt: 0 } },
@@ -129,6 +133,8 @@ export default async function ProjectPage({
           tasks={project.tasks}
           profit={project.analyticsSnapshots[0]?.profit7d ?? null}
           routines={routines}
+          hypotheses={project.hypotheses}
+          openObservations={project._count.observations}
         />
       )}
       {activeTab === "routines" && <RoutinesList projectId={project.id} routines={routines} />}
@@ -198,7 +204,21 @@ function chipOf(i: TaskRow): string | null {
   return null;
 }
 
-function TasksTab({ projectId, tasks, profit, routines }: { projectId: string; tasks: TaskRow[]; profit: number | null; routines: EffectiveRoutine[] }) {
+function TasksTab({
+  projectId,
+  tasks,
+  profit,
+  routines,
+  hypotheses,
+  openObservations,
+}: {
+  projectId: string;
+  tasks: TaskRow[];
+  profit: number | null;
+  routines: EffectiveRoutine[];
+  hypotheses: { id: string; key: string; name: string | null; bet: string; stage: string }[];
+  openObservations: number;
+}) {
   const waits = (i: TaskRow) => i.status === "needs-human" || (i.status === "proposed" && isGate(i.gate) && !i.heldReason);
   const groups = [
     { title: "Ждут тебя", color: "var(--yellow)", items: tasks.filter(waits) },
@@ -277,6 +297,28 @@ function TasksTab({ projectId, tasks, profit, routines }: { projectId: string; t
         ))}
         <Link href={`/projects/${projectId}?tab=routines`} className="text-sm" style={{ color: "var(--accent)" }}>
           Все {routines.length} рутин{off ? ` · ${off} выключено` : ""}
+        </Link>
+
+        <h2 className="mt-4 text-base font-semibold">Гипотезы в работе</h2>
+        {hypotheses.length === 0 && (
+          <span className="text-sm" style={{ color: "var(--muted)" }}>
+            Нет активных.
+          </span>
+        )}
+        {hypotheses.map((h) => (
+          <Link key={h.id} href={`/hypotheses/${h.id}`} className="flex items-center gap-2 pb-2.5 hover:brightness-125" style={{ borderBottom: "1px solid var(--border)" }}>
+            <span className="shrink-0 font-mono text-xs" style={{ color: "var(--muted)" }}>
+              {h.key}
+            </span>
+            <span className="min-w-0 flex-1 truncate">{h.name ?? h.bet}</span>
+            <Pill tone={STAGE_TONE[h.stage] ?? "grey"}>{STAGE_RU[h.stage] ?? h.stage}</Pill>
+          </Link>
+        ))}
+        <Link href={`/hypotheses?project=${projectId}`} className="text-sm" style={{ color: "var(--accent)" }}>
+          Все гипотезы
+        </Link>
+        <Link href={`/observations?project=${projectId}&status=open`} className="text-sm" style={{ color: "var(--accent)" }}>
+          Открытые наблюдения · {openObservations}
         </Link>
       </aside>
     </div>

@@ -105,7 +105,7 @@ export default async function RetroPage() {
         tasks: {
           where: { resolution: "done", closedAt: { gte: weekAgo } },
           orderBy: { closedAt: "desc" },
-          select: { id: true, number: true, title: true, hypothesis: { select: { name: true, bet: true, stage: true, until: true } } },
+          select: { id: true, number: true, title: true, hypothesis: { select: { id: true, name: true, bet: true, stage: true, until: true } } },
         },
       },
     }),
@@ -200,9 +200,15 @@ export default async function RetroPage() {
                   <Link href={`/tasks/${t.id}`} className="min-w-0 flex-1 truncate hover:underline">
                     {t.title} <span style={{ color: "var(--muted)" }}>· #{t.number}</span>
                   </Link>
-                  <span className="shrink-0 whitespace-nowrap text-[13px]" style={{ color: t.result.color }}>
-                    {t.result.text}
-                  </span>
+                  {t.hypothesis ? (
+                    <Link href={`/hypotheses/${t.hypothesis.id}`} className="shrink-0 whitespace-nowrap text-[13px] hover:underline" style={{ color: t.result.color }} title={t.hypothesis.name ?? t.hypothesis.bet}>
+                      {t.result.text}
+                    </Link>
+                  ) : (
+                    <span className="shrink-0 whitespace-nowrap text-[13px]" style={{ color: t.result.color }}>
+                      {t.result.text}
+                    </span>
+                  )}
                 </div>
               ))}
               {p.tasks.length > 8 && (

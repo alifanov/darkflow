@@ -11,6 +11,12 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.89.0] — 2026-12-10
+
+### Added
+- Web UI: project page sidebar lists the project's active hypotheses (testing / measuring) linking to their pages, plus links to all its hypotheses and its open observations.
+- Web UI: on `/retro` a shipped task's hypothesis verdict links to the hypothesis page.
+
 ## [4.88.0] — 2026-12-10
 
 ### Added
