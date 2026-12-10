@@ -11,6 +11,11 @@ Categories:
 - **Installer** — changes to `install.sh` or `update.sh`
 - **Docs** — README, CLAUDE.md template, or other documentation
 
+## [4.92.1] — 2026-12-10
+
+### Changed
+- Web UI «Ретро»: вернулись 4 плитки метрик недели (выкачено, заработано, прошли ревью, откаты) и добавлен последний отчёт ретро по каждому проекту (раскрывается, со ссылкой на полную расшифровку).
+
 ## [4.92.0] — 2026-12-10
 
 ### Changed

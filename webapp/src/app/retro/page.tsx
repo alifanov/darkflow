@@ -28,12 +28,29 @@ function H2({ children }: { children: React.ReactNode }) {
   );
 }
 
+async function loopNumbers(from: Date, to: Date) {
+  const span = { gte: from, lt: to };
+  const active = { project: { active: true } };
+  const ev = (kind: string | string[]) => ({ task: active, at: span, kind: typeof kind === "string" ? kind : { in: kind } });
+  const [shipped, reviewed, passed, reverts, profit] = await Promise.all([
+    prisma.task.count({ where: { ...active, resolution: "done", closedAt: span } }),
+    prisma.taskEvent.count({ where: ev(["verify-pass", "verify-fail"]) }),
+    prisma.taskEvent.count({ where: ev("verify-pass") }),
+    // Both the worker's live-check revert and the owner's «Откатить».
+    prisma.taskEvent.count({ where: ev("reverted") }),
+    prisma.project.findMany({ where: { active: true }, select: { analyticsSnapshots: { orderBy: { capturedAt: "desc" }, take: 1, select: { profit7d: true } } } }),
+  ]);
+  const profits = profit.map((p) => p.analyticsSnapshots[0]?.profit7d).filter((n): n is number => n != null);
+  return { shipped, reviewed, passed, reverts, profit: profits.length ? profits.reduce((a, b) => a + b, 0) : null };
+}
+
 // «Ретро»: what the weekly retro proposes to improve in the loop — each proposal with its
 // «what to change / cases / metric» body, grouped by retro date. Pending ones are answered here.
 export default async function RetroPage() {
   const now = new Date();
   const since = new Date(now.getTime() - 56 * 86_400_000); // ponytail: last 8 weeks, add paging when it gets long
-  const [proposals, projects] = await Promise.all([
+  const [cur, proposals, projects] = await Promise.all([
+    loopNumbers(new Date(now.getTime() - 7 * 86_400_000), now),
     prisma.task.findMany({
       where: { project: { active: true }, source: "retro", createdAt: { gte: since } },
       orderBy: [{ createdAt: "desc" }, { number: "desc" }],
@@ -57,6 +74,8 @@ export default async function RetroPage() {
         name: true,
         modules: true,
         routineConfigs: true,
+        // The retro run's own report: the week's main problem and what needs the owner.
+        routineLogs: { where: { routine: "retro", output: { not: null } }, orderBy: { timestamp: "desc" }, take: 1, select: { id: true, timestamp: true, output: true } },
         tuningChanges: {
           where: { at: { gte: since }, revertedAt: null, actor: { not: "owner" } },
           orderBy: { at: "desc" },
@@ -76,6 +95,13 @@ export default async function RetroPage() {
   }
   const tuning = projects.flatMap((p) => p.tuningChanges.map((c) => ({ ...c, projectId: p.id, project: p.name })));
   const box = { background: "var(--surface)" };
+  const reports = projects.flatMap((p) => p.routineLogs.map((l) => ({ ...l, project: p.name })));
+  const tiles = [
+    { n: String(cur.shipped), label: "выкачено за неделю", color: "var(--green)" },
+    { n: cur.profit == null ? "—" : `$${Math.round(cur.profit)}`, label: "заработано за неделю" },
+    { n: cur.reviewed ? `${cur.passed} из ${cur.reviewed}` : "—", label: "прошли ревью", color: cur.reviewed && cur.passed < cur.reviewed ? "#f2cf8a" : undefined },
+    { n: String(cur.reverts), label: "откатов", color: cur.reverts ? "var(--red)" : undefined },
+  ];
 
   return (
     <div className="flex flex-col gap-7">
@@ -90,6 +116,41 @@ export default async function RetroPage() {
       <p className="-mt-4 text-sm" style={{ color: "var(--muted)" }}>
         Раз в неделю система смотрит на свои сбои и повторы и предлагает, что поменять в правилах.
       </p>
+
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {tiles.map((t) => (
+          <div key={t.label} className="flex flex-col gap-1.5 rounded-xl p-4" style={box}>
+            <span className="font-mono text-[28px] font-medium leading-none" style={{ color: t.color ?? "var(--text)" }}>
+              {t.n}
+            </span>
+            <span className="text-[13px]" style={{ color: "#c9d0da" }}>
+              {t.label}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {reports.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <H2>Последний отчёт ретро</H2>
+          {reports.map((r) => (
+            <details key={r.id} className="rounded-xl px-4 py-3" style={box}>
+              <summary className="flex cursor-pointer list-none items-baseline gap-3">
+                <span className="min-w-0 flex-1 font-semibold">{r.project}</span>
+                <span className="text-[13px]" style={{ color: "var(--muted)" }}>
+                  {day(r.timestamp)}
+                </span>
+              </summary>
+              <div className="mt-3 text-sm leading-relaxed">
+                <Markdown>{r.output!}</Markdown>
+                <Link href={`/logs/${r.id}`} className="mt-2 inline-block text-[13px] hover:underline" style={{ color: "var(--accent)" }}>
+                  Полная расшифровка →
+                </Link>
+              </div>
+            </details>
+          ))}
+        </section>
+      )}
 
       {pending.length > 0 && (
         <section className="flex flex-col gap-2">
