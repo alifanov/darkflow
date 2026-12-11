@@ -164,6 +164,10 @@ glog() {
 # is the source of truth). `webapp_url` and `version` are machine-global and come
 # from ~/.darkflow/config; secrets like gh_token are no longer stored per project.
 # The legacy snake_case keys are kept so call sites don't change.
+# Worker-written task comments are read by the owner: pick the project's language.
+# ponytail: only Russian has a translation; add a third argument when another language needs one.
+say() { case "$(darkflow_val language English)" in [Rr]u*|[Рр]ус*) printf '%s' "$2" ;; *) printf '%s' "$1" ;; esac; }
+
 darkflow_val() {
   local key="$1" default="${2:-}" val jqexpr
   case "$key" in
@@ -773,7 +777,7 @@ ${report}
 _Filed by the \`ci-watch\` routine (local worker, no agent). \`fix-ci-issue\` picks this up — up to 3 retries, then a human._"
     n=$(ci_open_task "$title")
     if [[ -n "$n" ]]; then
-      "$DF_BIN" task comment "$n" --body "Still failing: ${failed}" >/dev/null 2>&1 || true
+      "$DF_BIN" task comment "$n" --body "$(say "Still failing: ${failed}" "Всё ещё падает: ${failed}")" >/dev/null 2>&1 || true
       _CI_SUMMARY="ci red (${failed}) - task #${n} already open, commented"
     else
       "$DF_BIN" task create --title "$title" --body "$body" \
@@ -887,7 +891,7 @@ The worker never pays — this needs the owner (docs/auto-approve.md → Money).
   elif [[ "$prio" == "critical" && "$(jq -r '.priority' <<<"$open_task")" != "critical" ]]; then
     n=$(jq -r '.number' <<<"$open_task")
     "$DF_BIN" task set-priority "$n" critical >/dev/null 2>&1
-    "$DF_BIN" task comment "$n" --body "${domain} expires in ${days} days (${exp%%T*}) — raised to critical." >/dev/null 2>&1
+    "$DF_BIN" task comment "$n" --body "$(say "${domain} expires in ${days} days (${exp%%T*}) — raised to critical." "${domain} истекает через ${days} дн. (${exp%%T*}) — приоритет поднят до critical.")" >/dev/null 2>&1
     log "DOMAIN ${domain} expires in ${days}d → task #${n} raised to critical"
   fi
 }
@@ -1139,18 +1143,18 @@ mailbox_send_approved() {
     subj=$(sed -nE 's/^\*\*Subject:\*\*[[:space:]]*(.*)$/\1/p' <<<"$body" | head -1)
     mid=$(sed -nE 's/^\*\*Message-ID:\*\*[[:space:]]*(.*)$/\1/p' <<<"$body" | head -1)
     if [[ -z "${text//[[:space:]]/}" || -z "$from" ]]; then
-      "$DF_BIN" task comment "$n" --body "mailbox: approved for reply, but there is no reply text (a \`Reply:\` or \`Reply draft:\` comment) or no sender in the body — nothing sent." >/dev/null 2>&1
+      "$DF_BIN" task comment "$n" --body "$(say "mailbox: approved for reply, but there is no reply text (a \`Reply:\` or \`Reply draft:\` comment) or no sender in the body — nothing sent." "mailbox: ответ одобрен, но нет текста ответа (комментария \`Reply:\` или \`Reply draft:\`) или отправителя в теле — ничего не отправлено.")" >/dev/null 2>&1
       "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
       continue
     fi
     tmp=$(mktemp); _CLEANUP_FILES+=("$tmp"); printf '%s\n' "$text" > "$tmp"
     [[ "$subj" == [Rr][Ee]:* ]] || subj="Re: ${subj}"
     if err=$(_mailbox_run send --to "$from" --subject "$subj" --in-reply-to "$mid" --body-file "$tmp" 2>&1); then
-      "$DF_BIN" task comment "$n" --body "Reply sent to ${from} by the worker (text sent verbatim)." >/dev/null 2>&1
+      "$DF_BIN" task comment "$n" --body "$(say "Reply sent to ${from} by the worker (text sent verbatim)." "Ответ отправлен воркером: ${from} (текст ушёл дословно).")" >/dev/null 2>&1
       "$DF_BIN" task close "$n" >/dev/null 2>&1
       sent=$((sent + 1))
     else
-      "$DF_BIN" task comment "$n" --body "mailbox: sending failed — $(tail -3 <<<"$err")" >/dev/null 2>&1
+      "$DF_BIN" task comment "$n" --body "$(say "mailbox: sending failed — $(tail -3 <<<"$err")" "mailbox: отправка не удалась — $(tail -3 <<<"$err")")" >/dev/null 2>&1
       "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
     fi
     rm -f "$tmp"
@@ -1647,6 +1651,7 @@ ${checks}
 The LAST thing you print: exactly one JSON object
 {"verdict": "pass" | "fail", "criteria": [{"criterion": "...", "result": "pass" | "fail" | "human", "evidence": "<URL + what you saw>"}]}
 "pass" when no criterion is "fail".
+Write the "evidence" text in $(darkflow_val language English); keys and result values stay as they are.
 PROMPT
     raw=""
     if verifier_ready "$model"; then
@@ -1660,16 +1665,19 @@ PROMPT
     if [[ -z "$verdict" ]]; then
       # No verdict (Codex down / limit): keep it for the next run, give up after a day.
       if (( now - $(jq -r '.mergedAt' <<<"$entry") < 86400 )); then printf '%s\n' "$entry" >> "$keep"
-      else "$DF_BIN" task comment "$n" --body "Post-deploy check could not run for 24h — check by hand:
-${checks}" >/dev/null 2>&1; fi
+      else "$DF_BIN" task comment "$n" --body "$(say "Post-deploy check could not run for 24h — check by hand:
+${checks}" "Проверка после деплоя не смогла запуститься за 24 ч — проверь вручную:
+${checks}")" >/dev/null 2>&1; fi
       continue
     fi
     local report; report=$(jq -r '[.criteria[]? | "- [\(.result)] \(.criterion) — \(.evidence // "")"] | join("\n")' <<<"$verdict")
     if [[ "$(jq -r '.verdict' <<<"$verdict")" == "pass" ]]; then
       "$DF_BIN" task event "$n" deploy-pass >/dev/null 2>&1
-      "$DF_BIN" task comment "$n" --body "Post-deploy check on ${site}: **pass**.
+      "$DF_BIN" task comment "$n" --body "$(say "Post-deploy check on ${site}: **pass**.
 
-${report}" >/dev/null 2>&1
+${report}" "Проверка после деплоя на ${site}: **pass**.
+
+${report}")" >/dev/null 2>&1
       _POST_DEPLOY_SUMMARY+="#${n} live pass; "
       continue
     fi
@@ -1682,16 +1690,20 @@ ${report}" 2>/dev/null | grep -oE 'https://github\.com/[^ ]+/pull/[0-9]+' | tail
        && (cd "$PROJECT_ROOT" && { gh pr merge "$rev_url" --squash --delete-branch || gh pr merge "$rev_url" --merge --delete-branch; } >/dev/null 2>&1); then
       "$DF_BIN" task event "$n" deploy-fail >/dev/null 2>&1
       "$DF_BIN" task event "$n" reverted --note "$rev_url" >/dev/null 2>&1
-      "$DF_BIN" task comment "$n" --body "Post-deploy check on ${site}: **fail** — reverted (${rev_url}). Back to fix-issues with the failures below.
+      "$DF_BIN" task comment "$n" --body "$(say "Post-deploy check on ${site}: **fail** — reverted (${rev_url}). Back to fix-issues with the failures below.
 
-${report}" >/dev/null 2>&1
+${report}" "Проверка после деплоя на ${site}: **fail** — откат (${rev_url}). Назад в fix-issues с ошибками ниже.
+
+${report}")" >/dev/null 2>&1
       "$DF_BIN" task set-status "$n" approved >/dev/null 2>&1
       _POST_DEPLOY_SUMMARY+="#${n} live FAIL → reverted; "
     else
       "$DF_BIN" task event "$n" deploy-fail >/dev/null 2>&1
-      "$DF_BIN" task comment "$n" --body "Post-deploy check on ${site}: **fail**, and the automatic revert of ${pr} did not go through — revert by hand.
+      "$DF_BIN" task comment "$n" --body "$(say "Post-deploy check on ${site}: **fail**, and the automatic revert of ${pr} did not go through — revert by hand.
 
-${report}" >/dev/null 2>&1
+${report}" "Проверка после деплоя на ${site}: **fail**, и автоматический откат ${pr} не прошёл — откати вручную.
+
+${report}")" >/dev/null 2>&1
       "$DF_BIN" task set-priority "$n" critical >/dev/null 2>&1
       "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
       _POST_DEPLOY_SUMMARY+="#${n} live FAIL, revert failed → needs-human; "
@@ -1711,7 +1723,7 @@ verify_task() {
     local stuck n
     stuck=$("$DF_BIN" task list --status in-review --state open 2>/dev/null | jq -r '.[].number' 2>/dev/null)
     for n in $stuck; do
-      "$DF_BIN" task comment "$n" --body "verify-task: in-review, but the project merges directly — no review will run. Close it if it is done, or approve it again." >/dev/null 2>&1
+      "$DF_BIN" task comment "$n" --body "$(say "verify-task: in-review, but the project merges directly — no review will run. Close it if it is done, or approve it again." "verify-task: задача в in-review, но проект мержит напрямую — ревью не будет. Закрой её, если сделано, или одобри заново.")" >/dev/null 2>&1
       "$DF_BIN" task set-status "$n" needs-human --reason "in-review under direct merge" >/dev/null 2>&1
     done
     _VERIFY_SUMMARY="merge strategy is not pr — nothing to review${stuck:+ ($(wc -w <<<"$stuck" | tr -d ' ') in-review → needs-human)}"; return 0
@@ -1730,7 +1742,7 @@ verify_task() {
   local pr
   pr=$(jq -r '.prUrl // ([(.comments // [])[] | .body | scan("https://github\\.com/[^ )>\\]]+/pull/[0-9]+")] | last) // empty' <<<"$task")
   if [[ -z "$pr" ]]; then
-    "$DF_BIN" task comment "$n" --body "verify-task: no pull-request link in the comments — cannot review. fix-issues must leave \`Landed: <PR URL>\`." >/dev/null 2>&1
+    "$DF_BIN" task comment "$n" --body "$(say "verify-task: no pull-request link in the comments — cannot review. fix-issues must leave \`Landed: <PR URL>\`." "verify-task: в комментариях нет ссылки на pull request — ревью невозможно. fix-issues должен оставить \`Landed: <PR URL>\`.")" >/dev/null 2>&1
     "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
     _VERIFY_SUMMARY="#${n}: no PR link → needs-human"; return 0
   fi
@@ -1739,12 +1751,12 @@ verify_task() {
   pr_json=$(cd "$PROJECT_ROOT" && gh pr view "$pr" --json state,headRefName 2>/dev/null) || pr_json=""
   pr_state=$(jq -r '.state // empty' <<<"$pr_json"); head=$(jq -r '.headRefName // empty' <<<"$pr_json")
   if [[ "$pr_state" == "MERGED" ]]; then
-    "$DF_BIN" task comment "$n" --body "verify-task: ${pr} is already merged (outside the loop) — closing without review." >/dev/null 2>&1
+    "$DF_BIN" task comment "$n" --body "$(say "verify-task: ${pr} is already merged (outside the loop) — closing without review." "verify-task: ${pr} уже смержен (вне цикла) — закрываю без ревью.")" >/dev/null 2>&1
     "$DF_BIN" task close "$n" >/dev/null 2>&1
     _VERIFY_SUMMARY="#${n}: PR already merged → closed"; return 0
   fi
   if [[ "$pr_state" != "OPEN" || -z "$head" ]]; then
-    "$DF_BIN" task comment "$n" --body "verify-task: ${pr} is ${pr_state:-unreadable} — nothing to review." >/dev/null 2>&1
+    "$DF_BIN" task comment "$n" --body "$(say "verify-task: ${pr} is ${pr_state:-unreadable} — nothing to review." "verify-task: ${pr} в состоянии ${pr_state:-unreadable} — ревьюить нечего.")" >/dev/null 2>&1
     "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
     _VERIFY_SUMMARY="#${n}: PR ${pr_state:-unreadable} → needs-human"; return 0
   fi
@@ -1760,10 +1772,13 @@ verify_task() {
   fi
   if [[ -n "$hits" ]]; then
     "$DF_BIN" task event "$n" forbidden --note "$hits" >/dev/null 2>&1
-    "$DF_BIN" task comment "$n" --body "verify-task: the PR changes paths in a forbidden zone (\`.darkflow.d/forbidden-paths\`) — not merged, a human decides.
+    "$DF_BIN" task comment "$n" --body "$(say "verify-task: the PR changes paths in a forbidden zone (\`.darkflow.d/forbidden-paths\`) — not merged, a human decides.
 PR: ${pr}
 
-$(sed 's/^/- /' <<<"$hits")" >/dev/null 2>&1
+$(sed 's/^/- /' <<<"$hits")" "verify-task: PR меняет пути из запретной зоны (\`.darkflow.d/forbidden-paths\`) — не смержен, решает человек.
+PR: ${pr}
+
+$(sed 's/^/- /' <<<"$hits")")" >/dev/null 2>&1
     "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
     _VERIFY_SUMMARY="#${n}: forbidden paths → needs-human"; return 0
   fi
@@ -1787,6 +1802,7 @@ $(sed 's/^/- /' <<<"$hits")" >/dev/null 2>&1
   local staging; staging=$(jq -r '.stagingUrl // empty' "$PROJECT_CFG_JSON" 2>/dev/null)
   {
     cat "${USER_CMD_DIR}/verify-task.md"
+    printf '\nWrite the `evidence` text in %s; JSON keys and result values stay as they are.\n' "$(darkflow_val language English)"
     printf '\n\n---\n\n## Task #%s — %s\n\n%s\n\n## Pull request\n\n%s (branch `%s`)\n\n## Staging URL\n\n%s\n\n## CI on this PR\n\n%s\n\n## Diff\n\n```diff\n' \
       "$n" "$(jq -r '.title' <<<"$task")" "$(jq -r '.body // ""' <<<"$task")" "$pr" "$head" "${staging:-none}" \
       "$( (cd "$PROJECT_ROOT" && gh pr checks "$pr" --json name,bucket 2>/dev/null) \
@@ -1844,10 +1860,13 @@ $(sed 's/^/- /' <<<"$hits")" >/dev/null 2>&1
 
   if [[ "$verdict" == "pass" && "$forbidden" == "true" ]]; then
     "$DF_BIN" task event "$n" forbidden --note "reviewer: $(jq -r '.forbidden_reason // ""' <<<"$verdict_json")" >/dev/null 2>&1
-    "$DF_BIN" task comment "$n" --body "verify-task (${engine}:${model}): **pass, but the diff touches a forbidden zone** — $(jq -r '.forbidden_reason // ""' <<<"$verdict_json"). Not merged: a human decides.
+    "$DF_BIN" task comment "$n" --body "$(say "verify-task (${engine}:${model}): **pass, but the diff touches a forbidden zone** — $(jq -r '.forbidden_reason // ""' <<<"$verdict_json"). Not merged: a human decides.
 PR: ${pr}
 
-${report}" >/dev/null 2>&1
+${report}" "verify-task (${engine}:${model}): **pass, но дифф задевает запретную зону** — $(jq -r '.forbidden_reason // ""' <<<"$verdict_json"). Не смержен: решает человек.
+PR: ${pr}
+
+${report}")" >/dev/null 2>&1
     "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
     _VERIFY_SUMMARY="#${n}: pass but forbidden zone → needs-human"; return 0
   fi
@@ -1860,10 +1879,13 @@ ${report}" >/dev/null 2>&1
       # the queue for its next block of steps; only the last block closes it.
       local progress
       progress=$(jq -r '[(.comments // [])[] | .body | capture("^Progress: (?<k>[0-9]+)/(?<n>[0-9]+)")] | last | if . then "\(.k) \(.n)" else "" end' <<<"$task" 2>/dev/null)
-      "$DF_BIN" task comment "$n" --body "verify-task (${engine}:${model}): **pass** — merged by the worker.
+      "$DF_BIN" task comment "$n" --body "$(say "verify-task (${engine}:${model}): **pass** — merged by the worker.
 PR: ${pr}
 
-${report}" >/dev/null 2>&1
+${report}" "verify-task (${engine}:${model}): **pass** — смержено воркером.
+PR: ${pr}
+
+${report}")" >/dev/null 2>&1
       "$DF_BIN" task set-verify-fails "$n" 0 >/dev/null 2>&1
       # URL criteria an unmerged PR could not show → re-checked on the live site after deploy.
       # A URL with a placeholder (/monitors/[id], {slug}, <id>) names no real page, and a page
@@ -1890,14 +1912,16 @@ ${report}" >/dev/null 2>&1
       local cfails
       cfails=$(( $("$DF_BIN" task view "$n" 2>/dev/null | jq -r '.verifyFails // 0' 2>/dev/null || echo 0) + 1 ))
       if grep -qiE 'conflict|not mergeable|dirty' <<<"$merge_err" && (( cfails < VERIFY_MAX_FAILS )); then
-        "$DF_BIN" task comment "$n" --body "verify-task: **pass**, merge blocked by a **conflict** with \`$(darkflow_val branch main)\` — back to fix-issues: merge the base branch into \`${head}\`, resolve, push; the review is kept.
-PR: ${pr}" >/dev/null 2>&1
+        "$DF_BIN" task comment "$n" --body "$(say "verify-task: **pass**, merge blocked by a **conflict** with \`$(darkflow_val branch main)\` — back to fix-issues: merge the base branch into \`${head}\`, resolve, push; the review is kept.
+PR: ${pr}" "verify-task: **pass**, мерж заблокирован **конфликтом** с \`$(darkflow_val branch main)\` — назад в fix-issues: влей базовую ветку в \`${head}\`, разреши конфликт, запушь; ревью сохраняется.
+PR: ${pr}")" >/dev/null 2>&1
         "$DF_BIN" task set-verify-fails "$n" "$cfails" >/dev/null 2>&1
         "$DF_BIN" task set-status "$n" approved >/dev/null 2>&1
         _VERIFY_SUMMARY="#${n}: pass, merge conflict → approved (update branch)"
       else
-        "$DF_BIN" task comment "$n" --body "verify-task: **pass**, but the merge failed — $(tail -3 <<<"$merge_err"). Resolve the conflict / branch protection and merge by hand.
-PR: ${pr}" >/dev/null 2>&1
+        "$DF_BIN" task comment "$n" --body "$(say "verify-task: **pass**, but the merge failed — $(tail -3 <<<"$merge_err"). Resolve the conflict / branch protection and merge by hand.
+PR: ${pr}" "verify-task: **pass**, но мерж не удался — $(tail -3 <<<"$merge_err"). Разреши конфликт / защиту ветки и смержь вручную.
+PR: ${pr}")" >/dev/null 2>&1
         "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
         _VERIFY_SUMMARY="#${n}: pass, merge failed → needs-human"
       fi
@@ -1907,18 +1931,24 @@ PR: ${pr}" >/dev/null 2>&1
 
   fails=$(( $("$DF_BIN" task view "$n" 2>/dev/null | jq -r '.verifyFails // 0' 2>/dev/null || echo 0) + 1 ))
   if (( fails >= VERIFY_MAX_FAILS )); then
-    "$DF_BIN" task comment "$n" --body "verify-task (${engine}:${model}): **fail** (${fails} in a row) — handing over to a human.
+    "$DF_BIN" task comment "$n" --body "$(say "verify-task (${engine}:${model}): **fail** (${fails} in a row) — handing over to a human.
 PR: ${pr}
 
-${report}" >/dev/null 2>&1
+${report}" "verify-task (${engine}:${model}): **fail** (${fails} подряд) — передаю человеку.
+PR: ${pr}
+
+${report}")" >/dev/null 2>&1
     "$DF_BIN" task set-verify-fails "$n" 0 >/dev/null 2>&1
     "$DF_BIN" task set-status "$n" needs-human >/dev/null 2>&1
     _VERIFY_SUMMARY="#${n}: fail ×${fails} → needs-human"
   else
-    "$DF_BIN" task comment "$n" --body "verify-task (${engine}:${model}): **fail** (${fails}/${VERIFY_MAX_FAILS}) — back to fix-issues. Fix it on the same PR branch \`${head}\`.
+    "$DF_BIN" task comment "$n" --body "$(say "verify-task (${engine}:${model}): **fail** (${fails}/${VERIFY_MAX_FAILS}) — back to fix-issues. Fix it on the same PR branch \`${head}\`.
 PR: ${pr}
 
-${report}" >/dev/null 2>&1
+${report}" "verify-task (${engine}:${model}): **fail** (${fails}/${VERIFY_MAX_FAILS}) — назад в fix-issues. Чини в той же ветке PR \`${head}\`.
+PR: ${pr}
+
+${report}")" >/dev/null 2>&1
     "$DF_BIN" task set-verify-fails "$n" "$fails" >/dev/null 2>&1
     "$DF_BIN" task set-status "$n" approved >/dev/null 2>&1
     _VERIFY_SUMMARY="#${n}: fail ${fails}/${VERIFY_MAX_FAILS} → approved"
@@ -2054,7 +2084,7 @@ housekeeping() {
         while IFS= read -r num; do
           [[ -z "$num" ]] && continue
           "$DF_BIN" task comment "$num" --body \
-            "Housekeeping: in-progress for over 4h with no activity — the session that took it is gone. Back to approved." >/dev/null 2>&1
+            "$(say "Housekeeping: in-progress for over 4h with no activity — the session that took it is gone. Back to approved." "Housekeeping: в работе больше 4 ч без активности — сессия, которая её взяла, пропала. Возвращаю в approved.")" >/dev/null 2>&1
           if "$DF_BIN" task set-status "$num" approved >/dev/null 2>&1; then
             log "HOUSE  #${num} stuck >4h → approved"
             n=$(( n + 1 ))
