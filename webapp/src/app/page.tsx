@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Markdown } from "@/components/Markdown";
 import { prisma } from "@/lib/prisma";
 import { NeedsYou } from "@/components/NeedsYou";
+import { SummaryButton } from "@/components/SummaryButton";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ const fmtTime = (d: Date) =>
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ period?: string; f?: string; r?: string }> }) {
   const sp = await searchParams;
-  const period: Period = sp.period && sp.period in PERIODS ? (sp.period as Period) : "7d";
+  const period: Period = sp.period && sp.period in PERIODS ? (sp.period as Period) : "24h";
   const filter: Filter = sp.f && sp.f in FILTERS ? (sp.f as Filter) : "all";
   const routineFilter = sp.r ?? "";
   const since = new Date(Date.now() - PERIODS[period].days * 86_400_000);
@@ -178,6 +179,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           </Link>
         ))}
       </div>
+
+      <SummaryButton key={period} period={period} />
 
       {total > 0 && (
         <section className="flex flex-wrap items-center gap-8 rounded-2xl p-6" style={{ background: "var(--surface)" }}>
