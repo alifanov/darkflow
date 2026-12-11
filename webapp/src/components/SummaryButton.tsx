@@ -1,19 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+type State = { busy: boolean; text?: string; at?: string; error?: string };
 
 // «Получить сводку»: one paragraph on what got done in the period, generated on demand.
+// The last one per period stays in localStorage, so a reload (or a webapp restart) keeps it.
 export function SummaryButton({ period }: { period: string }) {
-  const [state, setState] = useState<{ busy: boolean; text?: string; error?: string }>({ busy: false });
+  const key = `df-summary-${period}`;
+  const [state, setState] = useState<State>({ busy: false });
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+      if (saved?.text) setState({ busy: false, text: saved.text, at: saved.at });
+    } catch {}
+  }, [key]);
 
   async function run() {
-    setState({ busy: true });
+    setState((s) => ({ ...s, busy: true, error: undefined }));
     try {
       const res = await fetch(`/api/summary?period=${period}`, { method: "POST" });
       const data = await res.json();
-      setState(res.ok ? { busy: false, text: data.text } : { busy: false, error: data.error ?? `HTTP ${res.status}` });
+      if (res.ok) {
+        const next = { text: data.text as string, at: new Date().toISOString() };
+        localStorage.setItem(key, JSON.stringify(next));
+        setState({ busy: false, ...next });
+      } else {
+        setState((s) => ({ ...s, busy: false, error: data.error ?? `HTTP ${res.status}` }));
+      }
     } catch (e) {
-      setState({ busy: false, error: (e as Error).message });
+      setState((s) => ({ ...s, busy: false, error: (e as Error).message }));
     }
   }
 
@@ -29,6 +46,11 @@ export function SummaryButton({ period }: { period: string }) {
         >
           {state.busy ? "Собираю сводку…" : state.text ? "Обновить сводку" : "Получить сводку"}
         </button>
+        {state.at && (
+          <span className="text-sm" style={{ color: "var(--muted)" }}>
+            собрана {new Date(state.at).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+          </span>
+        )}
         {!state.text && !state.error && (
           <span className="text-sm" style={{ color: "var(--muted)" }}>
             Один абзац: что агенты сделали за период.
