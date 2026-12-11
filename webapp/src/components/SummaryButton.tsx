@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Markdown } from "@/components/Markdown";
 
 type State = { busy: boolean; text?: string; at?: string; error?: string };
 
-// «Получить сводку»: one paragraph on what got done in the period, generated on demand.
+// «Получить сводку»: a per-project digest of what got done in the period, generated on demand.
 // The last one per period stays in localStorage, so a reload (or a webapp restart) keeps it.
 export function SummaryButton({ period }: { period: string }) {
   const key = `df-summary-${period}`;
@@ -53,11 +54,15 @@ export function SummaryButton({ period }: { period: string }) {
         )}
         {!state.text && !state.error && (
           <span className="text-sm" style={{ color: "var(--muted)" }}>
-            Один абзац: что агенты сделали за период.
+            Что изменилось за период — по проектам.
           </span>
         )}
       </div>
-      {state.text && <p className="text-sm leading-relaxed">{state.text}</p>}
+      {state.text && (
+        <div className="text-sm leading-relaxed">
+          <Markdown>{state.text}</Markdown>
+        </div>
+      )}
       {state.error && (
         <p className="text-sm" role="alert" style={{ color: "var(--red)" }}>
           Не получилось: {state.error}
