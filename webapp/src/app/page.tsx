@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const PERIODS = { "24h": { days: 1, label: "24 ч" }, "7d": { days: 7, label: "7 дн" }, "30d": { days: 30, label: "30 дн" } } as const;
 type Period = keyof typeof PERIODS;
-const FILTERS = { all: "Все", errors: "Ошибки", shipped: "Выкачено" } as const;
+const FILTERS = { all: "Все", errors: "Ошибки", shipped: "Закрыто" } as const;
 type Filter = keyof typeof FILTERS;
 
 // Distinct in lightness as well as hue, so neighbouring slices stay apart for everyone.
@@ -18,11 +18,15 @@ const OTHER_COLOR = "#68717e";
 // Same rule the worker's logs use everywhere: a failed run carries `exit:` in its summary.
 const isError = (summary: string) => summary.includes("exit:");
 
-type FeedItem = { id?: string; at: Date; kind: "ship" | "error" | "run"; routine: string; text: string; project: string; sec?: number | null; output?: string };
+type FeedItem = {
+  id?: string; at: Date; kind: "ship" | "error" | "run"; routine: string; text: string; project: string;
+  sec?: number | null; output?: string;
+  task?: { id: string; title: string; body: string | null; note: string | null; prUrl: string | null };
+};
 
 const fmtDur = (sec: number) => (sec < 60 ? `${sec}с` : sec < 3600 ? `${Math.round(sec / 60)}м` : `${(sec / 3600).toFixed(1)}ч`);
 
-const ICON = { ship: "M12 19V5M5 12l7-7 7 7", error: "M6 6l12 12M18 6L6 18", run: "M5 12l5 5 9-10" };
+const ICON = { ship: "M5 12l5 5 9-10", error: "M6 6l12 12M18 6L6 18", run: "M5 12l5 5 9-10" };
 const ICON_STYLE = {
   ship: { background: "#264034", color: "#9be3b9" },
   error: { background: "#572c27", color: "#f6a49b" },
@@ -49,7 +53,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     }),
     prisma.task.findMany({
       where: { resolution: "done", closedAt: { gte: since } },
-      select: { number: true, title: true, closedAt: true, projectId: true },
+      select: { id: true, number: true, title: true, body: true, comments: true, prUrl: true, closedAt: true, projectId: true },
       orderBy: { closedAt: "desc" },
     }),
     prisma.task.count({ where: { project: { active: true }, status: { in: ["proposed", "needs-human"] } } }),
@@ -102,8 +106,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       at: t.closedAt!,
       kind: "ship" as const,
       routine: "",
-      text: `Выкачено #${t.number} — ${t.title}`,
+      text: `Закрыта #${t.number} — ${t.title}`,
       project: name.get(t.projectId) ?? "—",
+      // The last comment is where the agent says what it did when closing.
+      task: {
+        id: t.id, title: t.title, body: t.body?.trim() || null, prUrl: t.prUrl,
+        note: ((t.comments ?? []) as { body?: string }[]).at(-1)?.body?.trim() || null,
+      },
     })),
   ]
     .filter((e) => !routineFilter || e.routine === routineFilter)
@@ -129,7 +138,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const tiles = [
     { n: waiting, label: "остановились, ждут тебя", color: "var(--yellow)", to: "#needs" },
     { n: errors.length, label: "ошибок", color: errors.length ? "var(--red)" : "var(--green)", to: `${href({ f: "errors", r: "" })}#feed` },
-    { n: closed.length, label: "задач выкачено", color: "var(--green)", to: `${href({ f: "shipped", r: "" })}#feed` },
+    { n: closed.length, label: "задач закрыто", color: "var(--green)", to: `${href({ f: "shipped", r: "" })}#feed` },
     { n: work, label: "работ агентов", color: "var(--text)", to: `${href({ f: "all", r: "" })}#feed` },
   ];
   const pill = (on: boolean) => ({
@@ -294,6 +303,33 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           );
           const cls = "flex items-center gap-3.5 rounded-lg px-4 py-2.5";
           // Any run opens to what the agent reported; a failed one to the tail of its output.
+          if (e.task) {
+            const t = e.task;
+            return (
+              <details key={i} className="rounded-lg" style={{ background: "var(--surface)" }}>
+                <summary className={`${cls} cursor-pointer list-none`}>{row}</summary>
+                <div className="flex max-h-[32rem] flex-col gap-3 overflow-auto break-words px-4 pb-4 text-sm leading-relaxed">
+                  <b className="text-base">{t.title}</b>
+                  {t.note && (
+                    <div>
+                      <div className="mb-1 text-[13px] uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>Что сделано</div>
+                      <Markdown>{t.note}</Markdown>
+                    </div>
+                  )}
+                  {t.body && (
+                    <div>
+                      <div className="mb-1 text-[13px] uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>Задача</div>
+                      <Markdown>{t.body}</Markdown>
+                    </div>
+                  )}
+                  <div className="flex gap-4">
+                    <Link href={`/tasks/${t.id}`} style={{ color: "var(--accent)" }}>Открыть задачу →</Link>
+                    {t.prUrl && <a href={t.prUrl} target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>Pull request ↗</a>}
+                  </div>
+                </div>
+              </details>
+            );
+          }
           return e.output ? (
             <details key={i} className="rounded-lg" style={{ background: "var(--surface)" }}>
               <summary className={`${cls} cursor-pointer list-none`}>{row}</summary>

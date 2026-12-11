@@ -1,11 +1,51 @@
 import Link from "next/link";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { GhTokenForm } from "@/components/GhTokenForm";
 import { formatUsd } from "@/lib/money";
+import { ProfitWeeksChart, type WeekPoint } from "@/components/ProfitWeeksChart";
 
 export const dynamic = "force-dynamic";
 
 const WAITING = ["proposed", "needs-human"];
+const WEEKS = 12;
+const WEEK_MS = 7 * 86_400_000;
+
+// Each snapshot already carries a 7-day window, so the last snapshot of every 7-day bucket
+// counted back from now gives WEEKS non-overlapping weeks of profit.
+async function weeklyProfit(projectIds: string[]): Promise<Map<string, WeekPoint[]>> {
+  const out = new Map<string, WeekPoint[]>();
+  if (projectIds.length === 0) return out;
+  // profit7d exists only on recent snapshots; older ones are rebuilt from the same parts.
+  const rows = await prisma.$queryRaw<{ projectId: string; bucket: number; profit: number }[]>`
+    SELECT DISTINCT ON ("projectId", bucket) "projectId", bucket, profit
+    FROM (
+      SELECT "projectId", "capturedAt",
+             COALESCE("profit7d", "revenue7d" - COALESCE("adsSpend7d", 0) - COALESCE("otherSpend7d", 0)
+                      - COALESCE("fixedCosts7d", 0)) AS profit,
+             floor(extract(epoch FROM now() - "capturedAt") / 604800)::int AS bucket
+      FROM "AnalyticsSnapshot"
+      WHERE "projectId" IN (${Prisma.join(projectIds)}) AND "revenue7d" IS NOT NULL
+        AND "capturedAt" > ${new Date(Date.now() - WEEKS * WEEK_MS)}
+    ) s
+    ORDER BY "projectId", bucket, "capturedAt" DESC`;
+  const now = Date.now();
+  for (const id of projectIds) {
+    const byBucket = new Map(rows.filter((r) => r.projectId === id).map((r) => [r.bucket, r.profit]));
+    out.set(
+      id,
+      Array.from({ length: WEEKS }, (_, i) => {
+        const bucket = WEEKS - 1 - i;
+        const end = new Date(now - bucket * WEEK_MS);
+        return {
+          week: end.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }),
+          profit: byBucket.get(bucket) ?? null,
+        };
+      }),
+    );
+  }
+  return out;
+}
 
 // Money row: revenue − marketing = profit, all over the last 7 days (the snapshot window).
 // Marketing = ads + one-off spend; fixed costs live in profit7d too. Agent spend is a
@@ -38,6 +78,7 @@ export default async function ProjectsPage() {
   ]);
   const active = projects.filter((p) => p.active);
   const paused = projects.filter((p) => !p.active);
+  const weeks = await weeklyProfit(active.map((p) => p.id));
 
   const sectionTitle = (text: string, color: string) => (
     <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.1em]" style={{ color: "var(--muted)" }}>
@@ -92,6 +133,10 @@ export default async function ProjectsPage() {
                   <span className="justify-self-start rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: b.bg, color: b.fg }}>
                     {b.text}
                   </span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[13px]" style={{ color: "var(--muted)" }}>прибыль по неделям · {WEEKS} нед.</span>
+                  <ProfitWeeksChart data={weeks.get(p.id) ?? []} />
                 </div>
               </Link>
             );

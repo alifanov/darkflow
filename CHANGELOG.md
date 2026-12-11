@@ -1,7 +1,12 @@
 # Changelog
 
 All notable changes to Dark Flow are listed here.
-Format: `## [version] — YYYY-MM-DD` followed by categorised changes.
+Format: `## [4.94.0] — 2026-12-11
+
+- «Проекты»: под каждой активной карточкой — график прибыли по неделям за 12 недель. Новых данных не пишем: берётся последний `AnalyticsSnapshot` каждого 7-дневного отрезка; у старых снапшотов без `profit7d` прибыль пересчитывается из выручки и расходов.
+- «Обзор»: «Выкачено» → «Закрыта» с галочкой; строка раскрывается — полный заголовок, «Что сделано» (последний комментарий), текст задачи, ссылки на задачу и PR. Плитка и фильтр — «Закрыто».
+
+## [version] — YYYY-MM-DD` followed by categorised changes.
 
 Categories:
 - **New routine** — new routine added to the catalog (`webapp/src/lib/routines.ts`)

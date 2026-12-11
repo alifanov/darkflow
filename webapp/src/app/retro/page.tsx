@@ -97,7 +97,7 @@ export default async function RetroPage() {
   const box = { background: "var(--surface)" };
   const reports = projects.flatMap((p) => p.routineLogs.map((l) => ({ ...l, project: p.name })));
   const tiles = [
-    { n: String(cur.shipped), label: "выкачено за неделю", color: "var(--green)" },
+    { n: String(cur.shipped), label: "закрыто за неделю", color: "var(--green)" },
     { n: cur.profit == null ? "—" : `$${Math.round(cur.profit)}`, label: "заработано за неделю" },
     { n: cur.reviewed ? `${cur.passed} из ${cur.reviewed}` : "—", label: "прошли ревью", color: cur.reviewed && cur.passed < cur.reviewed ? "#f2cf8a" : undefined },
     { n: String(cur.reverts), label: "откатов", color: cur.reverts ? "var(--red)" : undefined },
