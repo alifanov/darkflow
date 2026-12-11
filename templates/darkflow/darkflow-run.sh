@@ -1442,6 +1442,11 @@ run_routine() {
     fi
   fi
 
+  # The owner reads the final message in the web UI: write all prose in the
+  # project's language (the command files themselves are English).
+  local _lang_rule
+  _lang_rule="Write all prose you produce — the final message, task titles and bodies, comments, log sections — in $(darkflow_val "language" "English"). Code, identifiers, file paths, commands and status values stay as they are."
+
   if [[ "$engine" == "codex" ]]; then
     # Codex has no /darkflow:<name> slash command, so feed the routine's command
     # markdown directly as the prompt (same file Claude resolves the command
@@ -1456,7 +1461,7 @@ run_routine() {
     if [[ -f "$_cmd_file" ]]; then
       ( cd "$_run_dir" && export DARKFLOW_ACTOR="routine:${name}" && run_in_pgid codex exec --model "${model}" \
           --dangerously-bypass-approvals-and-sandbox \
-          -- "$(cat "$_cmd_file")" ) > "$_stream_file" || exit_code=$?
+          -- "$(cat "$_cmd_file")"$'\n\n'"${_lang_rule}" ) > "$_stream_file" || exit_code=$?
     else
       log "ERROR  ${name} — engine=codex but command file missing: ${_cmd_file}"
       exit_code=1
@@ -1468,7 +1473,7 @@ run_routine() {
     # We persist cost + total tokens per run so the web UI can show which
     # routine consumes the most of the account's limits.
     ( cd "$_run_dir" && export DARKFLOW_ACTOR="routine:${name}" && run_in_pgid claude -p "/darkflow:${name}" --model "${model}" "${perm_args[@]}" \
-        --output-format json ) > "$_stream_file" || exit_code=$?
+        --append-system-prompt "$_lang_rule" --output-format json ) > "$_stream_file" || exit_code=$?
     local _raw; _raw=$(cat "$_stream_file") || _raw=""
     if jq -e . >/dev/null 2>&1 <<< "$_raw"; then
       agent_output=$(jq -r '.result // ""' <<< "$_raw")

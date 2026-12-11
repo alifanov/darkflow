@@ -77,4 +77,4 @@ targets and why. `plan-hypotheses` ranks them with everything else.
 
 Append `## Retro` to today's `docs/logs/$(date +%F).md`: the metrics table with last week's
 values beside it, the repeats found, the proposals (task numbers), the tuning change if any.
-Language: the `language` value from `.darkflow.d/state/config.json`.
+Language: the `language` value from `.darkflow.d/state/config.json` — for the log section, the proposal tasks **and your final message** (the owner reads it in the web UI). Only code, paths and identifiers stay as they are.
