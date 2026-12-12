@@ -654,11 +654,13 @@ CI_STUCK_MIN=45
 CI_STALE_DAYS=7
 _CI_SUMMARY=""
 
-# Echo the number of the open source:ci task with this exact title, or nothing.
+# Echo the number of the open source:ci task for this branch, or nothing. Matches the
+# title in either language, so switching the project language never opens a duplicate.
+ci_task_title() { say "CI failure on $1" "CI падает на ветке $1"; }
 ci_open_task() {
-  local title="$1"
+  local en="CI failure on $1" ru="CI падает на ветке $1"
   "$DF_BIN" task list --source ci --state open 2>/dev/null \
-    | jq -r --arg t "$title" '[.[] | select(.title == $t)] | .[0].number // empty' 2>/dev/null
+    | jq -r --arg en "$en" --arg ru "$ru" '[.[] | select(.title == $en or .title == $ru)] | .[0].number // empty' 2>/dev/null
 }
 
 ci_watch() {
@@ -668,7 +670,7 @@ ci_watch() {
 
   local branch title failed="" report="" gh_ran=false
   branch=$(darkflow_val "branch" "main")
-  title="CI failure on ${branch}"
+  title=$(ci_task_title "$branch")
 
   # ── A. GitHub Actions on the base branch ────────────────────────────────────
   local repo
@@ -767,15 +769,23 @@ ci_watch() {
   # ── File / update / close the task ──────────────────────────────────────────
   if [[ -n "$failed" ]]; then
     local n body
-    body="Automated CI watch found failing checks: **${failed}**
+    body="$(say "Automated CI watch found failing checks: **${failed}**
 
 - Branch: \`${branch}\`
 - Commit: \`${head_sha:0:8}\`
 ${report}
 
 ---
-_Filed by the \`ci-watch\` routine (local worker, no agent). \`fix-ci-issue\` picks this up — up to 3 retries, then a human._"
-    n=$(ci_open_task "$title")
+_Filed by the \`ci-watch\` routine (local worker, no agent). \`fix-ci-issue\` picks this up — up to 3 retries, then a human._" \
+"CI-наблюдатель нашёл падающие проверки: **${failed}**
+
+- Ветка: \`${branch}\`
+- Коммит: \`${head_sha:0:8}\`
+${report}
+
+---
+_Заведено рутиной \`ci-watch\` (локальный воркер, без агента). Её подхватит \`fix-ci-issue\` — до 3 попыток, потом человек._")"
+    n=$(ci_open_task "$branch")
     if [[ -n "$n" ]]; then
       "$DF_BIN" task comment "$n" --body "$(say "Still failing: ${failed}" "Всё ещё падает: ${failed}")" >/dev/null 2>&1 || true
       _CI_SUMMARY="ci red (${failed}) - task #${n} already open, commented"
@@ -791,7 +801,7 @@ _Filed by the \`ci-watch\` routine (local worker, no agent). \`fix-ci-issue\` pi
   # local half was skipped: `failed` is empty only when nothing we looked at was
   # red, and a still-red local check never writes the HEAD marker.
   local n
-  n=$(ci_open_task "$title")
+  n=$(ci_open_task "$branch")
   if [[ "$gh_ran" == false && "$local_ran" == false ]]; then
     # Neither probe actually observed anything: no `gh` on PATH (or no GitHub
     # remote), and no local lint/test to run. `failed` is empty here because we
@@ -876,8 +886,8 @@ domain_expiry_check() {
   open_task=$("$DF_BIN" task list --source domain-renewal --state open 2>/dev/null | jq -c '.[0] // empty' 2>/dev/null)
   if [[ -z "$open_task" ]]; then
     n=$("$DF_BIN" task create --source domain-renewal --priority "$prio" --status needs-human \
-          --title "Renew ${domain} — expires in ${days} days (${exp%%T*})" \
-          --body "## Problem
+          --title "$(say "Renew ${domain} — expires in ${days} days (${exp%%T*})" "Продлить ${domain} — истекает через ${days} дн. (${exp%%T*})")" \
+          --body "$(say "## Problem
 The domain **${domain}** expires on **${exp%%T*}** (${days} days left, RDAP). An expired domain takes the whole product offline.
 
 ## Plan
@@ -886,7 +896,16 @@ The domain **${domain}** expires on **${exp%%T*}** (${days} days left, RDAP). An
 ## Acceptance criteria
 - [ ] RDAP (https://rdap.org/domain/${domain}) shows an expiration date more than ${DOMAIN_RENEW_DAYS} days away
 
-The worker never pays — this needs the owner (docs/auto-approve.md → Money)." 2>/dev/null)
+The worker never pays — this needs the owner (docs/auto-approve.md → Money)." "## Проблема
+Домен **${domain}** истекает **${exp%%T*}** (осталось ${days} дн., по RDAP). Истёкший домен выключает весь продукт.
+
+## План
+- [ ] 1. Продлить ${domain} у регистратора (автопродление включено, способ оплаты действует)
+
+## Критерии приёмки
+- [ ] RDAP (https://rdap.org/domain/${domain}) показывает дату окончания дальше чем через ${DOMAIN_RENEW_DAYS} дн.
+
+Воркер никогда не платит — нужен владелец (docs/auto-approve.md → Money).")" 2>/dev/null)
     log "DOMAIN ${domain} expires in ${days}d → task #${n} (${prio})"
   elif [[ "$prio" == "critical" && "$(jq -r '.priority' <<<"$open_task")" != "critical" ]]; then
     n=$(jq -r '.number' <<<"$open_task")
@@ -1066,7 +1085,7 @@ mailbox_file_config_issue() {
 
   local existing
   existing=$("$DF_BIN" task list --state open --needs-human --source mailbox 2>/dev/null \
-               | jq '[.[] | select(.title == "Configure mailbox integration (MAILBOX_* in .env)")] | length' 2>/dev/null || echo "")
+               | jq '[.[] | select(.title | contains("(MAILBOX_* "))] | length' 2>/dev/null || echo "")
   if [[ "$existing" =~ ^[1-9][0-9]*$ ]]; then
     _MAILBOX_SUMMARY="mailbox routine enabled but not configured — needs-human task already open"
     return 0
@@ -1074,9 +1093,9 @@ mailbox_file_config_issue() {
 
   local num
   num=$("$DF_BIN" task create \
-    --title "Configure mailbox integration (MAILBOX_* in .env)" \
+    --title "$(say "Configure mailbox integration (MAILBOX_* in .env)" "Настроить почту (MAILBOX_* в .env)")" \
     --source mailbox --priority high --needs-human \
-    --body "$(cat <<'BODY'
+    --body "$(say "$(cat <<'BODY'
 ## Problem
 
 The `mailbox-check` routine is scheduled and running, but `MAILBOX_IMAP_HOST` is
@@ -1104,7 +1123,35 @@ Every scheduled run is currently a no-op.
 - [ ] `grep MAILBOX_IMAP_HOST .env` returns a non-empty value **or** `mailbox-check` is off in the Web UI
 - [ ] The next `mailbox-check` run log no longer says "not configured"
 BODY
-)" 2>/dev/null) || num=""
+)" "$(cat <<'BODY'
+## Проблема
+
+Рутина `mailbox-check` включена и запускается, но `MAILBOX_IMAP_HOST` в `.env`
+пуст — она не может ни читать входящие письма, ни отправлять ответы.
+Каждый запуск по расписанию сейчас ничего не делает.
+
+## План
+
+- [ ] 1. Добавить почтовые доступы в `.env` (в git не попадает) в корне проекта:
+
+      MAILBOX_IMAP_HOST=imap.example.com
+      MAILBOX_IMAP_PORT=993
+      MAILBOX_IMAP_USER=you@example.com
+      MAILBOX_IMAP_PASSWORD=...
+      MAILBOX_SMTP_HOST=smtp.example.com
+      MAILBOX_SMTP_PORT=465
+      MAILBOX_SMTP_USER=you@example.com
+      MAILBOX_SMTP_PASSWORD=...
+
+- [ ] 2. Или, если почта не нужна, пропустить шаг 1 и выключить
+      `mailbox-check` в Web UI (Settings → Routine schedule).
+
+## Критерии приёмки
+
+- [ ] `grep MAILBOX_IMAP_HOST .env` возвращает непустое значение **или** `mailbox-check` выключена в Web UI
+- [ ] Лог следующего запуска `mailbox-check` больше не пишет «not configured»
+BODY
+)")" 2>/dev/null) || num=""
 
   if [[ "$num" =~ ^[0-9]+$ ]]; then
     _MAILBOX_SUMMARY="mailbox routine enabled but not configured — filed needs-human task #${num}"
@@ -1139,8 +1186,9 @@ mailbox_send_approved() {
     text=$(jq -r '[(.comments // [])[] | .body | select(test("^Reply:"))] | last // empty' <<<"$task")
     [[ -z "$text" ]] && text=$(jq -r '[(.comments // [])[] | .body | select(test("^Reply draft:"))] | last // empty' <<<"$task")
     text=$(sed -E '1s/^Reply( draft)?:[[:space:]]*//' <<<"$text")
-    from=$(sed -nE 's/^\*\*From:\*\*[[:space:]]*(.*)$/\1/p' <<<"$body" | head -1)
-    subj=$(sed -nE 's/^\*\*Subject:\*\*[[:space:]]*(.*)$/\1/p' <<<"$body" | head -1)
+    # The field labels follow the project's language (mailbox_ingest): accept both.
+    from=$(sed -nE 's/^\*\*(From|От):\*\*[[:space:]]*(.*)$/\2/p' <<<"$body" | head -1)
+    subj=$(sed -nE 's/^\*\*(Subject|Тема):\*\*[[:space:]]*(.*)$/\2/p' <<<"$body" | head -1)
     mid=$(sed -nE 's/^\*\*Message-ID:\*\*[[:space:]]*(.*)$/\1/p' <<<"$body" | head -1)
     if [[ -z "${text//[[:space:]]/}" || -z "$from" ]]; then
       "$DF_BIN" task comment "$n" --body "$(say "mailbox: approved for reply, but there is no reply text (a \`Reply:\` or \`Reply draft:\` comment) or no sender in the body — nothing sent." "mailbox: ответ одобрен, но нет текста ответа (комментария \`Reply:\` или \`Reply draft:\`) или отправителя в теле — ничего не отправлено.")" >/dev/null 2>&1
@@ -1174,8 +1222,16 @@ mailbox_ingest() {
     prio=medium
     jq -e '((.subject // "") + " " + (.body // "")) | test("broken|ошибк|не работает|urgent|critical|срочно|\\bbug\\b|crash|\\bdown\\b"; "i")' >/dev/null 2>&1 <<<"$msg" && prio=high
     if "$DF_BIN" task create --source mailbox --priority "$prio" \
-         --title "$(jq -r '"Email from \(.from // "unknown"): \(.subject // "(no subject)")" | .[0:150]' <<<"$msg")" \
-         --body "$(jq -r '"## Incoming email\n\n**From:** \(.from // "")\n**Date:** \(.date // "")\n**Subject:** \(.subject // "")\n**Message-ID:** \(.message_id // "")\n\n## Message\n\n" + ((.body // "") | if length > 3000 then .[0:3000] + "\n\n... [truncated]" else . end) + "\n\n## What to do\n\nThe triage agent leaves a `Triage:` comment and, for a question it can answer, a `Reply draft:` comment. To send a reply: optionally add your own `Reply: <final text>` comment (it wins over the draft), then `df task set-action <n> reply` and approve — the worker sends the text verbatim. For a code fix: `df task set-action <n> fix` and approve."' <<<"$msg")" \
+         --title "$(jq -r --arg l "$(say "Email from" "Письмо от")" --arg ns "$(say "(no subject)" "(без темы)")" \
+                      '"\($l) \(.from // "?"): \(.subject // $ns)" | .[0:150]' <<<"$msg")" \
+         --body "$(jq -r \
+           --arg h1 "$(say "Incoming email" "Входящее письмо")" --arg from "$(say "From" "От")" \
+           --arg date "$(say "Date" "Дата")" --arg subj "$(say "Subject" "Тема")" \
+           --arg h2 "$(say "Message" "Текст письма")" --arg trunc "$(say "truncated" "обрезано")" \
+           --arg h3 "$(say "What to do" "Что делать")" \
+           --arg todo "$(say "The triage agent leaves a \`Triage:\` comment and, for a question it can answer, a \`Reply draft:\` comment. To send a reply: optionally add your own \`Reply: <final text>\` comment (it wins over the draft), then \`df task set-action <n> reply\` and approve — the worker sends the text verbatim. For a code fix: \`df task set-action <n> fix\` and approve." \
+                             "Агент разбора оставит комментарий \`Triage:\`, а на вопрос, на который может ответить, — \`Reply draft:\` (черновик ответа). Чтобы ответить: при желании добавьте свой комментарий \`Reply: <итоговый текст>\` (он важнее черновика), затем \`df task set-action <n> reply\` и одобрите — воркер отправит текст дословно. Нужна правка кода: \`df task set-action <n> fix\` и одобрить.")" \
+           '"## \($h1)\n\n**\($from):** \(.from // "")\n**\($date):** \(.date // "")\n**\($subj):** \(.subject // "")\n**Message-ID:** \(.message_id // "")\n\n## \($h2)\n\n" + ((.body // "") | if length > 3000 then .[0:3000] + "\n\n... [\($trunc)]" else . end) + "\n\n## \($h3)\n\n\($todo)"' <<<"$msg")" \
          >/dev/null 2>&1; then
       _mailbox_run fetch --mark-seen "$uid" >/dev/null 2>&1
       created=$((created + 1))
@@ -1449,7 +1505,9 @@ run_routine() {
   # The owner reads the final message in the web UI: write all prose in the
   # project's language (the command files themselves are English).
   local _lang_rule
-  _lang_rule="Write all prose you produce — the final message, task titles and bodies, comments, log sections — in $(darkflow_val "language" "English"). Code, identifiers, file paths, commands and status values stay as they are."
+  # Command files show English examples (`Triage: spam — ...`); without the marker clause the
+  # agent copies the example's language along with its marker.
+  _lang_rule="Write all prose you produce — the final message, task titles and bodies, comments, observations, hypotheses, log sections — in $(darkflow_val "language" "English"), even when the command's examples or the source material (an email, a log) are in another language. Code, identifiers, file paths, commands and status values stay as they are. Line-start markers the worker parses (\`Triage:\`, \`Reply draft:\`, \`Reply:\`, \`Progress:\`) stay verbatim — only the text after them follows the language rule. Exception: a reply draft to a customer is in the customer's language."
 
   if [[ "$engine" == "codex" ]]; then
     # Codex has no /darkflow:<name> slash command, so feed the routine's command
@@ -1683,8 +1741,8 @@ ${report}")" >/dev/null 2>&1
     fi
     # Live fail → revert first, analyse later (Policies → Rollback).
     local rev_url
-    if rev_url=$(cd "$PROJECT_ROOT" && gh pr revert "$pr" --title "Revert: Task #${n} failed its post-deploy check" \
-                   --body "Automatic revert by Dark Flow: the live-site check after deploy failed.
+    if rev_url=$(cd "$PROJECT_ROOT" && gh pr revert "$pr" --title "$(say "Revert: Task #${n} failed its post-deploy check" "Откат: задача #${n} не прошла проверку после деплоя")" \
+                   --body "$(say "Automatic revert by Dark Flow: the live-site check after deploy failed." "Автоматический откат Dark Flow: проверка живого сайта после деплоя не прошла.")
 
 ${report}" 2>/dev/null | grep -oE 'https://github\.com/[^ ]+/pull/[0-9]+' | tail -1) && [[ -n "$rev_url" ]] \
        && (cd "$PROJECT_ROOT" && { gh pr merge "$rev_url" --squash --delete-branch || gh pr merge "$rev_url" --merge --delete-branch; } >/dev/null 2>&1); then

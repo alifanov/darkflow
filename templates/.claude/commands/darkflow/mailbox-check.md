@@ -46,5 +46,6 @@ Every email task gets exactly one comment whose **first line starts with `Triage
 one line of reasoning, e.g. `Triage: question — answered from docs/state/product/pricing.md`. This
 marker is what tells the worker the task needs no agent next time. Post it last.
 
-Language for comments: the `language` value from `.darkflow.d/state/config.json`; a reply draft is
-in the sender's language.
+Language for comments and new tasks: the `language` value from `.darkflow.d/state/config.json` —
+even when the email is in another language. The `Triage:` marker itself stays as is; the kind and
+reasoning after it are in `language`. A reply draft is in the sender's language.

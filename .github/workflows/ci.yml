@@ -6,6 +6,18 @@ on:
   pull_request:
 
 jobs:
+  # The owner reads every task the worker files in the project's language. A bare
+  # literal after --title/--body/--ask skips `say` and lands in English.
+  worker-lang:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Worker prose goes through say()
+        run: |
+          if grep -nE -- '--(title|body|ask) +"[^$"]' templates/darkflow/darkflow-run.sh; then
+            echo "::error::wrap these strings in \$(say \"EN\" \"RU\")"; exit 1
+          fi
+
   build:
     runs-on: ubuntu-latest
     defaults:
