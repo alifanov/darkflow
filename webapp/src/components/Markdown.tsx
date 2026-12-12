@@ -49,10 +49,12 @@ const MD_COMPONENTS = {
 
 // Notes imported from hypotheses.md are bare table rows ("| H-048 | text | … |") with no header,
 // which Markdown renders as plain text with pipes: turn each such row into one paragraph per cell.
+// Each run of such rows is converted on its own, so trailing prose ("Evidence: 2/3") doesn't block it.
 function bareRows(md: string) {
-  const lines = md.trim().split("\n");
-  if (!lines.every((l) => l.trim().startsWith("|")) || lines.some((l) => /^\|[\s:|-]+\|$/.test(l.trim()))) return md;
-  return lines.map((l) => l.trim().replace(/^\|\s*|\s*\|$/g, "").split(/\s+\|\s+/).join("\n\n")).join("\n\n---\n\n");
+  if (/^[ \t]*\|[\s:|-]+\|[ \t]*$/m.test(md)) return md; // has a separator row: a real GFM table
+  return md.replace(/(?:^[ \t]*\|.*\|[ \t]*(?:\n|$))+/gm, (block) =>
+    block.trim().split("\n").map((l) => l.trim().replace(/^\|\s*|\s*\|$/g, "").split(/\s+\|\s+/).join("\n\n")).join("\n\n---\n\n") + "\n\n",
+  );
 }
 
 export function Markdown({ children }: { children: string }) {
