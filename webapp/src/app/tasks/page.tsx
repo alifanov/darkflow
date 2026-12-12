@@ -19,8 +19,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const where: Prisma.TaskWhereInput = {};
   if (params.project) where.projectId = params.project;
-  if (params.status === "open") where.status = { not: "closed" };
-  else if (params.status && isTaskStatus(params.status)) where.status = params.status;
+  if (params.status && isTaskStatus(params.status)) where.status = params.status;
 
   const [projects, tasks, total] = await Promise.all([
     prisma.project.findMany({ where: { OR: [{ active: true }, { id: params.project ?? "" }] }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -64,7 +63,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           params={params}
           name="status"
           label="Статус"
-          options={[{ value: "open", label: "открытые" }, ...TASK_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL_RU[s] }))]}
+          options={TASK_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL_RU[s] }))}
         />
       </div>
 
