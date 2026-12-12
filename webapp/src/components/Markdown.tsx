@@ -16,7 +16,7 @@ const MD_COMPONENTS = {
     );
   },
   pre: ({ children }: { children?: ReactNode }) => <>{children}</>,
-  p: ({ children }: { children?: ReactNode }) => <p className="mb-2 last:mb-0">{children}</p>,
+  p: ({ children }: { children?: ReactNode }) => <p className="mb-2 last:mb-0 whitespace-pre-line">{children}</p>,
   ul: ({ children }: { children?: ReactNode }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
   ol: ({ children }: { children?: ReactNode }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
   li: ({ children }: { children?: ReactNode }) => <li className="mb-0.5">{children}</li>,
