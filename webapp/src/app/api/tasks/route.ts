@@ -81,7 +81,10 @@ export async function POST(req: NextRequest) {
   // to keep low-value *findings* out, not to filter an import.
   // Also exempt: "retro" — its tasks are proposed changes to the loop's own rules, not
   // product findings; a project floor at `high` would otherwise drop every one of them.
-  if (source && source !== "manual" && source !== "deckbook" && source !== "retro") {
+  // Also exempt: "mailbox" — an email is a person writing in, not a finding. Its priority is
+  // a keyword guess, and a skip here dropped the message for good: the worker marks it Seen
+  // (lost a buyer's acquisition offer, 12.12.2026).
+  if (source && source !== "manual" && source !== "deckbook" && source !== "retro" && source !== "mailbox") {
     const thresholdRank = PRIORITY_RANK[project.minPriority] ?? PRIORITY_RANK.medium;
     const rank = PRIORITY_RANK[priority] ?? PRIORITY_RANK.medium;
     if (rank > thresholdRank) {

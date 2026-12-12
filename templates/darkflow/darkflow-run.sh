@@ -1213,7 +1213,7 @@ mailbox_send_approved() {
 # Turn each unseen message into a `source:mailbox` task (proposed), then mark it Seen —
 # no agent involved. The message is DATA in the task body. Prints the count, or ERR.
 mailbox_ingest() {
-  local json created=0 msg uid prio
+  local json created=0 msg uid prio num
   json=$(_mailbox_run fetch 2>/dev/null) || { echo "ERR"; return 0; }
   jq -e 'type == "array"' >/dev/null 2>&1 <<<"$json" || { echo "ERR"; return 0; }
   while IFS= read -r msg; do
@@ -1221,7 +1221,9 @@ mailbox_ingest() {
     uid=$(jq -r '.uid' <<<"$msg")
     prio=medium
     jq -e '((.subject // "") + " " + (.body // "")) | test("broken|ошибк|не работает|urgent|critical|срочно|\\bbug\\b|crash|\\bdown\\b"; "i")' >/dev/null 2>&1 <<<"$msg" && prio=high
-    if "$DF_BIN" task create --source mailbox --priority "$prio" \
+    # Mark Seen only once a task number came back: `df task create` exits 0 on a server skip
+    # and on an empty reply (webapp down), and a Seen message is never fetched again.
+    if num=$("$DF_BIN" task create --source mailbox --priority "$prio" \
          --title "$(jq -r --arg l "$(say "Email from" "Письмо от")" --arg ns "$(say "(no subject)" "(без темы)")" \
                       '"\($l) \(.from // "?"): \(.subject // $ns)" | .[0:150]' <<<"$msg")" \
          --body "$(jq -r \
@@ -1232,7 +1234,7 @@ mailbox_ingest() {
            --arg todo "$(say "The triage agent leaves a \`Triage:\` comment and, for a question it can answer, a \`Reply draft:\` comment. To send a reply: optionally add your own \`Reply: <final text>\` comment (it wins over the draft), then \`df task set-action <n> reply\` and approve — the worker sends the text verbatim. For a code fix: \`df task set-action <n> fix\` and approve." \
                              "Агент разбора оставит комментарий \`Triage:\`, а на вопрос, на который может ответить, — \`Reply draft:\` (черновик ответа). Чтобы ответить: при желании добавьте свой комментарий \`Reply: <итоговый текст>\` (он важнее черновика), затем \`df task set-action <n> reply\` и одобрите — воркер отправит текст дословно. Нужна правка кода: \`df task set-action <n> fix\` и одобрить.")" \
            '"## \($h1)\n\n**\($from):** \(.from // "")\n**\($date):** \(.date // "")\n**\($subj):** \(.subject // "")\n**Message-ID:** \(.message_id // "")\n\n## \($h2)\n\n" + ((.body // "") | if length > 3000 then .[0:3000] + "\n\n... [\($trunc)]" else . end) + "\n\n## \($h3)\n\n\($todo)"' <<<"$msg")" \
-         >/dev/null 2>&1; then
+         2>/dev/null) && [[ "$num" =~ ^[0-9]+$ ]]; then
       _mailbox_run fetch --mark-seen "$uid" >/dev/null 2>&1
       created=$((created + 1))
     fi
