@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Markdown } from "@/components/Markdown";
 
 type Props = { id: string; number: number; repoUrl: string };
 
@@ -68,12 +69,13 @@ export function NeedsYou({
       <h2 className="text-lg font-bold" style={{ color: "#f2cf8a" }}>
         {kind === "gate" ? "Нужно твоё решение" : "Нужно от тебя"}
       </h2>
-      <p className="whitespace-pre-line text-[17px] font-semibold leading-relaxed">{ask}</p>
+      <div className="text-[17px] font-semibold leading-relaxed">
+        <Markdown>{ask}</Markdown>
+      </div>
       {context && (
-        <p className="whitespace-pre-line text-sm leading-relaxed" style={{ color: "#d9cfb8" }}>
-          <span className="font-semibold">Агент: </span>
-          {context}
-        </p>
+        <div className="text-sm leading-relaxed" style={{ color: "#d9cfb8" }}>
+          <Markdown>{`**Агент:** ${context}`}</Markdown>
+        </div>
       )}
       {kind === "stuck" && (
         <>
