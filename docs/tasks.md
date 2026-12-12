@@ -6,7 +6,7 @@ Describes how the agent (Claude Code) and a human jointly run the task queue thr
 
 ## Task fields
 
-Every task carries: `number` (per-project, human-facing "#N"), `title`, `body`, `status`, `priority`, `source`, `action` (mailbox only), `scheduledFor`, and `comments`.
+Every task carries: `number` (human-facing "#N", global across all projects since 4.98.0; the old per-project number stays in `legacyNumber`, and `df task <cmd> N` still finds a task by it), `title`, `body`, `status`, `priority`, `source`, `action` (mailbox only), `scheduledFor`, and `comments`.
 
 ### `status` — lifecycle (state machine)
 

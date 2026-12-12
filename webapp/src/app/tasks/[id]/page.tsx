@@ -207,6 +207,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           {issue.disputed && <Chip tone="red">ты не согласен</Chip>}
           <span className="py-[3px] font-mono text-[13px]" style={{ color: "var(--muted)" }}>
             #{issue.number}
+            {issue.legacyNumber && ` (был #${issue.legacyNumber})`}
             {source && ` · ${source}`}
             {issue.priority && ` · ${PRIORITY_LABEL_RU[issue.priority] ?? issue.priority}`}
           </span>

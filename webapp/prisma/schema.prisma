@@ -74,7 +74,11 @@ model Email {
 model Task {
   id           String        @id @default(cuid())
   projectId    String
-  number       Int
+  // Global across all projects (one sequence), starting at 1001 — so "#N" names one task.
+  number       Int           @unique @default(autoincrement())
+  // The per-project number a task had before 4.98.0 (≤ 1000, never collides with `number`).
+  // Old "Task #N" references in commits/PRs still resolve through it, within the project.
+  legacyNumber Int?
   title        String
   body         String?
   url          String?
@@ -124,7 +128,7 @@ model Task {
   project Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   events  TaskEvent[]
 
-  @@unique([projectId, number])
+  @@index([projectId, legacyNumber])
   @@index([status])
   @@index([projectId, status])
   @@index([createdAt])

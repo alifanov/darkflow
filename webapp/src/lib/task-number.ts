@@ -11,3 +11,10 @@ export function parseTaskNumber(raw: string): number | null {
   const n = Number(raw);
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
+
+// A task referenced as "#N" from a project: the global number, or — for "Task #N"
+// written before 4.98.0 — the old per-project one. The ranges never overlap
+// (old ≤ 1000, global > 1000), so at most one task matches.
+export function taskRef(repoUrl: string, n: number) {
+  return { project: { repoUrl }, OR: [{ number: n }, { legacyNumber: n }] };
+}

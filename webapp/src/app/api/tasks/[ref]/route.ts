@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isPriority, isResolution, isTaskStatus, PRIORITY_LABEL_RU, RESOLUTION_LABEL_RU, TASK_STATUSES } from "@/lib/task-status";
-import { parseTaskNumber } from "@/lib/task-number";
+import { parseTaskNumber, taskRef } from "@/lib/task-number";
 import { GATES, isGate } from "@/lib/gates";
 import { callerOf, updateTask } from "@/lib/task-events";
 import type { Prisma } from "@prisma/client";
@@ -9,10 +9,8 @@ import type { Prisma } from "@prisma/client";
 export const dynamic = "force-dynamic";
 
 async function findTask(repoUrl: string, number: number) {
-  const project = await prisma.project.findUnique({ where: { repoUrl }, select: { id: true } });
-  if (!project) return null;
-  return prisma.task.findUnique({
-    where: { projectId_number: { projectId: project.id, number } },
+  return prisma.task.findFirst({
+    where: taskRef(repoUrl, number),
     include: { events: { orderBy: { at: "asc" }, select: { kind: true, from: true, to: true, actor: true, note: true, at: true } } },
   });
 }
@@ -86,6 +84,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
   if (!project) {
     return NextResponse.json({ error: "project not found for repoUrl" }, { status: 404 });
   }
+  const found = await prisma.task.findFirst({ where: taskRef(repoUrl, n), select: { id: true } });
+  if (!found) {
+    return NextResponse.json({ error: "task not found" }, { status: 404 });
+  }
 
   const data: Prisma.TaskUpdateInput = {};
   if (body.status !== undefined) data.status = body.status;
@@ -104,6 +106,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
     data.verifyFails = body.verifyFails;
   }
 
-  const task = await updateTask({ projectId_number: { projectId: project.id, number: n } }, data, callerOf(req), body.reason);
+  const task = await updateTask({ id: found.id }, data, callerOf(req), body.reason);
   return task ? NextResponse.json(task) : NextResponse.json({ error: "task not found" }, { status: 404 });
 }

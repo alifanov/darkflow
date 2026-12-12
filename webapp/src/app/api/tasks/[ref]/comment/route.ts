@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { IssueComment } from "@/lib/task-status";
-import { parseTaskNumber } from "@/lib/task-number";
+import { parseTaskNumber, taskRef } from "@/lib/task-number";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +31,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ref
     return NextResponse.json({ error: "project not found for repoUrl" }, { status: 404 });
   }
 
-  const task = await prisma.task.findUnique({
-    where: { projectId_number: { projectId: project.id, number: n } },
+  const task = await prisma.task.findFirst({
+    where: taskRef(repoUrl, n),
     select: { id: true, comments: true },
   });
   if (!task) {
