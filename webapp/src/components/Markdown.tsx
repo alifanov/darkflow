@@ -57,10 +57,14 @@ function bareRows(md: string) {
   );
 }
 
+// Field lines ("**От:** Name <a@b.com>", "**Message-ID:** <id@host>") would turn "<a@b>" into a
+// bare autolink and drop the brackets: escape "<" on such lines so the value shows as written.
+const fieldLines = (md: string) => md.replace(/^\*\*[^*\n]+:\*\*.*$/gm, (l) => l.replace(/</g, "&lt;"));
+
 export function Markdown({ children }: { children: string }) {
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={MD_COMPONENTS}>
-      {bareRows(children)}
+      {fieldLines(bareRows(children))}
     </ReactMarkdown>
   );
 }
