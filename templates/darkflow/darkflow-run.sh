@@ -1018,25 +1018,39 @@ coolify_preflight() {
   _PRE_SUMMARY=""; _PRE_REASON=""
   command -v coolify &>/dev/null || { _PRE_REASON="coolify CLI missing"; return 1; }
   _preflight_weekly_due coolify-check-deployment && { _PRE_REASON="weekly full check"; return 1; }
-  local repo apps app uuid deps last status
+  local repo ctx apps app="" uuid deps last status branch head dep
   repo=$(git -C "$PROJECT_ROOT" remote get-url origin 2>/dev/null | sed -E 's#^(git@|https://)github\.com[:/]##; s#\.git$##')
-  apps=$(coolify app list --format json 2>/dev/null | sed -n '/^\[/,$p')
-  app=$(jq -c --arg r "$repo" --arg u "$(darkflow_val coolify_app "")" \
-          '[.[] | select(.uuid == $u or .git_repository == $r)][0] // empty' <<<"$apps" 2>/dev/null)
+  # The CLI's default context is machine-wide mutable state and may belong to
+  # another project's Coolify — try every context until the app turns up.
+  for ctx in $(coolify context list --format json 2>/dev/null | sed -n '/^\[/,$p' | jq -r '.[].name'); do
+    apps=$(coolify --context "$ctx" app list --format json 2>/dev/null | sed -n '/^\[/,$p')
+    app=$(jq -c --arg r "$repo" --arg u "$(darkflow_val coolify_app "")" \
+            '[.[] | select(.uuid == $u or .git_repository == $r)][0] // empty' <<<"$apps" 2>/dev/null)
+    [[ -n "$app" ]] && break
+  done
   [[ -n "$app" ]] || { _PRE_REASON="app for ${repo} not found in Coolify"; return 1; }
   uuid=$(jq -r '.uuid' <<<"$app")
   if [[ "$(jq -r '.status // ""' <<<"$app")" =~ (unhealthy|exited|degraded) ]]; then
     _PRE_REASON="app status $(jq -r '.status' <<<"$app")"; return 1
   fi
-  deps=$(coolify app deployments list "$uuid" --format json 2>/dev/null | sed -n '/^[\[{]/,$p')
+  deps=$(coolify --context "$ctx" app deployments list "$uuid" --format json 2>/dev/null | sed -n '/^[\[{]/,$p')
   last=$(jq -c '(if type == "array" then . else (.data // .deployments // []) end)[0] // empty' <<<"$deps" 2>/dev/null)
   [[ -n "$last" ]] || { _PRE_REASON="no deployment history"; return 1; }
   status=$(jq -r '.status // ""' <<<"$last")
   case "$status" in
-    finished|success|queued|in_progress)
-      _PRE_SUMMARY="deploy ${status} ($(jq -r '(.commit // .commit_sha // "")[0:8]' <<<"$last")), app $(jq -r '.status' <<<"$app")"; return 0 ;;
+    finished|success|queued|in_progress) ;;
     *) _PRE_REASON="latest deployment ${status:-unknown}"; return 1 ;;
   esac
+  # A missed webhook leaves the last deploy "finished" while prod lags: the deployed
+  # commit must contain the newest non-docs commit of the base branch.
+  dep=$(jq -r '.commit // .commit_sha // ""' <<<"$last")
+  branch=$(darkflow_val branch main)
+  git -C "$PROJECT_ROOT" fetch -q origin "$branch" 2>/dev/null
+  head=$(git -C "$PROJECT_ROOT" log -1 --format=%H "origin/${branch}" -- . ':!docs' ':!*.md' 2>/dev/null)
+  if [[ -n "$dep" && -n "$head" ]] && ! git -C "$PROJECT_ROOT" merge-base --is-ancestor "$head" "$dep" 2>/dev/null; then
+    _PRE_REASON="prod ${dep:0:8} behind ${branch} ${head:0:8}"; return 1
+  fi
+  _PRE_SUMMARY="deploy ${status} (${dep:0:8}), app $(jq -r '.status' <<<"$app")"; return 0
 }
 
 observability_preflight() {
