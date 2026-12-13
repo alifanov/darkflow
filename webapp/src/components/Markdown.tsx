@@ -5,17 +5,15 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 const MD_COMPONENTS = {
-  code: ({ children, className }: { children?: ReactNode; className?: string }) => {
-    const isBlock = className?.includes("language-");
-    return isBlock ? (
-      <pre className="font-mono text-[0.9em] whitespace-pre-wrap break-words rounded p-2 my-1" style={{ background: "var(--card)", color: "var(--text)" }}>
-        <code>{children}</code>
-      </pre>
-    ) : (
-      <code className="font-mono px-1 rounded text-[0.9em]" style={{ background: "var(--card)", color: "var(--text)" }}>{children}</code>
-    );
-  },
-  pre: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  // Every fenced block is a <pre> (with or without a language); the inline chip is reset inside it.
+  code: ({ children }: { children?: ReactNode }) => (
+    <code className="font-mono text-[0.88em] rounded px-[0.38em] py-[0.12em] bg-[var(--surface-2)] text-[var(--text)]">{children}</code>
+  ),
+  pre: ({ children }: { children?: ReactNode }) => (
+    <pre className="font-mono text-[0.9em] leading-relaxed whitespace-pre-wrap break-words rounded-lg px-[18px] py-[14px] my-2 bg-[var(--surface)] text-[var(--text)] [&>code]:bg-transparent [&>code]:p-0 [&>code]:text-[1em]">
+      {children}
+    </pre>
+  ),
   p: ({ children }: { children?: ReactNode }) => <p className="mb-2 last:mb-0 whitespace-pre-line">{children}</p>,
   ul: ({ children }: { children?: ReactNode }) => <ul className="list-disc pl-4 mb-1">{children}</ul>,
   ol: ({ children }: { children?: ReactNode }) => <ol className="list-decimal pl-4 mb-1">{children}</ol>,
