@@ -37,7 +37,7 @@ error, a missing empty state you can only reach by using the app) belong to `che
 
 Design, UX, performance and build audits all reach the same slow page from different angles, so dedupe by observation (shared across routines), not by `--source`. A performance finding already covered by `build-optimization` is theirs, not yours.
 
-**Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `design:<page> <issue>`. A broken or unreadable screen, or a failed production-readiness item, is a `defect`; polish and quality-dimension scores are `signal`. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files (a `signal` `candidate` becomes a hypothesis or is left for `plan-hypotheses`, not a task); add `--obs <key>` to `df task create`.
+**Observation first.** Run `~/.darkflow/df obs list` once, then per finding `~/.darkflow/df obs seen <key> --kind <incident|defect|signal> --title "<title>" --note "<number / evidence>"` (reuse an existing key). Key: `design:<page> <issue>`. A broken or unreadable screen, a failed production-readiness item, or text / control contrast below WCAG AA (4.5:1 body text, 3:1 large text and UI components) is a `defect`; polish and the remaining quality-dimension scores are `signal`. Act on the printed decision per `docs/agent-workflow.md` → *Observations*: only `file-task` files (a `signal` `candidate` becomes a hypothesis or is left for `plan-hypotheses`, not a task); add `--obs <key>` to `df task create`.
 
 - `--source design`, `--status` by the rule below
 - Priority:
