@@ -38,6 +38,7 @@ export function MailboxSyncButton({ projectId }: { projectId: string }) {
       <button
         onClick={handleSync}
         disabled={loading}
+        aria-busy={loading}
         title="Fetch the latest messages from the project's IMAP mailbox"
         className="cursor-pointer rounded px-3 py-1 text-sm font-medium transition-opacity disabled:opacity-50 whitespace-nowrap"
         style={{ background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)" }}

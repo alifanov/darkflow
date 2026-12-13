@@ -41,6 +41,7 @@ export function DeleteProjectButton({ projectId, projectName }: { projectId: str
         <button
           onClick={handleDelete}
           disabled={loading}
+          aria-busy={loading}
           className="cursor-pointer rounded px-3 py-1 text-sm font-medium transition-opacity disabled:opacity-50"
           style={{ background: "#3a1a1a", color: "var(--red)", border: "1px solid #5a2d2d" }}
         >

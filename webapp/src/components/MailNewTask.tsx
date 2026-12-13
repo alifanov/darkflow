@@ -65,6 +65,7 @@ export function MailNewTask(p: Props) {
         <button
           type="button"
           disabled={state === "busy" || !text.trim()}
+          aria-busy={state === "busy"}
           onClick={create}
           className="cursor-pointer rounded-[9px] px-4 py-2.5 text-[15px] font-semibold disabled:opacity-50"
           style={{ background: "var(--yellow)", color: "#1a1408" }}

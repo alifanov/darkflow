@@ -23,10 +23,11 @@ const Svg = ({ d }: { d: string }) => (
 
 function useAct() {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState("");
   const [error, setError] = useState("");
-  const act = async (...steps: (() => Promise<Response>)[]) => {
-    setBusy(true);
+  // `key` names the clicked button, so only it shows the spinner (aria-busy).
+  const act = async (key: string, ...steps: (() => Promise<Response>)[]) => {
+    setPending(key);
     setError("");
     try {
       for (const step of steps) {
@@ -39,10 +40,10 @@ function useAct() {
       setError(e instanceof Error ? e.message : String(e));
       return false;
     } finally {
-      setBusy(false);
+      setPending("");
     }
   };
-  return { busy, error, act };
+  return { busy: !!pending, pending, error, act };
 }
 
 const post = (id: string, action: string) => () => fetch(`/api/tasks/${id}/${action}`, { method: "POST" });
@@ -62,7 +63,7 @@ export function NeedsYou({
   yes,
   ...p
 }: Props & { kind: "stuck" | "gate"; ask: string; context?: string | null; yes?: string }) {
-  const { busy, error, act } = useAct();
+  const { busy, pending, error, act } = useAct();
   const [text, setText] = useState("");
   return (
     <section className="flex flex-col gap-3.5 rounded-[14px] p-[22px]" style={{ background: "#3a3322", border: "1px solid #6b582b" }}>
@@ -96,37 +97,37 @@ export function NeedsYou({
       <div className="flex flex-wrap gap-2">
         {kind === "stuck" ? (
           <>
-            <button className={BTN} style={PRIMARY} disabled={busy || !text.trim()} onClick={() => act(comment(p, text), post(p.id, "approve"))}>
+            <button className={BTN} style={PRIMARY} aria-busy={pending === "send"} disabled={busy || !text.trim()} onClick={() => act("send", comment(p, text), post(p.id, "approve"))}>
               <Svg d={ICON.send} />
               Отправить агенту
             </button>
-            <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "approve"))} title="Вернуть в работу без ответа">
+            <button className={BTN} style={GHOST} aria-busy={pending === "approve"} disabled={busy} onClick={() => act("approve", post(p.id, "approve"))} title="Вернуть в работу без ответа">
               <Svg d={ICON.yes} />
               Ещё попытка
             </button>
-            <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "launch"))} title="Открыть workspace в cmux с Claude">
+            <button className={BTN} style={GHOST} aria-busy={pending === "launch"} disabled={busy} onClick={() => act("launch", post(p.id, "launch"))} title="Открыть workspace в cmux с Claude">
               <Svg d={ICON.term} />
               Открыть в cmux
             </button>
           </>
         ) : (
           <>
-            <button className={BTN} style={PRIMARY} disabled={busy} onClick={() => act(post(p.id, "approve"))}>
+            <button className={BTN} style={PRIMARY} aria-busy={pending === "approve"} disabled={busy} onClick={() => act("approve", post(p.id, "approve"))}>
               <Svg d={ICON.yes} />
               Да
             </button>
-            <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "reject"))}>
+            <button className={BTN} style={GHOST} aria-busy={pending === "reject"} disabled={busy} onClick={() => act("reject", post(p.id, "reject"))}>
               <Svg d={ICON.x} />
               Нет
             </button>
           </>
         )}
-        <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "close"))} title="Закрыть как сделанную">
+        <button className={BTN} style={GHOST} aria-busy={pending === "close"} disabled={busy} onClick={() => act("close", post(p.id, "close"))} title="Закрыть как сделанную">
           <Svg d={ICON.yes} />
           {kind === "gate" ? "Уже сделано" : "Сделана"}
         </button>
         {kind === "stuck" && (
-          <button className={BTN} style={GHOST} disabled={busy} onClick={() => act(post(p.id, "reject"))} title="Закрыть как отменённую">
+          <button className={BTN} style={GHOST} aria-busy={pending === "reject"} disabled={busy} onClick={() => act("reject", post(p.id, "reject"))} title="Закрыть как отменённую">
             <Svg d={ICON.x} />
             Отменить
           </button>
@@ -149,18 +150,18 @@ export function NeedsYou({
 
 // Quiet actions for a task that is not waiting on the owner.
 export function TaskMenu({ id, closed }: { id: string; closed: boolean }) {
-  const { busy, error, act } = useAct();
+  const { busy, pending, error, act } = useAct();
   if (closed) return null;
   const small = "cursor-pointer rounded-lg px-3 py-1.5 text-sm disabled:opacity-50";
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button className={small} style={GHOST} disabled={busy} onClick={() => act(post(id, "launch"))}>
+      <button className={small} style={GHOST} aria-busy={pending === "launch"} disabled={busy} onClick={() => act("launch", post(id, "launch"))}>
         Открыть в cmux
       </button>
-      <button className={small} style={GHOST} disabled={busy} onClick={() => act(post(id, "close"))} title="Закрыть как сделанную">
+      <button className={small} style={GHOST} aria-busy={pending === "close"} disabled={busy} onClick={() => act("close", post(id, "close"))} title="Закрыть как сделанную">
         ✓ Сделана
       </button>
-      <button className={small} style={{ color: "var(--muted)" }} disabled={busy} onClick={() => act(post(id, "reject"))} title="Закрыть как отменённую">
+      <button className={small} style={{ color: "var(--muted)" }} aria-busy={pending === "reject"} disabled={busy} onClick={() => act("reject", post(id, "reject"))} title="Закрыть как отменённую">
         ✕ Отменить
       </button>
       {error && (
@@ -173,7 +174,7 @@ export function TaskMenu({ id, closed }: { id: string; closed: boolean }) {
 }
 
 export function CommentBox(p: Props) {
-  const { busy, act } = useAct();
+  const { busy, pending, act } = useAct();
   const [text, setText] = useState("");
   return (
     <div className="flex items-stretch gap-2.5">
@@ -192,8 +193,9 @@ export function CommentBox(p: Props) {
       <button
         type="button"
         aria-label="Отправить комментарий"
+        aria-busy={pending === "send"}
         disabled={busy || !text.trim()}
-        onClick={async () => (await act(comment(p, text))) && setText("")}
+        onClick={async () => (await act("send", comment(p, text))) && setText("")}
         className="grid w-11 shrink-0 cursor-pointer place-items-center rounded-[10px] disabled:opacity-50"
         style={{ background: "var(--surface-2)", border: "1px solid #535c69", color: "var(--text)" }}
       >

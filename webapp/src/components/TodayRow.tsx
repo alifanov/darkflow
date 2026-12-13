@@ -36,12 +36,13 @@ function Svg({ d, size = 15 }: { d: string; size?: number }) {
 // review (open the task). Retry / close live on the task page.
 export function TodayRow({ item }: { item: TodayItem }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(""); // the clicked button, for its spinner
+  const busy = !!pending;
   const [replying, setReplying] = useState(false);
   const [text, setText] = useState("");
 
-  const act = async (...steps: (() => Promise<Response>)[]) => {
-    setBusy(true);
+  const act = async (key: string, ...steps: (() => Promise<Response>)[]) => {
+    setPending(key);
     try {
       for (const step of steps) {
         const r = await step();
@@ -51,7 +52,7 @@ export function TodayRow({ item }: { item: TodayItem }) {
     } catch (e) {
       alert(`Не получилось: ${e instanceof Error ? e.message : e}`);
     } finally {
-      setBusy(false);
+      setPending("");
     }
   };
   const post = (action: "approve" | "reject") => () => fetch(`/api/tasks/${item.id}/${action}`, { method: "POST" });
@@ -80,10 +81,10 @@ export function TodayRow({ item }: { item: TodayItem }) {
         <div className="flex gap-1.5">
           {item.action === "yesno" ? (
             <>
-              <button className={BTN} style={primary} disabled={busy} onClick={() => act(post("approve"))}>
+              <button className={BTN} style={primary} aria-busy={pending === "approve"} disabled={busy} onClick={() => act("approve", post("approve"))}>
                 <Svg d={ICON.yes} />Да
               </button>
-              <button className={BTN} style={ghost} disabled={busy} onClick={() => act(post("reject"))}>
+              <button className={BTN} style={ghost} aria-busy={pending === "reject"} disabled={busy} onClick={() => act("reject", post("reject"))}>
                 <Svg d={ICON.no} />Нет
               </button>
             </>
@@ -115,8 +116,9 @@ export function TodayRow({ item }: { item: TodayItem }) {
           <button
             className={BTN}
             style={primary}
+            aria-busy={pending === "send"}
             disabled={busy || !text.trim()}
-            onClick={() => act(comment, post("approve"))}
+            onClick={() => act("send", comment, post("approve"))}
             title="Комментарий агенту и задача обратно в работу"
           >
             <Svg d={ICON.reply} />Отправить агенту

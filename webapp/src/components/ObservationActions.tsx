@@ -12,9 +12,11 @@ export function ObservationActions(p: Props) {
   const router = useRouter();
   const [text, setText] = useState(p.title);
   const [state, setState] = useState<"idle" | "busy" | "error" | string>("idle");
+  const [clicked, setClicked] = useState(""); // the clicked button, for its spinner
 
   async function create(kind: "task" | "hypothesis") {
     setState("busy");
+    setClicked(kind);
     const line = text.trim().split("\n")[0].slice(0, 200);
     const rest = text.trim().split("\n").slice(1).join("\n").trim();
     const r =
@@ -57,11 +59,11 @@ export function ObservationActions(p: Props) {
         style={{ background: "var(--bg)", border: "1px solid var(--border)", color: "var(--text)", resize: "vertical" }}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" disabled={state === "busy" || !text.trim()} onClick={() => create("task")} className={btn} style={{ background: "var(--yellow)", color: "#1a1408" }}>
+        <button type="button" aria-busy={state === "busy" && clicked === "task"} disabled={state === "busy" || !text.trim()} onClick={() => create("task")} className={btn} style={{ background: "var(--yellow)", color: "#1a1408" }}>
           Создать задачу
         </button>
         {!p.hasHypothesis && (
-          <button type="button" disabled={state === "busy" || !text.trim()} onClick={() => create("hypothesis")} className={btn} style={{ background: "var(--accent)", color: "#0b1220" }}>
+          <button type="button" aria-busy={state === "busy" && clicked === "hypothesis"} disabled={state === "busy" || !text.trim()} onClick={() => create("hypothesis")} className={btn} style={{ background: "var(--accent)", color: "#0b1220" }}>
             Создать гипотезу
           </button>
         )}

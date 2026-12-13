@@ -71,6 +71,7 @@ export function GhTokenForm({ hasToken }: { hasToken: boolean }) {
           <button
             onClick={save}
             disabled={!value || status === "saving"}
+            aria-busy={status === "saving"}
             className="text-xs px-2 py-1 rounded cursor-pointer"
             style={{
               background: value ? "var(--accent)" : "var(--surface)",

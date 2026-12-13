@@ -49,6 +49,7 @@ export function TuningRow({ projectId, change, project }: { projectId: string; c
           <button
             type="button"
             disabled={state === "busy"}
+            aria-busy={state === "busy"}
             onClick={async () => {
               setState("busy");
               const r = await fetch(`/api/projects/${projectId}/tuning-revert`, {

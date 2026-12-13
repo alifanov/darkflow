@@ -227,6 +227,7 @@ export function ProjectSettingsForm({ projectId, initialValues: iv }: Props) {
           type="button"
           onClick={save}
           disabled={status === "saving"}
+          aria-busy={status === "saving"}
           className="flex cursor-pointer items-center gap-2 rounded-[9px] px-4 py-2 text-[15px] font-semibold disabled:opacity-50"
           style={{ background: "var(--accent)", color: "#0e2a2e" }}
         >

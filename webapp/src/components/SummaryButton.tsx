@@ -42,6 +42,7 @@ export function SummaryButton({ period }: { period: string }) {
           type="button"
           onClick={run}
           disabled={state.busy}
+          aria-busy={state.busy}
           className="rounded-lg px-3.5 py-1.5 text-sm font-semibold disabled:opacity-60"
           style={{ background: "var(--text)", color: "var(--bg)" }}
         >

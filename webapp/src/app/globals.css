@@ -50,3 +50,33 @@ body {
   background: var(--surface);
   color: var(--text);
 }
+
+/* Spinner on a button while its request is in flight: set aria-busy on the clicked button.
+   It replaces the button's own icon, if any. */
+@keyframes btn-spin {
+  to { transform: rotate(360deg); }
+}
+button[aria-busy="true"] {
+  cursor: progress;
+}
+button[aria-busy="true"] > svg {
+  display: none;
+}
+button[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.5em;
+  vertical-align: -0.15em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.7s linear infinite;
+}
+button[aria-busy="true"]:is(.flex, .grid)::before {
+  margin-right: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  button[aria-busy="true"]::before { animation-duration: 2s; }
+}

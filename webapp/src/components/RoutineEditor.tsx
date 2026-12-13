@@ -46,11 +46,13 @@ export function RoutineEditor({ projectId, name, initial, modulesIfEnabled, modu
   const [engine, setEngine] = useState(initial.engine);
   const [model, setModel] = useState(initial.model);
   const [state, setState] = useState<"idle" | "busy" | "saved" | "queued" | "error">("idle");
+  const [clicked, setClicked] = useState(""); // the clicked button, for its spinner
   const cron = toCron(preset);
   const models = MODELS[engine]?.includes(model) ? MODELS[engine] : [...(MODELS[engine] ?? []), model];
 
   const send = async (routine: Record<string, unknown>, after: "saved" | "queued") => {
     setState("busy");
+    setClicked(after);
     const res = await fetch(`/api/projects/${projectId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -100,6 +102,7 @@ export function RoutineEditor({ projectId, name, initial, modulesIfEnabled, modu
           <button
             type="button"
             disabled={!enabled || state === "busy"}
+            aria-busy={state === "busy" && clicked === "queued"}
             onClick={() => send({ runNow: true, enabled }, "queued")}
             className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm disabled:opacity-40"
             style={{ border: "1px solid var(--border)", color: "var(--text)" }}
@@ -111,6 +114,7 @@ export function RoutineEditor({ projectId, name, initial, modulesIfEnabled, modu
           <button
             type="button"
             disabled={state === "busy" || !cron}
+            aria-busy={state === "busy" && clicked === "saved"}
             onClick={() => send({ cron, engine, model, enabled }, "saved")}
             className="flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40"
             style={{ background: "var(--accent)", color: "#0f2326" }}
