@@ -479,25 +479,39 @@ preflight() {
 #
 # Try to take the dispatch lock. Returns 0 on success, 1 on contention.
 # Reclaims the lock if the recorded owner PID is no longer alive (stale lock
-# from a SIGKILLed / OOM-killed / power-loss dispatch that never ran its trap).
+# from a SIGKILLed / OOM-killed / power-loss dispatch that never ran its trap)
+# AND nothing in its process group is either: a worker restart (`make reload`)
+# kills the worker but its agent session keeps running as an orphan in the old
+# group — reclaiming then started a second fix-issues on the same task (13.12.2026).
+_write_lock_owner() {
+  echo "$$" > "$LOCK_DIR/pid"
+  ps -o pgid= -p $$ 2>/dev/null | tr -d ' ' > "$LOCK_DIR/pgid"
+}
+
 try_acquire_lock() {
   mkdir -p "$STATE_DIR"
   if mkdir "$LOCK_DIR" 2>/dev/null; then
-    echo "$$" > "$LOCK_DIR/pid"
+    _write_lock_owner
     return 0
   fi
 
-  local owner_pid=""
+  local owner_pid="" owner_pgid="" my_pgid
   [[ -f "$LOCK_DIR/pid" ]] && owner_pid=$(cat "$LOCK_DIR/pid" 2>/dev/null || echo "")
+  [[ -f "$LOCK_DIR/pgid" ]] && owner_pgid=$(cat "$LOCK_DIR/pgid" 2>/dev/null || echo "")
+  my_pgid=$(ps -o pgid= -p $$ 2>/dev/null | tr -d ' ')
 
   if [[ -n "$owner_pid" ]] && kill -0 "$owner_pid" 2>/dev/null; then
+    return 1
+  fi
+  # Our own group would always match itself — only look at a foreign group.
+  if [[ -n "$owner_pgid" && "$owner_pgid" != "$my_pgid" ]] && pgrep -g "$owner_pgid" >/dev/null 2>&1; then
     return 1
   fi
 
   log "LOCK   reclaiming stale lock (owner PID ${owner_pid:-unknown} not running)"
   rm -rf "$LOCK_DIR"
   if mkdir "$LOCK_DIR" 2>/dev/null; then
-    echo "$$" > "$LOCK_DIR/pid"
+    _write_lock_owner
     return 0
   fi
   return 1

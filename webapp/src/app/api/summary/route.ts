@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const period = req.nextUrl.searchParams.get("period") ?? "24h";
   const since = new Date(Date.now() - (DAYS[period] ?? 1) * 86_400_000);
 
-  const [runs, closed, projects] = await Promise.all([
+  const [runs, closed, stuck, projects] = await Promise.all([
     prisma.routineLog.findMany({
       where: { timestamp: { gte: since }, costUsd: { gt: 0 }, NOT: { summary: { contains: "exit:" } } },
       select: { projectId: true, routine: true, output: true },
@@ -26,6 +26,12 @@ export async function POST(req: NextRequest) {
       select: { projectId: true, number: true, title: true, comments: true },
       take: 60,
     }),
+    // ⚠️ comes only from here — the one status that really means "the owner has to act".
+    prisma.task.findMany({
+      where: { status: "needs-human" },
+      select: { projectId: true, number: true, title: true, ask: true },
+      take: 30,
+    }),
     prisma.project.findMany({ select: { id: true, name: true } }),
   ]);
   const name = new Map(projects.map((p) => [p.id, p.name]));
@@ -33,6 +39,8 @@ export async function POST(req: NextRequest) {
 
   // ponytail: per-item caps keep the prompt under ~100 KB; summarise in chunks if periods outgrow it.
   const input = [
+    "## Ждут владельца",
+    ...stuck.map((t) => `- [${name.get(t.projectId)}] #${t.number} ${cut(t.ask || t.title, 200)}`),
     "## Закрытые задачи",
     ...closed.map((t) => {
       const note = ((t.comments ?? []) as { body?: string }[]).at(-1)?.body ?? "";
@@ -45,8 +53,9 @@ export async function POST(req: NextRequest) {
     "Ниже — что агенты Dark Flow сделали за период: закрытые задачи и итоговые отчёты рутин. " +
     "Сделай для владельца сводку, которую он прочтёт за 10 секунд. Формат — строго Markdown:\n" +
     "- для каждого проекта, где что-то изменилось: строка `**<Проект>**`, под ней 1–4 пункта списка;\n" +
-    "- пункт начинается с маркера: ⚠️ только когда владелец должен что-то сделать сам (решить, дать доступ, починить то, что агент не смог), ✅ сделано, ⏳ ждём чего-то внешнего;\n" +
-    "- попутные замечания агента (сбой стороннего сервиса, разовая аномалия, которую он обошёл) — не ⚠️: либо пропусти, либо ⏳, если от них что-то зависит;\n" +
+    "- пункт начинается с маркера: ⚠️ — ТОЛЬКО для задач из раздела «Ждут владельца» (по одному пункту на задачу, с #N), ✅ сделано, ⏳ ждём чего-то внешнего;\n" +
+    "- из отчётов рутин ⚠️ не ставь никогда: их меню «Что дальше?», советы «проверить/стоит посмотреть» и попутные замечания пропускай;\n" +
+    "- отчёты идут от новых к старым: проблему, которую более поздний отчёт или закрытая задача уже решили, не упоминай;\n" +
     "- порядок пунктов: сначала ⚠️, потом ✅, потом ⏳;\n" +
     "- пункт — одна короткая фраза до ~10 слов, суть изменения; без uuid, хэшей, путей и команд, номер задачи (#N) можно;\n" +
     "- проверки без изменений («всё в норме», «ошибок нет», «деплой исправен») не упоминай; проект без изменений пропусти;\n" +
