@@ -32,6 +32,11 @@ const firstLine = (s?: string | null) =>
     .split("\n")
     .map((l) => l.replace(/[*`#>]/g, "").trim())
     .find(Boolean) ?? "";
+// A body section by its "## " heading (Plan / Problem…): the text up to the next "## ".
+const section = (body: string | null, re: RegExp) => {
+  const s = (body ?? "").split(/^##\s+/m).find((x) => re.test(x.split("\n")[0]));
+  return s?.slice(s.indexOf("\n") + 1).trim() || null;
+};
 const when = (d: Date | string | number) =>
   new Date(d).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -168,9 +173,22 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         ? `Зона «${GATES[issue.gate]}» — нужно твоё одобрение. Делаем?`
         : issue.source === "mailbox"
           ? "Входящее письмо — что с ним делать?"
-          : "Взять задачу в работу?");
+          : "Агент предлагает это сделать. Берём в работу?");
+  // What the owner is deciding on: why (first paragraph of Problem) and what the agent will do (Plan).
+  const why = section(issue.body, /^(problem|проблема|что сломано|почему)/i)?.split(/\n\s*\n/)[0] ?? null;
+  const plan =
+    section(issue.body, /^(plan|план|что (изменить|менять|сделать))/i)?.replace(
+      /^(\s*)- \[[ xX]\]\s*(\d+\.\s)?/gm,
+      (_, sp, n) => sp + (n ?? "- "),
+    ) ?? null;
   const yes =
-    issue.action === "reply" ? "агент отправит ответ на письмо" : issue.action === "fix" ? "агент исправит код по письму" : undefined;
+    issue.action === "reply"
+      ? "агент отправит ответ на письмо"
+      : issue.action === "fix"
+        ? "агент исправит код по письму"
+        : plan
+          ? "агент сделает по плану выше"
+          : undefined;
   const snoozed = issue.scheduledFor && issue.scheduledFor > new Date() ? issue.scheduledFor : null;
   const source = issue.source ? (ROUTINE_LABEL_RU[issue.source] ?? issue.source) : null;
 
@@ -216,7 +234,20 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         {!waits && <TaskMenu id={issue.id} closed={issue.status === "closed"} />}
       </div>
 
-      {waits && <NeedsYou kind={kind} ask={ask} context={kind === "gate" ? agentNote : null} yes={yes} id={issue.id} number={issue.number} repoUrl={issue.project.repoUrl} />}
+      {waits && (
+        <NeedsYou
+          kind={kind}
+          ask={ask}
+          why={kind === "gate" ? why : null}
+          plan={kind === "gate" ? plan : null}
+          noPlan={kind === "gate" && !plan && issue.source !== "mailbox"}
+          context={kind === "gate" ? agentNote : null}
+          yes={yes}
+          id={issue.id}
+          number={issue.number}
+          repoUrl={issue.project.repoUrl}
+        />
+      )}
 
       {(issue.hypothesis || issue.observations.length > 0) && (
         <section id="links" className="flex flex-col gap-1.5 text-sm">

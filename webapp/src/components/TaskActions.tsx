@@ -54,15 +54,30 @@ const comment = (p: Props, text: string) => () =>
     body: JSON.stringify({ body: text.trim(), author: "owner" }),
   });
 
+const LABEL = "text-[12px] font-semibold uppercase tracking-[.1em]";
+
 // The amber «Нужно от тебя» box: a stuck agent (answer → back to work) or a gate (yes / no).
-// `context` — what the agent already concluded (its last comment); `yes` — what «Да» will make it do.
+// A gate shows what is decided: `why` (Problem) and `plan` (what the agent will do) from the body.
+// `context` — the agent's last comment (often an old audit note, so folded when there is a plan);
+// `yes` — what «Да» will make it do.
 export function NeedsYou({
   kind,
   ask,
+  why,
+  plan,
+  noPlan,
   context,
   yes,
   ...p
-}: Props & { kind: "stuck" | "gate"; ask: string; context?: string | null; yes?: string }) {
+}: Props & {
+  kind: "stuck" | "gate";
+  ask: string;
+  why?: string | null;
+  plan?: string | null;
+  noPlan?: boolean;
+  context?: string | null;
+  yes?: string;
+}) {
   const { busy, pending, error, act } = useAct();
   const [text, setText] = useState("");
   return (
@@ -73,10 +88,29 @@ export function NeedsYou({
       <div className="text-[17px] font-semibold leading-relaxed">
         <Markdown>{ask}</Markdown>
       </div>
-      {context && (
-        <div className="text-sm leading-relaxed" style={{ color: "#d9cfb8" }}>
-          <Markdown>{`**Агент:** ${context}`}</Markdown>
+      {why && (
+        <div className="flex flex-col gap-1">
+          <span className={LABEL} style={{ color: "#f2cf8a" }}>Зачем</span>
+          <div className="text-[15px] leading-relaxed">
+            <Markdown>{why}</Markdown>
+          </div>
         </div>
+      )}
+      {(plan || noPlan) && (
+        <div className="flex flex-col gap-1">
+          <span className={LABEL} style={{ color: "#f2cf8a" }}>Что сделает агент, если ответишь «Да»</span>
+          <div className="text-[15px] leading-relaxed">
+            {plan ? <Markdown>{plan}</Markdown> : <span style={{ color: "#d9cfb8" }}>Плана в задаче нет — агент решит сам по описанию ниже.</span>}
+          </div>
+        </div>
+      )}
+      {context && (
+        <details open={!plan} className="text-sm leading-relaxed" style={{ color: "#d9cfb8" }}>
+          <summary className="cursor-pointer">Последний комментарий агента</summary>
+          <div className="mt-1.5">
+            <Markdown>{context}</Markdown>
+          </div>
+        </details>
       )}
       {kind === "stuck" && (
         <>
@@ -114,11 +148,11 @@ export function NeedsYou({
           <>
             <button className={BTN} style={PRIMARY} aria-busy={pending === "approve"} disabled={busy} onClick={() => act("approve", post(p.id, "approve"))}>
               <Svg d={ICON.yes} />
-              Да
+              Да, сделать
             </button>
             <button className={BTN} style={GHOST} aria-busy={pending === "reject"} disabled={busy} onClick={() => act("reject", post(p.id, "reject"))}>
               <Svg d={ICON.x} />
-              Нет
+              Нет, не надо
             </button>
           </>
         )}
@@ -135,8 +169,8 @@ export function NeedsYou({
       </div>
       {kind === "gate" && (
         <p className="text-[13px] leading-relaxed" style={{ color: "#d9cfb8" }}>
-          <b>Да</b> — {yes ?? "агент возьмёт задачу в работу"} · <b>Нет</b> — отменить, агент не делает · <b>Уже сделано</b> — закрыть без
-          агента
+          <b>Да, сделать</b> — {yes ?? "агент возьмёт задачу в работу"} · <b>Нет, не надо</b> — задача отменяется, агент ничего не
+          делает · <b>Уже сделано</b> — закрыть без агента
         </p>
       )}
       {error && (
